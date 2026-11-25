@@ -1,0 +1,39 @@
+//! Running Linnea from the terminal (hub_live, hub_frame) leaves no browser
+//! profile behind. Before the fix, every run on Windows left a folder of about 0.4 GB in
+//! AppData\Local\Linnea\browser. Needs Edge or Chrome; skipped when there is none.
+use std::process::Command;
+
+const PAGE: &str = r##"<!doctype html><html><body style="margin:0">
+<canvas id="c" width="96" height="96"></canvas>
+<script>
+const g = document.getElementById("c").getContext("2d");
+window.renderOut = t => { g.fillStyle = `hsl(${(t * 36) % 360}, 80%, 50%)`; g.fillRect(0, 0, 96, 96); };
+window.renderOut(0);
+window.READY = true;
+</script></body></html>"##;
+
+#[test]
+fn terminal_runs_leave_no_browser_profiles() {
+    let home = std::env::temp_dir().join(format!("linnea-test-cli-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    let film = home.join("film");
+    std::fs::create_dir_all(&film).unwrap();
+    std::fs::write(film.join("index.html"), PAGE).unwrap();
+    let exe = env!("CARGO_BIN_EXE_linnea");
+    let film_arg = format!("film={}", film.display());
+    let mut ran = 0;
+    for args in [vec!["hub_live", film_arg.as_str()], vec!["hub_frame", film_arg.as_str(), "t=1"], vec!["hub_live", film_arg.as_str()]] {
+        let out = Command::new(exe).args(&args).env("LINNEA_HOME", &home).output().expect("run linnea");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        if text.contains("no Edge or Chrome") {
+            eprintln!("no Edge or Chrome here: skipped");
+            return;
+        }
+        assert!(out.status.success(), "linnea {} failed: {}", args[0], text.chars().take(400).collect::<String>());
+        ran += 1;
+    }
+    assert_eq!(ran, 3);
+    let left: Vec<_> = std::fs::read_dir(home.join("browser")).map(|r| r.flatten().map(|e| e.file_name()).collect()).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&home);
+    assert!(left.is_empty(), "browser profiles left on disk after 3 terminal runs: {left:?}");
+}

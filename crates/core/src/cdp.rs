@@ -48,17 +48,78 @@ pub struct Page {
 
 impl Drop for Page {
     fn drop(&mut self) {
+        // Ask the browser to close itself first: killing only the main process leaves its helper processes
+        // (GPU, renderer) running for a while on Windows, and they hold the profile's files.
+        let msg = json!({"id": self.next, "method": "Browser.close"});
+        let _ = self.ws.send(Message::text(msg.to_string()));
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_secs(3) {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
         let _ = self.ws.close(None);
         let _ = self.child.kill();
         let _ = self.child.wait();
-        let _ = std::fs::remove_dir_all(&self.profile);
+        remove_profile(&self.profile);
     }
+}
+
+/// Remove a browser profile folder, trying again for a few seconds while its files are still held.
+fn remove_profile(dir: &std::path::Path) {
+    for _ in 0..40 {
+        if std::fs::remove_dir_all(dir).is_ok() || !dir.exists() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
+/// Whether a process is still running. Unknown (a system without a way to ask) counts as running, so a
+/// live browser's profile is never touched.
+fn pid_alive(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        let out = proc::cmd(std::path::Path::new("tasklist")).args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"]).output();
+        match out {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")),
+            Err(_) => true,
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::path::Path::new(&format!("/proc/{pid}")).exists()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = pid;
+        true
+    }
+}
+
+/// Profiles left by earlier runs (a Linnea closed mid-render, or files still held when it closed): each
+/// folder is named p<pid>-<n>, and the ones whose process is gone are removed, once per start.
+fn sweep_profiles() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let me = std::process::id();
+        let Ok(rd) = std::fs::read_dir(data_dir().join("browser")) else { return };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let Some(pid) = name.strip_prefix('p').and_then(|r| r.split('-').next()).and_then(|n| n.parse::<u32>().ok()) else { continue };
+            if pid != me && !pid_alive(pid) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    });
 }
 
 impl Page {
     /// Start a browser with a viewport of exactly `width` x `height` and open `url` in it.
     pub fn open(cfg: &Config, url: &str, width: u32, height: u32, low: bool) -> Result<Page> {
         let exe = find_browser(cfg).ok_or_else(|| anyhow!("no Edge or Chrome found for rendering. Set tools.browser in settings to its .exe"))?;
+        sweep_profiles();
         let profile = data_dir().join("browser").join(format!("p{}-{}", std::process::id(), fastrand::u32(..)));
         std::fs::create_dir_all(&profile)?;
         let mut c = if low { proc::cmd_low(&exe) } else { proc::cmd(&exe) };
@@ -215,5 +276,42 @@ impl Page {
         }
         let r = self.call("Page.captureScreenshot", p)?;
         base64::engine::general_purpose::STANDARD.decode(jsd(&r, "data", "")).map_err(|e| anyhow!("frame data: {e}"))
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    /// Leftover browser profiles of dead processes go, the ones of running processes stay.
+    #[test]
+    fn sweep_removes_only_dead_profiles() {
+        let home = std::env::temp_dir().join(format!("linnea-test-sweep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::env::set_var("LINNEA_HOME", &home);
+        let b = data_dir().join("browser");
+        let me = std::process::id();
+        let dead = b.join("p3999999999-1");
+        let mine = b.join(format!("p{me}-1"));
+        let other = b.join("not-a-profile");
+        for d in [&dead, &mine, &other] {
+            std::fs::create_dir_all(d.join("Default")).unwrap();
+            std::fs::write(d.join("Default").join("file.txt"), b"x").unwrap();
+        }
+        assert!(pid_alive(me), "this test's own process must count as running");
+        assert!(!pid_alive(3_999_999_999), "a process that cannot exist must count as gone");
+        sweep_profiles();
+        assert!(!dead.exists(), "the dead process's profile should be gone");
+        assert!(mine.exists(), "a running process's profile must stay");
+        assert!(other.exists(), "folders that are not profiles must stay");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn remove_profile_gives_up_quietly_on_a_missing_folder() {
+        let d = std::env::temp_dir().join(format!("linnea-test-missing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        remove_profile(&d);
+        assert!(!d.exists());
     }
 }
