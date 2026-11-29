@@ -33,7 +33,9 @@ export function useElements(toolName: string, args: Json, getWin: () => any, red
   };
   const set = (id: string, p: Json) => update({ ...edits, [id]: { ...(edits[id] || {}), ...p } });
   const reset = (id: string) => { const n = { ...edits }; delete n[id]; update(n); };
-  return { edits, update, set, reset, preview, loaded };
+  /** The edits as saved now (an agent changed them): taken in without a save of our own. */
+  const reload = () => tool(toolName, args).then((r) => { setEdits(r.edits || {}); try { getWin()?.KE?.setEdits(r.edits || {}); } catch { /* reloading */ } redraw(); }).catch(() => {});
+  return { edits, update, set, reset, preview, loaded, reload };
 }
 export type Elements = ReturnType<typeof useElements>;
 
@@ -70,7 +72,7 @@ function upsertKey(e: Json, t: number, p: Json) {
   return [...keys, { dx: e.dx || 0, dy: e.dy || 0, scale: e.scale ?? 1, rot: e.rot || 0, opacity: e.opacity ?? 1, ...old, ...p }].sort((a: Json, b: Json) => a.t - b.t);
 }
 
-export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L }: { boxes: Box[]; E: Elements; sel: string; setSel: (s: string) => void; t: number; W: number; H: number; L?: Layers }) {
+export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu }: { boxes: Box[]; E: Elements; sel: string; setSel: (s: string) => void; t: number; W: number; H: number; L?: Layers; onMenu?: (id: string, x: number, y: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState("");
   const [live, setLive] = useState<Box[] | null>(null);
@@ -112,12 +114,14 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L }: { boxes: B
   const lw = W / 400, hs = W / 60;
   return (
     <div ref={ref} style={{ position: "absolute", inset: 0 }} onPointerDown={() => { setSel(""); setEditing(""); }} onDragOver={(e) => e.preventDefault()} onDrop={drop}>
-      {(live || boxes).map((b) => {
+      {/* the biggest underneath: an element around others (a scene, a card with words on it) never covers them */}
+      {[...(live || boxes)].sort((a, b) => b.w * b.h - a.w * a.h).map((b) => {
         const on = b.id === sel;
         const hid = !!E.edits[b.id]?.hidden || !!b.hidden;
         const { w, h } = b;
         return (
           <div key={b.id} title={hid ? tx("{0} (hidden)", b.label) : b.label} onPointerDown={(e) => start(e, b, "move")} onDoubleClick={() => b.text !== undefined && setEditing(b.id)}
+            onContextMenu={(e) => { if (!onMenu) return; e.preventDefault(); e.stopPropagation(); setSel(b.id); onMenu(b.id, e.clientX, e.clientY); }}
             style={{ position: "absolute", left: b.x, top: b.y, width: w, height: h, cursor: "move",
               outline: `${lw}px ${hid ? "dotted" : on ? "solid" : "dashed"} ${hid ? "rgba(160,160,160,.75)" : on ? "#7fb0ff" : "rgba(127,176,255,.45)"}`,
               background: hid ? "repeating-linear-gradient(45deg, rgba(160,160,160,.14) 0 8px, transparent 8px 16px)" : on ? "rgba(127,176,255,.08)" : undefined }}>
@@ -137,7 +141,9 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L }: { boxes: B
 
 export function ElementPanel({ id, box, reg, E, t, close }: { id: string; box?: Box; reg?: Reg; E: Elements; t: number; close: () => void }) {
   const e = E.edits[id] || {};
-  const textual = box?.text !== undefined || reg?.kind === "text" || reg?.kind === "auto";
+  // a shape or a picture the code draws outside its elements: it moves, but has no text or colour of its own
+  const looseDrawing = id.startsWith("shape:") || id.startsWith("img:");
+  const textual = !looseDrawing && (box?.text !== undefined || reg?.kind === "text" || reg?.kind === "auto");
   const num = (k: string, label: string, step: number, def: number) => (
     <div className="field"><label>{label}</label><input className="input num" type="number" step={step} key={`${id}${k}${e[k]}`} defaultValue={e[k] ?? def} onBlur={(ev) => +ev.target.value !== (e[k] ?? def) && E.set(id, { [k]: +ev.target.value })} /></div>
   );
@@ -149,7 +155,7 @@ export function ElementPanel({ id, box, reg, E, t, close }: { id: string; box?: 
         <button className="btn icon sm ghost" title={tx("Reset to the code")} onClick={() => E.reset(id)}><RotateCcw /></button>
         <button className="btn sm ghost" onClick={close}>{tx("Close")}</button>
       </div>
-      <span className="muted" style={{ fontSize: 12 }}>{reg?.kind === "auto" || id.startsWith("txt:") ? tx("Text from the code: moves, scales, turns, and its text and colour change; the box behind it stays.") : tx("An element from the code: moves, scales and turns as one piece, and can be retimed.")}</span>
+      <span className="muted" style={{ fontSize: 12 }}>{looseDrawing ? tx("Drawn by the code outside its elements: it moves, scales, turns, fades, hides and retimes by itself. To keep its parts together, have Claude put it in its own element.") : reg?.kind === "auto" || id.startsWith("txt:") ? tx("Text from the code: moves, scales, turns, and its text and colour change; the box behind it stays.") : tx("An element from the code: moves, scales and turns as one piece, and can be retimed.")}</span>
       {textual && <textarea className="input" style={{ fontFamily: "var(--font)", fontSize: 13 }} rows={2} key={`${id}text${e.text}`} defaultValue={e.text ?? box?.text ?? ""} onBlur={(ev) => ev.target.value !== (e.text ?? box?.text) && E.set(id, { text: ev.target.value })} />}
       <div className="grid2">
         {textual && <div className="field"><label>{tx("Colour")}</label><div className="rowx"><input className="input" type="color" style={{ padding: 2, width: 40 }} value={e.color || "#ffffff"} onChange={(ev) => E.set(id, { color: ev.target.value })} /><button className="btn icon sm ghost" title={tx("Colour from the code")} onClick={() => E.set(id, { color: undefined })}><Trash2 /></button></div></div>}

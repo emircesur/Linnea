@@ -7,6 +7,7 @@ import { Json, tool } from "./api";
 import { evalItem, Item } from "./Motion";
 import { copyItems, duplicate, group, hasClip, hideThenRemove, layerName, pasteItems, r2, remove, reorder, replace, setProp, shift, split, topOf, trim, uid, ungroup, withInside } from "./LayerOps";
 import { groupsOf } from "./Motion";
+import { clipKind } from "./Clip";
 
 export { evalItem } from "./Motion";
 export type { Item, Key } from "./Motion";
@@ -333,6 +334,8 @@ export function useLayerKeys({ L, t, sel, setSel, multi, setMulti, active, say }
       const choose = (list: string[]) => { setSel(list[list.length - 1] || ""); setMulti?.(list); };
       const k = e.key.toLowerCase();
       if (mod && k === "v") {
+        // something else was copied last (a code element, a sound): the editor pastes that
+        if (clipKind() && clipKind() !== "layers") return;
         const got = pasteItems(t);
         if (!got.length) return;
         done();

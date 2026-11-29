@@ -5,6 +5,7 @@ pub mod ass;
 pub mod beats;
 pub mod cdp;
 pub mod config;
+pub mod edit;
 pub mod cues;
 pub mod extra;
 pub mod film;

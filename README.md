@@ -97,7 +97,14 @@ from the code, with no render in between, and reloads the preview the moment Cla
   them; Claude reads them too, so "the Hook marker" means that second.
 - **Ready scenes**: a presenter with a speech bubble, like and subscribe, celebration, countdown, checklist,
   callout, quote card, before / after and a title intro, each placed as one group.
-- Copy and paste layers, even from one film to another; copy and paste a layer's look.
+- **Copy, cut and paste everything**: layers (even from one film to another), the elements the film's code draws
+  (a pasted copy is drawn by the same code and moves and times by itself) and sound clips, from the Layers panel,
+  the timeline, the frame's right-click menu, the Edit menu or `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D`. Copy and
+  paste a layer's look too.
+- **Nothing is stuck on the frame**: shapes and pictures the code draws outside its elements can still be
+  selected, dragged, scaled, hidden and retimed one by one, and an element around others never covers them.
+  Agents get the same hands through MCP: `hub_elements` lists everything on the frame and `hub_edit` moves,
+  sizes, retimes, re-types, copies or deletes any of it.
 - Undo and redo across everything, with `Ctrl+Z` / `Ctrl+Y`.
 - **Film assistant**: ask in plain words and the assistant edits `film.js`, checks the page, looks at the
   frames it changed and shows every step. Each request can be shown as a diff and taken back.

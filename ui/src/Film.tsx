@@ -12,6 +12,7 @@ import { AddPanel, Command, LayerStack, Menu, MenuButton, MenuItem, Palette, Pup
 import { SceneGrid } from "./Scenes";
 import { LayerInspector, MultiInspector } from "./Inspector";
 import { onBeats, snapToBeats } from "./LayerOps";
+import { baseOf, clipEls, clipKind, copyEls, copySounds, pasteEls, pasteSounds, removeClone } from "./Clip";
 import { copyItems, copyStyle, duplicate, group, hasClip, hideThenDeleteEls, hideThenRemove, keyTimes, layerName, moveKeyTime, pasteItems, pasteStyle, r2 as rr2, remove, reorder, replace, split, trim, ungroup, withInside } from "./LayerOps";
 import { DROP } from "./Layers";
 import { Command as CmdIcon, Grid3x3, Magnet, Scissors, ZoomIn, ZoomOut, MousePointerClick } from "lucide-react";
@@ -174,6 +175,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     if (ev.length) {
       lastEv.current = ev[ev.length - 1].ts;
       load();
+      // an agent moved, copied or retimed something (hub_edit, hub_2d): the frame and the lists follow
+      if (ev.some((e) => e.origin !== "app" && ["hub_edit", "hub_2d", "hub_captions", "hub_beats"].includes(e.tool))) { L.reload(); E.reload(); tool("hub_2d", { film: id }).then((r) => { setMarkersS(r.markers || []); setBeats(r.beats?.times?.length ? r.beats : null); }).catch(() => {}); }
     }
   }, [act.events, id, load]);
 
@@ -206,7 +209,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const [multi, setMulti] = useState<string[]>([]);
   const [zoom, setZoom] = useState(0);
   const [viewScale, setViewScale] = useState(0.3);
-  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string; kind?: "el" | "sound" } | null>(null);
   const [palette, setPalette] = useState(false);
   const [guides, setGuides] = useState<"" | "safe" | "thirds">(() => { try { return (localStorage.getItem("linnea.guides") as any) || ""; } catch { return ""; } });
   useEffect(() => { try { localStorage.setItem("linnea.guides", guides); } catch { /* private window */ } }, [guides]);
@@ -428,6 +431,14 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
         return;
       }
       const ke = kb.current;
+      // the one clipboard: Ctrl+C / X / D on a code element or a sound clip, Ctrl+V for what was copied last
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && ["c", "x", "v", "d"].includes(e.key.toLowerCase())) {
+        const k = e.key.toLowerCase();
+        const c = clipRef.current;
+        if (k === "v" && (clipKind() === "el" || clipKind() === "sound")) { e.preventDefault(); c.paste(); return; }
+        if (ke.selEl && k !== "v") { e.preventDefault(); if (k === "c") c.elCopy(ke.selEl); else if (k === "x") c.elCut(ke.selEl); else c.elDup(ke.selEl); return; }
+        if (c.selTrack.startsWith("c:") && k !== "v") { e.preventDefault(); if (k === "c") c.soundCopy(c.selTrack); else if (k === "x") c.soundCut(c.selTrack); else c.soundDup(c.selTrack); return; }
+      }
       // a code element selected on the frame: arrows move it, Delete hides it, Esc lets go
       if (ke.selEl && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const ed = ke.E.edits[ke.selEl] || {};
@@ -440,9 +451,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
         if (e.key === "Delete" || e.key === "Backspace") {
           // the first press hides it, the second deletes it (out of the picture and the lists, the code untouched)
           e.preventDefault();
-          const r = hideThenDeleteEls(ke.E.edits, [ke.selEl]);
-          ke.E.update(r.edits);
-          if (r.deleted) setSelEl(""); else say(tx("Hidden: press Delete again to delete"));
+          clipRef.current.elDelete(ke.selEl);
           return;
         }
         if (e.key === "Escape") { e.preventDefault(); setSelEl(""); return; }
@@ -577,12 +586,13 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const layerOps = (ids: string[]): MenuItem[] => {
     const picked = items2d.filter((x) => ids.includes(x.id));
     const n = picked.length;
-    if (!n) return [{ label: tx("Paste"), keys: "Ctrl+V", disabled: !hasClip(), run: () => { const got = pasteItems(tRef.current); if (got.length) { L.update([...items2d, ...got]); select(got.map((x) => x.id)); } } }];
+    if (!n) return [{ label: tx("Paste"), keys: "Ctrl+V", disabled: !hasClip() && !clipKind(), run: paste }];
     const solo = n === 1 ? picked[0] : null;
     return [
       { label: tx("Duplicate"), keys: "Ctrl+D", run: () => { const r = duplicate(items2d, ids); L.update(r.items); select(r.ids); } },
       { label: tx("Copy"), keys: "Ctrl+C", run: () => { copyItems(picked, items2d); say(tx("{0} layers copied", n)); } },
-      { label: tx("Paste"), keys: "Ctrl+V", disabled: !hasClip(), run: () => { const got = pasteItems(tRef.current); if (got.length) { L.update([...items2d, ...got]); select(got.map((x) => x.id)); } } },
+      { label: tx("Cut"), keys: "Ctrl+X", run: () => { copyItems(picked, items2d); L.update(remove(items2d, ids)); select([]); say(tx("{0} layers cut", n)); } },
+      { label: tx("Paste"), keys: "Ctrl+V", disabled: !hasClip() && !clipKind(), run: paste },
       "-",
       { label: tx("Split at the playhead"), keys: "S", disabled: !solo || tRef.current <= solo.t0 || tRef.current >= solo.t1, run: () => { const r = split(items2d, solo!.id, tRef.current); if (r.id) { L.update(r.items); select([r.id]); } } },
       { label: tx("Start at the playhead"), keys: "Alt+[", run: () => L.update(trim(items2d, ids, tRef.current, "start")) },
@@ -607,6 +617,83 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       ...(solo ? [{ label: tx("Copy the look"), run: () => { copyStyle(solo); say(tx("Look copied")); } }, { label: tx("Paste the look"), run: () => L.update(replace(items2d, ids, (x) => pasteStyle(x))) }] as MenuItem[] : []),
       "-",
       { label: n > 1 ? tx("Delete {0} layers", n) : tx("Delete"), keys: "Del", danger: true, run: () => { L.update(remove(items2d, ids)); select([]); } },
+    ];
+  };
+  // ---- the one clipboard: code elements and sound clips (layers have theirs in LayerOps) ----
+  const clipOf = (cid: string) => clips.find((c, i) => `c:${c.id || i}` === cid);
+  const addReg = (made: string[]) => setReg((prev) => {
+    const next = [...prev];
+    for (const cid of made) {
+      const b = prev.find((r) => r.id === baseOf(cid));
+      if (b && !next.some((r) => r.id === cid)) next.push({ ...b, id: cid, label: `${b.label} ${cid.split("~")[1]}` });
+    }
+    REGISTRY.set(scanKey, next);
+    return next;
+  });
+  const elDelete = (eid: string) => {
+    // a copy goes at once (it is only edits); the film's own element is hidden first, deleted on the second press
+    if (eid.includes("~")) { E.update(removeClone(E.edits, eid)); setReg((prev) => prev.filter((r) => r.id !== eid)); setSelEl(""); return; }
+    const r = hideThenDeleteEls(E.edits, [eid]);
+    E.update(r.edits);
+    if (r.deleted) setSelEl(""); else say(tx("Hidden: press Delete again to delete"));
+  };
+  const elCopy = (eid: string) => { copyEls(id, [eid], E.edits); say(tx("Element copied: Ctrl+V pastes a copy")); };
+  const elPaste = () => {
+    const got = clipEls();
+    if (!got) return;
+    if (got.film !== id) { say(tx("An element of a film's code pastes into its own film only. To use it elsewhere, ask Claude to make it a puppet.")); return; }
+    const r = pasteEls(E.edits, got);
+    E.update(r.edits);
+    addReg(r.ids);
+    setSel2d(""); setMulti([]); setSelEl(r.ids[r.ids.length - 1] || ""); setSide("props");
+    say(r.ids.length > 1 ? tx("{0} copies pasted", r.ids.length) : tx("Copy pasted: drawn by the same code, moved and timed by itself"));
+  };
+  const elCut = (eid: string) => {
+    copyEls(id, [eid], E.edits);
+    if (eid.includes("~")) elDelete(eid);
+    else { E.update({ ...E.edits, [eid]: { ...(E.edits[eid] || {}), hidden: true, deleted: true } }); setSelEl(""); }
+    say(tx("Element cut: Ctrl+V pastes it back as a copy"));
+  };
+  const elDup = (eid: string) => { const r = pasteEls(E.edits, { ids: [eid], edits: E.edits }); E.update(r.edits); addReg(r.ids); setSelEl(r.ids[0]); };
+  const soundCopy = (cid: string) => { const c = clipOf(cid); if (c) { copySounds([c]); say(tx("Sound copied")); } };
+  const soundCut = (cid: string) => { const c = clipOf(cid); if (!c) return; copySounds([c]); saveClips(clips.filter((x, i) => `c:${x.id || i}` !== cid)); setSelTrack(""); say(tx("Sound cut")); };
+  const soundDup = (cid: string) => { const c = clipOf(cid); if (!c) return; const { link: _l, ...rest } = c; saveClips([...clips, { ...rest, id: "s" + Date.now().toString(36), at: Math.round(((c.at || 0) + Math.max(0.3, c.dur || 1)) * 100) / 100 }]); };
+  const soundPaste = () => { const got = pasteSounds(tRef.current); if (got.length) { saveClips([...clips, ...got]); setSelTrack(`c:${got[got.length - 1].id}`); say(tx("Sound pasted at the playhead")); } };
+  const paste = () => {
+    const k = clipKind();
+    if (k === "el") return elPaste();
+    if (k === "sound") return soundPaste();
+    const got = pasteItems(tRef.current);
+    if (got.length) { L.update([...L.items, ...got]); select(got.map((x) => x.id)); }
+  };
+  const clipRef = useRef<Json>({});
+  clipRef.current = { paste, elCopy, elCut, elDup, elDelete, soundCopy, soundCut, soundDup, selTrack };
+  const elOps = (eid: string): MenuItem[] => {
+    const ed = E.edits[eid] || {};
+    return [
+      { label: tx("Copy"), keys: "Ctrl+C", run: () => elCopy(eid) },
+      { label: tx("Cut"), keys: "Ctrl+X", run: () => elCut(eid) },
+      { label: tx("Paste"), keys: "Ctrl+V", disabled: !clipKind(), run: paste },
+      { label: tx("Duplicate"), keys: "Ctrl+D", run: () => elDup(eid) },
+      "-",
+      { label: ed.hidden ? tx("Show") : tx("Hide"), run: () => E.set(eid, { hidden: !ed.hidden || undefined }) },
+      { label: tx("Back to how the code draws it"), disabled: !Object.keys(ed).some((k) => k !== "clones"), run: () => E.update({ ...E.edits, [eid]: ed.clones ? { clones: ed.clones } : {} }) },
+      "-",
+      { label: tx("Delete"), keys: "Del", danger: true, run: () => elDelete(eid) },
+    ];
+  };
+  const soundOps = (cid: string): MenuItem[] => {
+    const c = clipOf(cid);
+    return [
+      { label: tx("Copy"), keys: "Ctrl+C", run: () => soundCopy(cid) },
+      { label: tx("Cut"), keys: "Ctrl+X", disabled: !!c?.link, run: () => soundCut(cid) },
+      { label: tx("Paste at the playhead"), keys: "Ctrl+V", disabled: clipKind() !== "sound", run: soundPaste },
+      { label: tx("Duplicate"), keys: "Ctrl+D", run: () => soundDup(cid) },
+      "-",
+      { label: c?.mute ? tx("Unmute") : tx("Mute"), run: () => saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? { ...x, mute: !x.mute || undefined } : x))) },
+      { label: tx("Move to the playhead"), disabled: !!c?.link, run: () => saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? { ...x, at: Math.round(tRef.current * 100) / 100 } : x))) },
+      "-",
+      { label: tx("Delete"), keys: "Del", danger: true, disabled: !!c?.link, run: () => { saveClips(clips.filter((x, i) => `c:${x.id || i}` !== cid)); setSelTrack(""); } },
     ];
   };
   const go = (k: typeof side) => showSide(k);
@@ -646,6 +733,10 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     { id: "claude", group: tx("Film"), label: tx("Introduce the film to Claude"), run: () => copy(tx("claude: open the film \"{0}\" ({1}) in Linnea: look at its state with hub_project and hub_live.", info?.title, id), tx("Copied")) },
   ];
   const editMenu = (): MenuItem[] => [
+    { label: tx("Cut"), keys: "Ctrl+X", disabled: !chosen.length && !selEl && !selTrack.startsWith("c:"), run: () => (selEl ? elCut(selEl) : selTrack.startsWith("c:") ? soundCut(selTrack) : (() => { const picked = items2d.filter((x) => chosen.includes(x.id)); copyItems(picked, items2d); L.update(remove(items2d, chosen)); select([]); })()) },
+    { label: tx("Copy"), keys: "Ctrl+C", disabled: !chosen.length && !selEl && !selTrack.startsWith("c:"), run: () => (selEl ? elCopy(selEl) : selTrack.startsWith("c:") ? soundCopy(selTrack) : copyItems(items2d.filter((x) => chosen.includes(x.id)), items2d)) },
+    { label: tx("Paste"), keys: "Ctrl+V", disabled: !hasClip() && !clipKind(), run: paste },
+    "-",
     { label: tx("Captions from the voice…"), run: captions },
     { label: beats ? tx("Find the beat again") : tx("Find the beat of the music"), run: findBeats },
     "-",
@@ -723,7 +814,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       items: reg.filter((r) => !E.edits[r.id]?.deleted).map((r) => ({ id: `e:${r.id}`, s: E.edits[r.id]?.t0 ?? r.t0, e: E.edits[r.id]?.t1 ?? r.t1, label: (E.edits[r.id]?.hidden ? tx("(hidden) ") : "") + (E.edits[r.id]?.text ?? r.label), dim: !!E.edits[r.id]?.hidden })),
       onSelect: (eid) => { setSelEl(eid.slice(2)); setSel2d(""); setMulti([]); setSide("props"); },
       onChange: (eid, s, e) => E.set(eid.slice(2), { t0: s, t1: e }),
-      onDelete: (eid) => { const r = hideThenDeleteEls(E.edits, [eid.slice(2)]); E.update(r.edits); if (r.deleted) setSelEl(""); },
+      onDelete: (eid) => elDelete(eid.slice(2)),
+      onMenu: (eid, x, y) => setMenu({ x, y, id: eid.slice(2), kind: "el" }),
     } as Lane,
     ...[...L.items].reverse().map(laneOf),
     {
@@ -733,6 +825,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       onSelect: (cid) => { setSelTrack(cid); setSide("sound"); },
       onChange: (cid, s) => saveClips(clips.map((c, i) => (`c:${c.id || i}` === cid ? { ...c, at: Math.round(s * 100) / 100 } : c))),
       onDelete: (cid) => { saveClips(clips.filter((c, i) => `c:${c.id || i}` !== cid)); setSelTrack(""); },
+      onMenu: (cid, x, y) => { setSelTrack(cid); setMenu({ x, y, id: cid, kind: "sound" }); },
     } as Lane,
   ].filter((ln) => ln.key !== "elements" || reg.length > 0);
   const puppetInfo = (name: string) => win()?.KE_PUPPET?.(name) || null;
@@ -810,7 +903,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
           )}
           {left === "layers" && <LayerStack L={L} t={t} sel={sel2d} multi={chosen} select={select} seek={(x) => { setPlaying(false); seek(x); }} reg={reg} E={E} selEl={selEl} scanning={scanning}
             pickEl={(x, t0, t1) => { setSelEl(x); setSel2d(""); setMulti([]); setSide("props"); if (tRef.current < t0 || tRef.current >= t1) { setPlaying(false); seek(t0 + 0.05); } }}
-            onMenu={(x, y, lid) => setMenu({ x, y, id: lid })} onAdd={() => showLeft("add")} askClaude={askEditable}
+            onMenu={(x, y, lid) => setMenu({ x, y, id: lid })} onElMenu={(x, y, eid) => setMenu({ x, y, id: eid, kind: "el" })} onAdd={() => showLeft("add")} askClaude={askEditable}
             loose={loose} onLoose={(x) => { setPlaying(false); seek(x); }} fixLoose={fixLoose} copyLoose={copyLoose} busy={!!busy} />}
           {left === "add" && <AddPanel L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => { select(ids); }} addSound={addSound}
             scenes={<SceneGrid film={id} L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => select(ids)} />}
@@ -829,7 +922,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
               {guides && <FrameGuides W={W} H={H} kind={guides} />}
               {editOn && (() => { const f = loose.find((x) => Math.abs(x.t - t) < 0.02); return f ? <LooseBoxes W={W} H={H} boxes={f.loose} /> : null; })()}
               {mode === "note" && <NoteLayer W={W} H={H} t={t} range={range} fps={FPS} cancel={() => setMode("live")} save={async (p: Json) => { setBusy({ label: tx("Saving the note"), p: 0.5 }); try { await tool("hub_note_add", { film: id, ...p }); setMode("live"); setRange(null); load(); } catch (e: any) { say(e.message); } setBusy(null); }} />}
-              {editOn && <ElementOverlay boxes={boxes.filter((b) => !E.edits[b.id]?.deleted)} E={E} sel={selEl} setSel={(x) => { setSelEl(x); if (x) { setSel2d(""); setMulti([]); setSide("props"); } else select([]); }} t={t} W={W} H={H} L={L} />}
+              {editOn && <ElementOverlay boxes={boxes.filter((b) => !E.edits[b.id]?.deleted)} E={E} sel={selEl} setSel={(x) => { setSelEl(x); if (x) { setSel2d(""); setMulti([]); setSide("props"); } else select([]); }} t={t} W={W} H={H} L={L} onMenu={(eid, x, y) => setMenu({ x, y, id: eid, kind: "el" })} />}
               {editOn && <LayerOverlay L={L} t={t} sel={sel2d} setSel={(x) => { setSel2d(x); if (x) { setSelEl(""); setSide("props"); } }} multi={chosen} setMulti={setMulti} W={W} H={H} passThrough pathFor={pathFor} snap={snapOn} others={boxes} onMenu={(x, y, lid) => setMenu({ x, y, id: lid })} view={viewScale} />}
               {mode === "check" && <CheckLayer notes={toCheck} seek={seek} update={async (n: Json, p: Json) => { await tool("hub_note_update", { film: id, id: n.id, ...p }); load(); }} done={() => setMode("live")} />}
             </>
@@ -957,7 +1050,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
             <button className="btn sm ghost" title={tx("Captions from the film's voice, one layer per phrase, word by word")} onClick={captions}><CaptionsIcon />{tx("Captions")}</button>
           </>} />
       </div>
-      {menu && <Menu x={menu.x} y={menu.y} items={layerOps(chosen.includes(menu.id) ? chosen : [menu.id])} close={() => setMenu(null)} />}
+      {menu && <Menu x={menu.x} y={menu.y} items={menu.kind === "el" ? elOps(menu.id) : menu.kind === "sound" ? soundOps(menu.id) : layerOps(chosen.includes(menu.id) ? chosen : [menu.id])} close={() => setMenu(null)} />}
       {palette && <Palette commands={commands} close={() => setPalette(false)} />}
     </div>
   );

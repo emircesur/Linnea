@@ -953,6 +953,12 @@ void main() {
      *  def: {label, t0, t1, x, y (the pivot), ...any props the drawing reads from p}. tt is the time to
      *  animate with (shifted when the user retimes the group). Call it every frame; KE hides it outside t0..t1. */
     group(g, id, t, def, draw) {
+      KE.one(g, id, t, def, draw);
+      // copies the person pasted: drawn again by the same code, each with edits of its own (id~n)
+      const cl = (edits[id] && edits[id].clones) || [];
+      for (const c of cl) KE.one(g, id + '~' + c, t, Object.assign({}, def, { label: (def.label || id) + ' ' + c }), draw, id);
+    },
+    one(g, id, t, def, draw, base) {
       const e = editsAt(id, t);
       const t0 = e.t0 ?? def.t0 ?? -Infinity, t1 = e.t1 ?? def.t1 ?? Infinity;
       if (t < t0 || t >= t1) return;
@@ -969,7 +975,7 @@ void main() {
       const b = track(g, () => draw(p, tt), !!e.hidden);
       g.restore();
       if (AUD && !e.hidden) { AUD.called.add(id); if (b) AUD.painted.add(id); if (!userEdits[id]) AUD.texts.set(id, [def.label || id, p.text]); }
-      if (b) BOXES.push({ id, label: def.label || p.text || id, x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, t0: def.t0, t1: def.t1, kind: p.text !== undefined ? 'text' : 'group', text: p.text, src: def.text, edited: !!userEdits[id], hidden: !!e.hidden });
+      if (b) BOXES.push({ id, label: def.label || p.text || id, x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, t0: def.t0, t1: def.t1, kind: p.text !== undefined ? 'text' : 'group', text: p.text, src: def.text, edited: !!userEdits[id], hidden: !!e.hidden, ...(base ? { clone: base } : {}) });
     },
     /** A library puppet, editable like any element (move, size, turn, retime) plus its params and states.
      *  def: {use: 'pencil', x, y (centre), scale, t0, t1, params: {...}, states: [{state, t0}] (puppet seconds
@@ -990,8 +996,7 @@ void main() {
         drawPuppet(g, def.use, params, pt, states, w, h);
         g.restore();
       });
-      const b = BOXES[BOXES.length - 1];
-      if (b && b.id === id && pt !== null) { b.kind = 'puppet'; b.puppet = def.use; b.params = params; b.states = states || []; b.pt = pt; }
+      if (pt !== null) for (const b of BOXES) if (b.id === id || b.clone === id) { b.kind = 'puppet'; b.puppet = def.use; b.params = params; b.states = states || []; b.pt = pt; }
     },
     /** An editable text with an optional box behind it. def: {text, x, y, size, weight, font, color,
      *  align, stroke, strokeWidth, shadow, bg, border, borderWidth, pad, radius, t0, t1, label}. */
@@ -1070,13 +1075,175 @@ void main() {
     P.strokeText = auto(st, false);
   })();
 
+  // Pictures and shapes drawn without an element are editable too, so nothing on the frame is stuck: each
+  // drawImage outside el() is an element `img:<file>#n` (the n-th time that file is drawn in the frame), each
+  // filled or stroked shape `shape:<scene>:<colour>#n`. They move, scale, turn, fade, hide and retime like any
+  // element. A shape over most of the frame is a background and stays as it is. An el() is still the right
+  // way: it keeps the parts of one thing together and gives it a name.
+  let LOOSE_N = {}, LOOSE_SCENE = '';
+  window.VH2D_looseReset = () => {
+    LOOSE_N = {};
+    let sc = window.VH_SCENES;
+    try { if (typeof sc === 'function') sc = sc(); } catch (e) { sc = null; }
+    const s0 = Array.isArray(sc) ? (sc.find(x => curT >= (x.t0 ?? 0) && curT < (x.t1 ?? Infinity)) || sc.filter(x => curT >= (x.t0 ?? 0)).pop()) : null;
+    LOOSE_SCENE = s0 && s0.name ? String(s0.name) : '';
+  };
+  (function () {
+    const P = CanvasRenderingContext2D.prototype;
+    const main = c => c === target();
+    const O = {};
+    for (const n of ['beginPath', 'moveTo', 'lineTo', 'bezierCurveTo', 'quadraticCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'closePath', 'fill', 'stroke', 'fillRect', 'strokeRect', 'drawImage']) if (P[n]) O[n] = P[n];
+    let path = [];   // the loose path being built: [op, args, matrix]
+    const loose = g => !inGroup && !AUD_RUN && main(g.canvas);
+    for (const n of ['moveTo', 'lineTo', 'bezierCurveTo', 'quadraticCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'closePath']) {
+      if (!O[n]) continue;
+      P[n] = function () { if (loose(this) && path.length < 4000) path.push([n, Array.from(arguments), this.getTransform()]); return O[n].apply(this, arguments); };
+    }
+    P.beginPath = function () { if (loose(this)) path = []; return O.beginPath.apply(this, arguments); };
+    const pt = (m, x, y, acc) => { const X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f; acc.x0 = Math.min(acc.x0, X); acc.y0 = Math.min(acc.y0, Y); acc.x1 = Math.max(acc.x1, X); acc.y1 = Math.max(acc.y1, Y); };
+    function pathBox(ops) {
+      const acc = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      for (const [n, a, m] of ops) {
+        if (n === 'arc') { pt(m, a[0] - a[2], a[1] - a[2], acc); pt(m, a[0] + a[2], a[1] + a[2], acc); }
+        else if (n === 'ellipse') { pt(m, a[0] - a[2], a[1] - a[3], acc); pt(m, a[0] + a[2], a[1] + a[3], acc); }
+        else if (n === 'rect' || n === 'roundRect') { pt(m, a[0], a[1], acc); pt(m, a[0] + a[2], a[1] + a[3], acc); }
+        else for (let i = 0; i + 1 < a.length; i += 2) if (n !== 'arcTo' || i < 4) pt(m, a[i], a[i + 1], acc);
+      }
+      return acc;
+    }
+    const colour = v => (typeof v === 'string' ? v.replace(/\s+/g, '') : 'pattern');
+    // the element of this paint: its id, its edits at this second and the matrix that moves it about its box
+    function element(g, id, acc, label) {
+      if (!isFinite(acc.x0)) return null;
+      const W = g.canvas.width, H = g.canvas.height;
+      const e = edits[id] ? editsAt(id, curT) : null;
+      let m = null;
+      if (e) {
+        const cx = (acc.x0 + acc.x1) / 2, cy = (acc.y0 + acc.y1) / 2;
+        m = new DOMMatrix().translate(cx + (e.dx || 0), cy + (e.dy || 0));
+        if (e.rot) m = m.rotate(e.rot);
+        if (e.scale && e.scale !== 1) m = m.scale(e.scale, e.scale);
+        m = m.translate(-cx, -cy);
+      }
+      if (!BOXES.some(b => b.id === id)) {
+        // the box where it is now, moved by its edits
+        const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+        const I = m || new DOMMatrix();
+        for (const [x, y] of [[acc.x0, acc.y0], [acc.x1, acc.y0], [acc.x0, acc.y1], [acc.x1, acc.y1]]) pt(I, x, y, b);
+        BOXES.push({ id, label, x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, kind: 'auto', edited: !!userEdits[id], hidden: !!(e && e.hidden), loose: true });
+      }
+      void W; void H;
+      return e ? { e, m } : { e: null, m: null };
+    }
+    const off = e => e && ((e.t0 !== undefined && curT < e.t0) || (e.t1 !== undefined && curT >= e.t1));
+    function paintPath(kind) {
+      return function () {
+        if (!loose(this)) return O[kind].apply(this, arguments);
+        const viaPath2D = typeof Path2D !== 'undefined' && arguments[0] instanceof Path2D;
+        const acc = viaPath2D ? null : pathBox(path);
+        if (!acc || !isFinite(acc.x0)) return O[kind].apply(this, arguments);
+        const W = this.canvas.width, H = this.canvas.height;
+        if ((acc.x1 - acc.x0) * (acc.y1 - acc.y0) > W * H * 0.8) return O[kind].apply(this, arguments);   // a background
+        if (kind === 'stroke') { const lw = (this.lineWidth || 1) / 2; acc.x0 -= lw; acc.y0 -= lw; acc.x1 += lw; acc.y1 += lw; }
+        const c = colour(kind === 'fill' ? this.fillStyle : this.strokeStyle);
+        const k = LOOSE_SCENE + ':' + c;
+        const n = LOOSE_N[k] = (LOOSE_N[k] ?? -1) + 1;
+        const id = 'shape:' + k + '#' + n;
+        const el = element(this, id, acc, (kind === 'fill' ? 'Shape ' : 'Line ') + c + (n ? ' ' + (n + 1) : ''));
+        if (!el || !el.e) return O[kind].apply(this, arguments);
+        if (el.e.hidden || off(el.e)) return;
+        // drawn again, moved: the path is built anew under the edit's matrix
+        const cur = this.getTransform(), args = arguments;
+        this.save();
+        if (el.e.opacity !== undefined) this.globalAlpha *= el.e.opacity;
+        O.beginPath.call(this);
+        for (const [op, a, m] of path) { this.setTransform(el.m.multiply(m)); O[op].apply(this, a); }
+        this.setTransform(el.m.multiply(cur));
+        const r = O[kind].apply(this, args);
+        this.restore();
+        return r;
+      };
+    }
+    P.fill = paintPath('fill');
+    P.stroke = paintPath('stroke');
+    function paintRect(kind) {
+      return function (x, y, w, h) {
+        if (!loose(this)) return O[kind].apply(this, arguments);
+        const acc = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+        devBox(this, x, y, w, h, acc);
+        const W = this.canvas.width, H = this.canvas.height;
+        if ((acc.x1 - acc.x0) * (acc.y1 - acc.y0) > W * H * 0.8) return O[kind].apply(this, arguments);
+        const c = colour(kind === 'fillRect' ? this.fillStyle : this.strokeStyle);
+        const k = LOOSE_SCENE + ':' + c;
+        const n = LOOSE_N[k] = (LOOSE_N[k] ?? -1) + 1;
+        const id = 'shape:' + k + '#' + n;
+        const el = element(this, id, acc, 'Box ' + c + (n ? ' ' + (n + 1) : ''));
+        if (!el || !el.e) return O[kind].apply(this, arguments);
+        if (el.e.hidden || off(el.e)) return;
+        this.save();
+        if (el.e.opacity !== undefined) this.globalAlpha *= el.e.opacity;
+        this.setTransform(el.m.multiply(this.getTransform()));
+        const r = O[kind].apply(this, arguments);
+        this.restore();
+        return r;
+      };
+    }
+    P.fillRect = paintRect('fillRect');
+    P.strokeRect = paintRect('strokeRect');
+    P.drawImage = function (img) {
+      if (!loose(this)) return O.drawImage.apply(this, arguments);
+      const a = arguments, acc = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      if (a.length >= 9) devBox(this, a[5], a[6], a[7], a[8], acc);
+      else if (a.length >= 5) devBox(this, a[1], a[2], a[3], a[4], acc);
+      else devBox(this, a[1], a[2], img.naturalWidth || img.videoWidth || img.width || 0, img.naturalHeight || img.videoHeight || img.height || 0, acc);
+      const src = String(img.currentSrc || img.src || '').split(/[?#]/)[0].split('/').pop() || (img.tagName ? img.tagName.toLowerCase() : 'picture');
+      const k = 'img:' + src;
+      const n = LOOSE_N[k] = (LOOSE_N[k] ?? -1) + 1;
+      const id = k + (n ? '#' + n : '');
+      const el = element(this, id, acc, src + (n ? ' ' + (n + 1) : ''));
+      if (!el || !el.e) return O.drawImage.apply(this, arguments);
+      if (el.e.hidden || off(el.e)) return;
+      this.save();
+      if (el.e.opacity !== undefined) this.globalAlpha *= el.e.opacity;
+      this.setTransform(el.m.multiply(this.getTransform()));
+      const r = O.drawImage.apply(this, arguments);
+      this.restore();
+      return r;
+    };
+  })();
+
   // ---- the editability check (hub_live and the app run it) ----
   // KE_AUDIT(times) draws those seconds and returns, for each, the boxes of paint no element owns: shapes,
   // lines and pictures drawn outside el() / KE.group / KE.text / KE.puppet, which the person cannot select in
   // Linnea's Layers. Text needs no element (it becomes one by itself), and a fill over most of the frame is a
   // background, so neither counts. The film's context is watched only while the check runs.
+  // KE_LIST(times): every element the frames at those seconds show, as hub_elements gives it to an agent: id,
+  // label, kind, where its box is when first seen, the seconds it was seen, and whether it is a copy, drawn
+  // outside el() (loose) or already edited.
+  window.KE_LIST = async function (times) {
+    const cv = target();
+    const map = new Map();
+    for (const t of times || []) {
+      try { const r = window.renderOut(t); if (r && r.then) await r; } catch (e) { continue; }
+      for (const b of BOXES) {
+        let m = map.get(b.id);
+        if (!m) {
+          m = { id: b.id, label: b.label, kind: b.kind, box: [b.x, b.y, b.w, b.h].map(Math.round), at: t, first: t, last: t };
+          if (b.text !== undefined) m.text = b.text;
+          if (b.clone) m.copyOf = b.clone;
+          if (b.loose) m.loose = true;
+          if (b.puppet) m.puppet = b.puppet;
+          if (userEdits[b.id]) m.edits = userEdits[b.id];
+          map.set(b.id, m);
+        }
+        m.last = t;
+      }
+    }
+    return { W: cv ? cv.width : 0, H: cv ? cv.height : 0, elements: [...map.values()] };
+  };
   // what an audit saw of the elements: called each frame, painted something, and their texts
   let AUD = null;
+  let AUD_RUN = false;   // while the check runs, paint outside elements is measured as it is, not taken over
   // the starter film's placeholder words (library/film-template): left in, they are not part of the film
   const TEMPLATE_TEXTS = ['start here', 'edit film.js, the preview reloads', 'one idea', 'per scene', 'on the word'];
   window.KE_AUDIT = async function (times) {
@@ -1122,6 +1289,7 @@ void main() {
     }
     const frames = [], ids = new Set();
     AUD = { called: new Set(), painted: new Set(), texts: new Map() };
+    AUD_RUN = true;
     try {
       for (const t of times || []) {
         loose = [];
@@ -1141,7 +1309,7 @@ void main() {
     } finally {
       for (const n of Object.keys(spy)) { if (own[n]) Object.defineProperty(g0, n, own[n]); else delete g0[n]; }
     }
-    const aud = AUD; AUD = null;
+    const aud = AUD; AUD = null; AUD_RUN = false;
     // elements that never drew a thing at any checked second, and the starter's placeholders still on screen
     const empty = [...aud.called].filter(id => !aud.painted.has(id) && !userEdits[id]).map(id => ({ id, label: (aud.texts.get(id) || [id])[0] }));
     const template = [...aud.texts].filter(([, v]) => typeof v[1] === 'string' && TEMPLATE_TEXTS.includes(v[1].trim().toLowerCase())).map(([id, v]) => ({ id, label: v[0], text: v[1] }));
@@ -1158,6 +1326,7 @@ void main() {
       // one coming back late would paint over it
       if (!again) latest = t; else if (t !== latest) return;
       BOXES.length = 0; curT = t;
+      if (window.VH2D_looseReset) window.VH2D_looseReset();
       const r = orig(t);
       // a puppet first met in this frame may still be loading its pictures: wait, then draw the frame again
       const fin = () => { draw(t); if (pend > 0 && (again || 0) < 4) return whenSettled().then(() => wrapped(t, (again || 0) + 1)); };

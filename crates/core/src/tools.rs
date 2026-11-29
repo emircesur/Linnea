@@ -822,7 +822,7 @@ const T: &[Tool] = &[
 /// Every tool: the film tools (hub_*, VideoHub's surface) and the footage editor's.
 pub fn all() -> &'static [&'static Tool] {
     static A: std::sync::OnceLock<Vec<&'static Tool>> = std::sync::OnceLock::new();
-    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(T.iter()).collect())
+    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(T.iter()).collect())
 }
 
 fn summarize(name: &str, a: &Value, v: &Value) -> String {
@@ -862,7 +862,9 @@ pub fn call_with(cfg: &Config, origin: &str, name: &str, args: &Value, backgroun
     }
     let ctx = Ctx { cfg: cfg.clone(), origin: origin.to_string(), rep };
     let res = (tool.run)(&ctx, args);
-    let quiet = matches!(name, "projects" | "project" | "jobs" | "job" | "hub_films" | "hub_project" | "hub_job" | "hub_notes" | "hub_frame" | "hub_versions" | "hub_workspace" | "hub_cleanup" | "hub_sound" | "hub_thumbs" | "hub_thumb" | "hub_thumb_brief" | "hub_2d" | "settings" | "doctor" | "reel" | "styles" | "notes" | "library" | "pick_file" | "reveal" | "words" | "taste" | "recipe" | "puppet_list" | "puppet_get") && res.is_ok() && args.get("set").is_none() && args.get("add").is_none()
+    let quiet = matches!(name, "projects" | "project" | "jobs" | "job" | "hub_films" | "hub_project" | "hub_job" | "hub_notes" | "hub_frame" | "hub_versions" | "hub_workspace" | "hub_cleanup" | "hub_sound" | "hub_thumbs" | "hub_thumb" | "hub_thumb_brief" | "hub_2d" | "settings" | "doctor" | "reel" | "styles" | "notes" | "library" | "pick_file" | "reveal" | "words" | "taste" | "recipe" | "puppet_list" | "puppet_get" | "hub_elements") && res.is_ok() && args.get("set").is_none() && args.get("add").is_none()
+        // the app's own layer saves are quiet; an agent's change of layers or edits is news for the open app
+        && !(name == "hub_2d" && origin != "app" && ["items", "edits", "markers"].iter().any(|k| args.get(*k).is_some()))
         // reads that only look: a sync that only checks, a file tool that only lists or reads
         || res.is_ok() && (name == "puppet_sync" && jb(args, "check") == Some(true) || name == "hub_file" && matches!(jsd(args, "action", "read"), "list" | "read"));
     if !quiet {

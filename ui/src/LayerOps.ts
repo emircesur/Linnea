@@ -3,6 +3,7 @@
 import { tx } from "./i18n";
 import { COLORS, evalItem, groupsOf, Item, Key, STYLE_NUM, styled } from "./Motion";
 import { Json } from "./api";
+import { setClipKind } from "./Clip";
 
 export const r2 = (x: number) => Math.round(x * 100) / 100;
 export const PROPS = ["x", "y", "w", "h", "rot", "scale", "opacity"] as const;
@@ -378,6 +379,7 @@ const CLIP = "linnea.clip2d";
 export function copyItems(items: Item[], all?: Item[]) {
   if (all) items = all.filter((x) => withInside(all, items.map((y) => y.id)).includes(x.id));
   try { localStorage.setItem(CLIP, JSON.stringify(items)); } catch { /* private window */ }
+  setClipKind("layers");
 }
 export function pasteItems(t: number): Item[] {
   let got: Item[] = [];

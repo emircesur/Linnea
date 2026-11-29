@@ -874,7 +874,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
             if let Err(e) = &ready {
                 checks["problem"] = json!(e.to_string());
             }
-            let probe = p.eval("(() => { const cs = [...document.querySelectorAll('canvas')].map(c => [c.width, c.height]); let s = window.VH_SCENES; if (typeof s === 'function') s = s(); return {renderOut: typeof window.renderOut, canvases: cs, scenes: Array.isArray(s) ? s : null, title: document.title, hook: !!window.KE, edits: window.KE ? Object.keys(window.KE.getEdits() || {}).length : null}; })()").unwrap_or(json!({}));
+            let probe = p.eval("(() => { const cs = [...document.querySelectorAll('canvas')].map(c => [c.width, c.height]); let s = window.VH_SCENES; if (typeof s === 'function') s = s(); return {renderOut: typeof window.renderOut, canvases: cs, scenes: Array.isArray(s) ? s : null, title: document.title, hook: !!window.KE, edits: window.KE ? Object.keys(window.KE.getEdits() || {}).length : null, dom: [...document.body.querySelectorAll('*')].filter(e => { if (/^(CANVAS|SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(e.tagName) || e.querySelector('canvas') || e.closest('svg') && e.tagName.toLowerCase() !== 'svg') return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.01; }).slice(0, 12).map(e => (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : ''))) }; })()").unwrap_or(json!({}));
             checks["page"] = probe.clone();
             if probe["scenes"].is_array() {
                 let _ = write_json(&vh(&f, "scenes.json"), &probe["scenes"]);
@@ -936,11 +936,18 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
         next.push(format!("the length is a guess ({} s): save it with hub_project set={{live:{{dur:N}}}}", jfd(&i, "dur", 0.0)));
     }
     let not_editable = ja(&checks["not_editable"], "frames").len();
+    // HTML or SVG over the canvas: the person cannot select, move or retime any of it in Linnea
+    let dom: Vec<Value> = ja(&checks["page"], "dom").to_vec();
+    if !dom.is_empty() {
+        checks["not_editable_html"] = json!({"elements": dom, "fix": "These are HTML / SVG elements on the page, not drawings on the canvas: Linnea cannot select, move, resize or retime them. Draw each on the canvas inside its own el(id, t, {label, x, y, t0, t1}, draw) (pictures with drawImage, text with fillText), and remove the HTML."});
+    }
     if checks["page"]["hook"] == json!(false) && checks["ready"] == json!(true) {
         next.push("the page does not load linnea2d.js, so nothing in it can be selected or edited in Linnea: add it with hub_2d install=true, draw every element through el() / KE, then hub_live again".into());
     }
     if checks["ready"] != json!(true) || !ja(&checks, "render_errors").is_empty() || !ja(&checks, "console_errors").is_empty() {
         next.push("fix the errors above, then call hub_live again".into());
+    } else if !dom.is_empty() {
+        next.push(format!("NOT DONE YET: {} HTML / SVG element(s) sit over the canvas (checks.not_editable_html). The person cannot move or edit them in Linnea. Draw them on the canvas inside el(), remove the HTML, then call hub_live again", dom.len()));
     } else if checks["leftovers"].is_object() {
         let n = ja(&checks["leftovers"], "template").len() + ja(&checks["leftovers"], "empty").len();
         next.push(format!("NOT DONE YET: {n} element(s) are left over (checks.leftovers): placeholders from the starter film or el() calls that draw nothing. Delete them from film.js, then call hub_live again"));

@@ -72,6 +72,13 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
 - `hub_beats film=…` finds the music's tempo and beats (saved as tweaks.json `beats`); start cards, cuts and
   pops on `beats.times` when the film has music. `hub_captions film=…` (long) transcribes the film's voice into a
   `Captions` group of text layers (style pop | box | plain); run it when the user asks for captions or subtitles.
+- Small changes to the frame ("move the title up", "make the logo bigger", "show the card a second later",
+  "copy that badge to the right") are edits, not code: `hub_elements film=…` lists every element and layer
+  with its id, box and seconds; `hub_edit film=… id=…` takes `dx` / `dy` (or `by: [x, y]`), `scale`, `rot`,
+  `opacity`, `hidden`, `t0` / `t1`, `text`, `color`, `size`, `copy=true`, `delete=true` or `reset=true`, the same
+  as a drag in the app. The open app shows it at once.
+- Never put HTML or SVG over the canvas: hub_live lists it under `checks.not_editable_html`, and the person
+  cannot move it.
 - Markers: the user drops named markers on the timeline (M). `hub_2d` returns them (`markers: [{id, t, name,
   color}]`); "the Hook marker" means that second.
 - Editable elements (KE, also in linnea2d.js): draw EVERY on-screen element of a film (titles, captions,

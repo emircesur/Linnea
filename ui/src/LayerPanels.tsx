@@ -133,9 +133,9 @@ export function AddPanel({ L, t, W, H, dur, select, say, puppets, addSound, scen
 
 /** One list of everything on the frame, top first. Drag a row to change the order; click to select
  *  (Shift / Ctrl: several), double-click to rename, the eye hides, the lock keeps it from being moved. */
-export function LayerStack({ L, t, sel, multi, select, seek, reg, E, selEl, pickEl, scanning, onMenu, onAdd, askClaude, loose, onLoose, fixLoose, copyLoose, busy }: {
+export function LayerStack({ L, t, sel, multi, select, seek, reg, E, selEl, pickEl, scanning, onMenu, onElMenu, onAdd, askClaude, loose, onLoose, fixLoose, copyLoose, busy }: {
   L: Layers; t: number; sel: string; multi: string[]; select: (ids: string[], primary?: string) => void; seek: (t: number) => void;
-  reg?: Reg[]; E?: Elements; selEl?: string; pickEl?: (id: string, t0: number, t1: number) => void; scanning?: boolean; onMenu?: (x: number, y: number, id: string) => void; onAdd?: () => void; askClaude?: () => void;
+  reg?: Reg[]; E?: Elements; selEl?: string; pickEl?: (id: string, t0: number, t1: number) => void; scanning?: boolean; onMenu?: (x: number, y: number, id: string) => void; onElMenu?: (x: number, y: number, id: string) => void; onAdd?: () => void; askClaude?: () => void;
   loose?: { t: number; loose: number[][]; share: number }[]; onLoose?: (t: number) => void; fixLoose?: () => void; copyLoose?: () => void; busy?: boolean;
 }) {
   const [q, setQ] = useState("");
@@ -258,7 +258,7 @@ export function LayerStack({ L, t, sel, multi, select, seek, reg, E, selEl, pick
         )}
         {loose && loose.length > 0 && !scanning && (
           <div className="hint alert" style={{ margin: "8px 0 2px", display: "flex", flexDirection: "column", gap: 8 }}>
-            <span>{tx("Some drawings are not in this list: the film's code draws them outside its elements, so they cannot be selected or moved. They are marked in red on the frame at these seconds:")}</span>
+            <span>{tx("Some drawings are made outside the film's elements. Each shape and picture of them can still be selected and moved by itself, but the parts of one thing do not move together. They are marked in red on the frame at these seconds:")}</span>
             <span className="rowx" style={{ flexWrap: "wrap", gap: 4 }}>{loose.map((f) => <button key={f.t} className="chip" onClick={() => onLoose?.(f.t)}>{f.t} {tx("s")}</button>)}</span>
             <span className="rowx" style={{ gap: 4, flexWrap: "wrap" }}>
               {fixLoose && <button className="btn sm primary" disabled={busy} onClick={fixLoose}>{tx("Make them editable with the assistant")}</button>}
@@ -285,9 +285,10 @@ export function LayerStack({ L, t, sel, multi, select, seek, reg, E, selEl, pick
               const t0 = e.t0 ?? r.t0, t1 = e.t1 ?? r.t1;
               const live = t >= t0 && t < t1;
               return (
-                <div key={r.id} className={`lrow el ${selEl === r.id ? "on prim" : ""}`} style={{ opacity: e.hidden ? 0.5 : 1 }} onClick={() => pickEl?.(r.id, t0, t1)}>
+                <div key={r.id} className={`lrow el ${selEl === r.id ? "on prim" : ""}`} style={{ opacity: e.hidden ? 0.5 : 1 }} onClick={() => pickEl?.(r.id, t0, t1)}
+                  onContextMenu={(ev) => { if (!onElMenu) return; ev.preventDefault(); pickEl?.(r.id, t0, t1); onElMenu(ev.clientX, ev.clientY, r.id); }}>
                   <span className="dot" />
-                  {r.kind === "puppet" ? <Sparkles className="kind" /> : r.kind === "auto" || r.kind === "text" ? <Type className="kind" /> : <Square className="kind" />}
+                  {r.kind === "puppet" ? <Sparkles className="kind" /> : r.id.startsWith("img:") ? <ImageIcon className="kind" /> : r.id.startsWith("shape:") ? <Square className="kind" /> : r.kind === "auto" || r.kind === "text" ? <Type className="kind" /> : <Square className="kind" />}
                   <span className="lrow-name" style={{ fontWeight: live ? 600 : 400, textDecoration: e.hidden ? "line-through" : undefined }}>{e.text ?? r.label}</span>
                   {Object.keys(e).length > 0 && <span className="flag acc" title={tx("Edited by hand")}>•</span>}
                   <span className="lrow-t num">{fmt(t0)}</span>
