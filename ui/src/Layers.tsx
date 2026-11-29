@@ -70,6 +70,7 @@ export function newItem(kind: string, t: number, dur: number, W: number, H: numb
     case "phone": return { ...b, x: Math.round(W * 0.25), y: Math.round(H * 0.2), w: Math.round(W * 0.5), h: Math.round(W * 1.05), title: tx("Linnea"), text: tx("New notification"), reveal: 0.8 };
     case "lower": return { ...b, x: Math.round(W * 0.06), y: Math.round(H * 0.72), w: Math.round(W * 0.7), h: Math.round(m * 0.13), text: tx("Full Name"), sub: tx("Job title"), reveal: 0.6 };
     case "progress": return { ...b, y: Math.round(H * 0.9), h: Math.round(m * 0.025), value: 1, color: "#e9b84a", reveal: Math.max(0.5, b.t1 - b.t0), fade: 0 };
+    case "camera": return { ...b, label: tx("Camera"), x: 0, y: 0, w: W, h: H, t0: 0, t1: r2(dur), fade: 0, anim: "none", animOut: "none", opacity: 1, bg: "#000000" };
     case "image": return { ...b, x: Math.round(W * 0.25), y: Math.round(H * 0.3), w: Math.round(W * 0.5), h: Math.round(W * 0.5), fit: "cover" };
     default: return b;
   }

@@ -8,6 +8,7 @@ pub mod config;
 pub mod cues;
 pub mod extra;
 pub mod film;
+pub mod filmtools;
 pub mod fonts;
 pub mod jobs;
 pub mod langs;

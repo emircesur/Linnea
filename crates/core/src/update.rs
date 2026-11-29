@@ -11,6 +11,18 @@ use serde_json::{json, Value};
 const REPO: &str = "emircesur/Linnea";
 const EVERY_MS: u64 = 6 * 3600 * 1000;
 
+/// A release tag that is a version: v0.2.0 or 0.2.0, three numbers. Anything else (v0.19, v1, beta) is not
+/// installed: a tag that does not match the version inside the program would be installed again and again.
+fn tag_version(tag: &str) -> Option<String> {
+    let v = tag.trim().trim_start_matches('v');
+    let parts: Vec<&str> = v.split('.').collect();
+    (parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.len() <= 6 && p.chars().all(|c| c.is_ascii_digit()))).then(|| v.to_string())
+}
+
+fn tried_path() -> std::path::PathBuf {
+    config_dir().join("update-tried.json")
+}
+
 /// 0.1.12 > 0.1.3, and a leading v is ignored.
 fn newer(a: &str, b: &str) -> bool {
     let parts = |s: &str| s.trim_start_matches('v').split(['.', '-']).map(|p| p.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
@@ -68,13 +80,31 @@ fn check(force: bool) -> Result<Value> {
 
 fn with_state(mut v: Value) -> Value {
     v["current"] = json!(crate::VERSION);
-    v["available"] = json!(newer(jsd(&v, "latest", "0"), crate::VERSION));
+    let tag = jsd(&v, "tag", "").to_string();
+    let Some(latest) = tag_version(&tag) else {
+        v["available"] = json!(false);
+        if !tag.is_empty() {
+            v["note"] = json!(format!("the newest release, {tag}, is not a version number (vX.Y.Z), so it is not installed"));
+        }
+        return v;
+    };
+    let mut available = newer(&latest, crate::VERSION);
+    // Installed once already and still the same version here: the release holds an older program. Installing it
+    // again would only start the same loop, so it waits for the next release (or a click on "Install anyway").
+    let tried = read_json_or(&tried_path(), Value::Null);
+    if available && jsd(&tried, "tag", "") == tag && jsd(&tried, "from", "") == crate::VERSION {
+        available = false;
+        v["stuck"] = json!(true);
+        v["note"] = json!(format!("{tag} was installed, but this is still Linnea {}: that release carries an older program. Linnea waits for the next release; you can also download it from {}", crate::VERSION, jsd(&v, "page", "GitHub")));
+    }
+    v["available"] = json!(available);
     v
 }
 
-fn install(c: &Ctx) -> Result<Value> {
+fn install(c: &Ctx, anyway: bool) -> Result<Value> {
     let info = check(true)?;
-    if info["available"] != json!(true) {
+    let stuck_ok = anyway && info["stuck"] == json!(true);
+    if info["available"] != json!(true) && !stuck_ok {
         return Ok(json!({"installed": false, "note": format!("Linnea {} is the newest version", crate::VERSION)}));
     }
     let Some(asset) = info.get("asset").filter(|a| !a.is_null()) else {
@@ -83,6 +113,8 @@ fn install(c: &Ctx) -> Result<Value> {
     let name = jsd(asset, "name", "linnea-update");
     let file = data_dir().join("updates").join(name);
     crate::extra::download(jsd(asset, "url", ""), &file, &c.rep, name)?;
+    // remembered, so a release whose program turns out older is not installed again on the next start
+    let _ = write_json(&tried_path(), &json!({"tag": info["tag"], "from": crate::VERSION, "at": now_ms()}));
     c.rep.p(1.0, "starting the installer");
     #[cfg(windows)]
     {
@@ -130,13 +162,13 @@ fn install(c: &Ctx) -> Result<Value> {
 fn t_check(_c: &Ctx, a: &Value) -> Result<Value> {
     check(jb(a, "force") == Some(true))
 }
-fn t_install(c: &Ctx, _a: &Value) -> Result<Value> {
-    install(c)
+fn t_install(c: &Ctx, a: &Value) -> Result<Value> {
+    install(c, jb(a, "anyway") == Some(true))
 }
 
 pub const TOOLS: &[Tool] = &[
     Tool { name: "app_update", desc: "Whether a newer Linnea is on GitHub: the newest version, whether it is newer than this one, and its notes. force=true asks GitHub now instead of using the answer of the last few hours.", params: &[("force", "boolean", "Ask GitHub now")], long: false, app_only: true, run: t_check },
-    Tool { name: "app_update_install", desc: "Download the newest Linnea from GitHub and install it (Windows starts the app again by itself; on macOS the disk image opens).", params: &[], long: true, app_only: true, run: t_install },
+    Tool { name: "app_update_install", desc: "Download the newest Linnea from GitHub and install it (Windows starts the app again by itself; on macOS the disk image opens). A release already installed once without changing the version is skipped unless anyway=true.", params: &[("anyway", "boolean", "Install even a release that did not change the version last time")], long: true, app_only: true, run: t_install },
 ];
 
 #[cfg(test)]
@@ -147,5 +179,15 @@ mod tests {
         assert!(super::newer("v0.2.0", "0.1.3"));
         assert!(!super::newer("0.1.3", "0.1.3"));
         assert!(!super::newer("0.1.2", "0.1.3"));
+    }
+
+    #[test]
+    fn only_version_tags() {
+        assert_eq!(super::tag_version("v0.2.0").as_deref(), Some("0.2.0"));
+        assert_eq!(super::tag_version("0.1.10").as_deref(), Some("0.1.10"));
+        // the tag that started the loop: 0.19 reads as newer than 0.1.8 but held 0.1.8
+        assert_eq!(super::tag_version("v0.19"), None);
+        assert_eq!(super::tag_version("v1"), None);
+        assert_eq!(super::tag_version("v0.2.0-beta"), None);
     }
 }

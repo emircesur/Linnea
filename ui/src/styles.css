@@ -538,3 +538,4 @@ button.lrow:hover { background: var(--hover); color: var(--text); }
   color: var(--text); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .tl .tl-mark::before { content: ""; position: absolute; left: 0; top: 0; width: 9px; height: 12px; background: var(--mc); clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); }
 .tl .tl-mark b { font-weight: 500; background: color-mix(in srgb, var(--mc) 25%, var(--raised)); border-radius: 3px; padding: 0 3px; }
+.tl .tl-beat { position: absolute; top: 24px; width: 2px; height: 5px; margin-left: -1px; border-radius: 1px; background: var(--text-2); opacity: .7; pointer-events: none; }

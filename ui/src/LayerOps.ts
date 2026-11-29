@@ -17,7 +17,7 @@ export function layerName(it: Item): string {
   return it.label || (it.text ? String(it.text).split("\n")[0] : "") || it.title || it.puppet || kindLabel(it.kind);
 }
 export function kindLabel(k: string): string {
-  return ({ group: tx("Group"), video: tx("Video"), text: tx("Text"), image: tx("Picture"), rect: tx("Box"), ellipse: tx("Circle"), counter: tx("Counter"), marker: tx("Handwriting"), arrow: tx("Arrow"), phone: tx("Phone"), lower: tx("Lower third"), progress: tx("Progress"), puppet: tx("Puppet") } as Json)[k] || k;
+  return ({ group: tx("Group"), video: tx("Video"), text: tx("Text"), image: tx("Picture"), rect: tx("Box"), ellipse: tx("Circle"), counter: tx("Counter"), marker: tx("Handwriting"), arrow: tx("Arrow"), phone: tx("Phone"), lower: tx("Lower third"), progress: tx("Progress"), puppet: tx("Puppet"), camera: tx("Camera") } as Json)[k] || k;
 }
 
 // ---------- the list ----------
@@ -97,6 +97,34 @@ export function split(items: Item[], id: string, t: number): { items: Item[]; id
   const out = [...items];
   out.splice(i, 1, a, b);
   return { items: out, id: b.id };
+}
+
+/** Layers cut on the beat: in the order they start, each moved to start on the next beat from `from` and to last
+ *  `per` beats (its keys and puppet states move with it). */
+export function onBeats(items: Item[], ids: string[], beats: number[], from: number, per = 1): Item[] {
+  const bs = beats.filter((b) => b >= from - 0.02).sort((a, b) => a - b);
+  const picked = items.filter((x) => ids.includes(x.id)).sort((a, b) => a.t0 - b.t0);
+  const at = new Map<string, [number, number]>();
+  picked.forEach((x, i) => {
+    const a = bs[i * per], b = bs[(i + 1) * per] ?? (a !== undefined ? a + (bs[1] - bs[0] || 0.5) * per : undefined);
+    if (a !== undefined && b !== undefined) at.set(x.id, [r2(a), r2(b)]);
+  });
+  return items.map((x) => {
+    const w = at.get(x.id);
+    if (!w) return x;
+    const d = w[0] - x.t0;
+    return { ...x, t0: w[0], t1: w[1], keys: x.keys?.map((k: Key) => ({ ...k, t: r2(k.t + d) })), pkeys: x.pkeys?.map((k: Json) => ({ ...k, t: r2(k.t + d) })) };
+  });
+}
+/** Each layer's start (and end) moved to the nearest beat, its length kept when only the start moves. */
+export function snapToBeats(items: Item[], ids: string[], beats: number[], ends = false): Item[] {
+  const near = (t: number) => beats.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), beats[0]);
+  return items.map((x) => {
+    if (!ids.includes(x.id) || !beats.length) return x;
+    const a = r2(near(x.t0)), d = a - x.t0;
+    const b = ends ? r2(Math.max(a + 0.05, near(x.t1))) : r2(x.t1 + d);
+    return { ...x, t0: a, t1: b, keys: x.keys?.map((k: Key) => ({ ...k, t: r2(k.t + d) })), pkeys: x.pkeys?.map((k: Json) => ({ ...k, t: r2(k.t + d) })) };
+  });
 }
 
 export function trim(items: Item[], ids: string[], t: number, side: "start" | "end"): Item[] {

@@ -16,10 +16,10 @@ import { PuppetInfo } from "./Puppets";
 import { PuppetPreview } from "./PuppetsPage";
 import { RigEditor } from "./RigEditor";
 import { puppetFromFrames } from "./Rig";
-import { Bone as BoneIcon, Images } from "lucide-react";
+import { Bone as BoneIcon, Images, Video as CameraIcon } from "lucide-react";
 
 export const KIND_ICON: Record<string, any> = {
-  group: FolderClosed, video: Film, text: Type, image: ImageIcon, rect: Square, ellipse: Circle, counter: Hash, marker: PenLine, arrow: ArrowUpRight, phone: Smartphone, lower: Rows3, progress: Gauge, puppet: Sparkles,
+  group: FolderClosed, video: Film, text: Type, image: ImageIcon, rect: Square, ellipse: Circle, counter: Hash, marker: PenLine, arrow: ArrowUpRight, phone: Smartphone, lower: Rows3, progress: Gauge, puppet: Sparkles, camera: CameraIcon,
 };
 
 type Tile = [string, string, any, string?];
@@ -28,7 +28,7 @@ const GROUPS: [string, Tile[]][] = [
     ["marker", tx("Handwriting"), PenLine], ["counter", tx("Counter"), Hash], ["lower", tx("Lower third"), Rows3]]],
   [tx("Shapes"), [["rect", tx("Box"), Square], ["ellipse", tx("Circle"), Circle], ["ring", tx("Ring"), CircleDot], ["arrow", tx("Arrow"), ArrowUpRight], ["progress", tx("Progress bar"), Gauge],
     ["gradient", tx("Gradient background"), Blend], ["scrim", tx("Shade for text"), PanelBottom]]],
-  [tx("Media"), [["video", tx("Video…"), Film], ["image", tx("Picture…"), ImageIcon], ["sound", tx("Sound…"), Music], ["phone", tx("Phone"), Smartphone]]],
+  [tx("Media"), [["video", tx("Video…"), Film], ["image", tx("Picture…"), ImageIcon], ["sound", tx("Sound…"), Music], ["phone", tx("Phone"), Smartphone], ["camera", tx("Camera"), CameraIcon]]],
 ];
 
 /** Where a new layer goes: centred on (x, y) when dropped, as made otherwise; t0 at the playhead. */
@@ -56,6 +56,16 @@ export function AddPanel({ L, t, W, H, dur, select, say, puppets, addSound, scen
       v = placeAt(v, x, y);
       st.current.L.update([...st.current.L.items, v]);
       select([v.id]);
+      return;
+    }
+    if (kind === "camera") {
+      // one camera per film: a second would only hide the first
+      const have = L.items.find((x) => x.kind === "camera");
+      if (have) { select([have.id]); say(tx("The film has a camera already: it is selected")); return; }
+      const cam = newItem("camera", t, dur, W, H);
+      L.update([...L.items, cam]);
+      select([cam.id]);
+      say(tx("Camera added: drag its box to frame the shot, key it to move"));
       return;
     }
     let it = newItem(kind, t, dur, W, H);

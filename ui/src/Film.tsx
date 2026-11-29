@@ -11,6 +11,7 @@ import { Scopes } from "./Scopes";
 import { AddPanel, Command, LayerStack, Menu, MenuButton, MenuItem, Palette, PuppetGrid } from "./LayerPanels";
 import { SceneGrid } from "./Scenes";
 import { LayerInspector, MultiInspector } from "./Inspector";
+import { onBeats, snapToBeats } from "./LayerOps";
 import { copyItems, copyStyle, duplicate, group, hasClip, hideThenDeleteEls, hideThenRemove, keyTimes, layerName, moveKeyTime, pasteItems, pasteStyle, r2 as rr2, remove, reorder, replace, split, trim, ungroup, withInside } from "./LayerOps";
 import { DROP } from "./Layers";
 import { Command as CmdIcon, Grid3x3, Magnet, Scissors, ZoomIn, ZoomOut, MousePointerClick } from "lucide-react";
@@ -21,7 +22,7 @@ import { PuppetFields, puppetFromImage } from "./Puppets";
 import { Box, ElementOverlay, ElementPanel, Reg, scanRegistry, useElements } from "./Elements";
 import { arrange, CardActions, deleteItem, ListTools, renameItem, useStars } from "./Manage";
 import { Pencil } from "lucide-react";
-import { Keyboard, LayoutGrid } from "lucide-react";
+import { Keyboard, LayoutGrid, Video as VideoIcon, Music as MusicIcon, Captions as CaptionsIcon } from "lucide-react";
 import { LangsPanel, ViewLang } from "./Langs";
 import { Shortcuts, Storyboard } from "./Storyboard";
 
@@ -113,7 +114,14 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const [markers, setMarkersS] = useState<Json[]>([]);
   const markersRef = useRef<Json[]>([]);
   markersRef.current = markers;
-  useEffect(() => { tool("hub_2d", { film: id }).then((r) => setMarkersS(r.markers || [])).catch(() => {}); }, [id]);
+  // the beat of the film's music (hub_beats): ticks on the ruler, snap points, layers cut on the beat
+  const [beats, setBeats] = useState<{ bpm: number; times: number[] } | null>(null);
+  useEffect(() => { tool("hub_2d", { film: id }).then((r) => { setMarkersS(r.markers || []); setBeats(r.beats?.times?.length ? r.beats : null); }).catch(() => {}); }, [id]);
+  const findBeats = async () => {
+    setBusy({ label: tx("Listening for the beat"), p: 0.3 });
+    try { const r = await tool("hub_beats", { film: id }); setBeats(r.beats); say(tx("{0} beats at {1} BPM", r.count, r.beats.bpm)); } catch (e: any) { say(e.message); }
+    setBusy(null);
+  };
   const setMarkers = (m: Json[]) => { const s2 = [...m].sort((a, b) => a.t - b.t); setMarkersS(s2); tool("hub_2d", { film: id, markers: s2 }).catch(() => {}); };
   const [rev, setRev] = useState(0);
   const [range, setRange] = useState<[number, number] | null>(null);
@@ -172,9 +180,13 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const W = info?.width || 1920, H = info?.height || 1080, FPS = info?.fps || 30, DUR = info?.dur || 10;
   scenesRef.current = scenes.length ? scenes : info?.scenes || [];
   const win = () => frame.current?.contentWindow as any;
+  // the camera layer is seen through while playing and in the camera view (C); otherwise it steps aside, so what
+  // the person drags on the frame sits where they see it
+  const camOff = useRef(true);
   const draw = useCallback((x: number) => {
     const w = win();
     if (!w || !w.renderOut) return;
+    w.VH2D_CAMERA_OFF = camOff.current;
     try {
       const r = w.renderOut(x);
       if (r && r.catch) r.catch((e: any) => setPageErr(String(e?.message || e)));
@@ -265,7 +277,11 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     refreshBoxes();
   }, [viewLang, ready]);
   // element editing: boxes of the frame on screen, and once per page load the list of all elements
-  const editOn = mode === "live" && !playing && !watch;
+  const [camView, setCamView] = useState(false);
+  const hasCam = L.items.some((x) => x.kind === "camera");
+  const editOn = mode === "live" && !playing && !watch && !(camView && hasCam);
+  camOff.current = !(playing || (camView && hasCam));
+  useEffect(() => { draw(tRef.current); }, [camView, playing, hasCam]);
   useEffect(() => {
     if (editOn) refreshBoxes();
   }, [t, editOn, ready]);
@@ -468,6 +484,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       else if (e.key === "?") setKeysOpen((o) => !o);
       else if (e.key === "b" || e.key === "B") setBoard((b) => !b);
       else if (e.key === "u" || e.key === "U") setScopes((v) => !v);
+      else if (e.key === "c" || e.key === "C") setCamView((v) => !v);
       else if (e.key === "M" || (e.key === "m" && e.shiftKey)) {
         // the next marker (back to the first after the last)
         const ms = markersRef.current;
@@ -506,6 +523,12 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       setBusy(null);
       return null;
     }
+  };
+  const captions = async () => {
+    const had = items2d.some((x) => x.captions);
+    if (had && !window.confirm(tx("Make the captions again? The ones made before (and your changes to them) are replaced."))) return;
+    const r = await run(tx("Captions from the voice"), "hub_captions", {});
+    if (r) { await L.reload(); select([r.group]); say(tx("{0} captions from {1}", r.captions, r.from === "the voice track" ? tx("the voice track") : tx("the whole mix"))); }
   };
   const copy = (s: string, msg: string) => navigator.clipboard.writeText(s).then(() => say(msg)).catch((e) => say(e.message));
   const lip = () => tool("hub_lipsync", { film: id }).then(() => say(tx("Mouth movement made from the film's sound; the preview reloads"))).catch((e) => say(e.message));
@@ -564,6 +587,11 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       { label: tx("Split at the playhead"), keys: "S", disabled: !solo || tRef.current <= solo.t0 || tRef.current >= solo.t1, run: () => { const r = split(items2d, solo!.id, tRef.current); if (r.id) { L.update(r.items); select([r.id]); } } },
       { label: tx("Start at the playhead"), keys: "Alt+[", run: () => L.update(trim(items2d, ids, tRef.current, "start")) },
       { label: tx("End at the playhead"), keys: "Alt+]", run: () => L.update(trim(items2d, ids, tRef.current, "end")) },
+      ...(beats ? [
+        { label: tx("Cut on the beat, from the playhead"), run: () => L.update(onBeats(items2d, ids, beats.times, tRef.current, 1)) },
+        { label: tx("Cut every two beats, from the playhead"), run: () => L.update(onBeats(items2d, ids, beats.times, tRef.current, 2)) },
+        { label: tx("Start on the nearest beat"), run: () => L.update(snapToBeats(items2d, ids, beats.times)) },
+      ] as MenuItem[] : []),
       { label: tx("Move to the playhead"), run: () => L.update(items2d.map((x) => { if (!ids.includes(x.id)) return x; const d = tRef.current - x.t0; return { ...x, t0: rr2(x.t0 + d), t1: rr2(Math.min(DUR, x.t1 + d)), keys: x.keys?.map((k) => ({ ...k, t: rr2(k.t + d) })), pkeys: x.pkeys?.map((k: Json) => ({ ...k, t: rr2(k.t + d) })) }; })) },
       "-",
       { label: tx("Group"), keys: "Ctrl+G", run: () => { const r = group(items2d, ids, tRef.current); if (r.id) { L.update(r.items); select([r.id]); } } },
@@ -618,6 +646,9 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     { id: "claude", group: tx("Film"), label: tx("Introduce the film to Claude"), run: () => copy(tx("claude: open the film \"{0}\" ({1}) in Linnea: look at its state with hub_project and hub_live.", info?.title, id), tx("Copied")) },
   ];
   const editMenu = (): MenuItem[] => [
+    { label: tx("Captions from the voice…"), run: captions },
+    { label: beats ? tx("Find the beat again") : tx("Find the beat of the music"), run: findBeats },
+    "-",
     { label: tx("Undo"), keys: "Ctrl+Z", disabled: !hist.current.past.length, run: undo },
     { label: tx("Redo"), keys: "Ctrl+Y", disabled: !hist.current.future.length, run: redo },
     "-",
@@ -823,6 +854,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
             <span className="tc"><b>{tc(t, FPS)}</b> <span>/ {tc(DUR, FPS)}</span></span>
             <span className="muted num tp-frame" style={{ fontSize: 12 }}>{tx("frame")} {Math.round(t * FPS)}</span>
             <button className={`btn icon sm ${loop ? "" : "ghost"}`} onClick={() => setLoop(!loop)} title={tx("Loop")}><Repeat /></button>
+            {hasCam && <button className={`btn icon sm ${camView ? "" : "ghost"}`} style={camView ? { color: "var(--accent)" } : undefined} onClick={() => setCamView(!camView)} title={camView ? tx("Camera view: on. The frame is shown through the camera; press C to edit") : tx("Camera view (C): see the frame through the camera")}><VideoIcon /></button>}
           </div>
           <div className="tp-g">
             <button className={`btn sm ${mode === "note" ? "primary" : ""}`} onClick={() => { setPlaying(false); setMode(mode === "note" ? "live" : "note"); }} title={tx("Note (N)")}><Pen /><span className="lbl">{tx("Note")}</span> <span className="kbd lbl">N</span></button>
@@ -904,7 +936,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       </div>
 
       <div className="dock">
-        <FilmTimeline markers={markers} setMarkers={setMarkers} dur={DUR} fps={FPS} t={t} seek={(x: number) => { setPlaying(false); seek(x); }} scenes={scenes.length ? scenes : info.scenes || []} notes={notes} range={range} setRange={setRange} changed={latest?.changedRanges || []} chunkSec={info.chunk_frames / FPS} lanes={lanes}
+        <FilmTimeline beats={beats?.times || []} markers={markers} setMarkers={setMarkers} dur={DUR} fps={FPS} t={t} seek={(x: number) => { setPlaying(false); seek(x); }} scenes={scenes.length ? scenes : info.scenes || []} notes={notes} range={range} setRange={setRange} changed={latest?.changedRanges || []} chunkSec={info.chunk_frames / FPS} lanes={lanes}
           playing={playing} snapOn={snapOn} setSnapOn={setSnapOn} open={pane.tl} setOpen={() => flip("tl")}
           groupActs={{
             elements: (() => { const ids = reg.filter((r) => !E.edits[r.id]?.deleted).map((r) => r.id); const hidden = ids.length > 0 && ids.every((x) => E.edits[x]?.hidden);
@@ -920,6 +952,9 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
             <button className="btn sm ghost" title="Alt+]" disabled={!chosen.length} onClick={() => L.update(trim(L.items, chosen, t, "end"))}>{tx("End here")}</button>
             <button className="btn sm ghost" title={tx("Range starts here (I)")} onClick={() => setRange((r) => [t, Math.max(t + 1 / FPS, r ? r[1] : DUR)])}>I</button>
             <button className="btn sm ghost" title={tx("Range ends here (O)")} onClick={() => setRange((r) => [Math.min(r ? r[0] : 0, t - 1 / FPS), t])}>O</button>
+            <span className="tl-sep" />
+            <button className="btn sm ghost" title={beats ? tx("{0} BPM: bars snap to the beats. Click to listen again", beats.bpm) : tx("Find the beat of the film's music: the beats show on the ruler, bars snap to them, and layers can be cut on the beat (right-click)")} onClick={findBeats}><MusicIcon />{beats ? `${Math.round(beats.bpm)} BPM` : tx("Beats")}</button>
+            <button className="btn sm ghost" title={tx("Captions from the film's voice, one layer per phrase, word by word")} onClick={captions}><CaptionsIcon />{tx("Captions")}</button>
           </>} />
       </div>
       {menu && <Menu x={menu.x} y={menu.y} items={layerOps(chosen.includes(menu.id) ? chosen : [menu.id])} close={() => setMenu(null)} />}
@@ -1434,7 +1469,7 @@ function MarkerFlag({ m, X, at, fps, seek, change, remove }: Json) {
   );
 }
 
-function FilmTimeline({ markers = [], setMarkers, dur: D, fps, t, seek, scenes, notes, range, setRange, changed, chunkSec, lanes, playing, snapOn, setSnapOn, tools, open = true, setOpen, groupActs }: Json) {
+function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, seek, scenes, notes, range, setRange, changed, chunkSec, lanes, playing, snapOn, setSnapOn, tools, open = true, setOpen, groupActs }: Json) {
   const box = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
@@ -1524,7 +1559,7 @@ function FilmTimeline({ markers = [], setMarkers, dur: D, fps, t, seek, scenes, 
     for (const ln of ls) { const h = laneRows(ln) * LANE_H; rows.push({ kind: "lane", key: ln.key, label: ln.label, y, h, lane: ln }); y += h; }
   }
   const height = y + 6;
-  const snaps = useMemo(() => !snapOn ? undefined : [0, D, t, ...markers.map((m: Json) => m.t), ...scenes.flatMap((s: Json) => [s.t0, s.t1]), ...(range || []), ...(lanes as Lane[]).flatMap((ln) => ln.items.flatMap((i) => [i.s, i.e]))], [snapOn, D, t, markers, scenes, range, lanes]);
+  const snaps = useMemo(() => !snapOn ? undefined : [0, D, t, ...markers.map((m: Json) => m.t), ...beats, ...scenes.flatMap((s: Json) => [s.t0, s.t1]), ...(range || []), ...(lanes as Lane[]).flatMap((ln) => ln.items.flatMap((i) => [i.s, i.e]))], [snapOn, D, t, markers, beats, scenes, range, lanes]);
   return (
     <>
       {open && <div className="tl-resize" onPointerDown={resize} title={tx("Drag to make the timeline taller or shorter")} />}
@@ -1556,6 +1591,7 @@ function FilmTimeline({ markers = [], setMarkers, dur: D, fps, t, seek, scenes, 
           {notes.filter((n: Json) => n.status !== "done" && n.status !== "wontfix").map((n: Json) => (
             <span key={n.id} className="marker note" style={{ left: X(n.t), top: 70, borderColor: n.status === "fixed" ? "var(--good)" : undefined }} title={n.text} onMouseDown={(e) => { e.stopPropagation(); seek(n.t); }}>{n.text}</span>
           ))}
+          {beats.length > 0 && beats.filter((b: number) => b >= offC - 1 && b <= offC + vis + 1).map((b: number, i: number) => <span key={"b" + i} className="tl-beat" style={{ left: X(b) }} />)}
           {markers.map((m: Json) => <MarkerFlag key={m.id} m={m} X={X} at={at} fps={fps} seek={seek} change={(n: Json) => setMarkers?.(markers.map((x: Json) => (x.id === m.id ? n : x)))} remove={() => setMarkers?.(markers.filter((x: Json) => x.id !== m.id))} />)}
           {snapLine !== null && <div style={{ position: "absolute", left: X(snapLine), top: 0, bottom: 0, width: 1, background: "#ff4fa3", pointerEvents: "none", zIndex: 4 }} />}
           <div className="playhead" style={{ left: X(t), zIndex: 4 }} />

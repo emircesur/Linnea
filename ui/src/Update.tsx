@@ -16,10 +16,10 @@ export type Update = ReturnType<typeof useUpdate>;
 
 function useInstall(say: (s: string) => void) {
   const [p, setP] = useState<number | null>(null);
-  const go = async () => {
+  const go = async (anyway = false) => {
     setP(0);
     try {
-      const r = await runJob("app_update_install", {}, (x) => setP(x));
+      const r = await runJob("app_update_install", anyway ? { anyway: true } : {}, (x) => setP(x));
       say(r.restarting ? tx("Installing; Linnea starts again in a moment") : r.note || tx("Update downloaded"));
     } catch (e: any) {
       say(e.message);
@@ -45,7 +45,7 @@ export function UpdateNote({ u, say }: { u: Update; say: (s: string) => void }) 
       <div className="sec" style={{ fontSize: 12, marginBottom: 8 }}>{tx("You have {0}. Your films and settings stay as they are.", u.info.current)}</div>
       {ins.p !== null ? <div className="meter"><i style={{ width: `${ins.p * 100}%` }} /></div> : (
         <div className="rowx">
-          <button className="btn sm primary" onClick={ins.go} disabled={!u.info.asset}><Download />{tx("Update now")}</button>
+          <button className="btn sm primary" onClick={() => ins.go()} disabled={!u.info.asset}><Download />{tx("Update now")}</button>
           {u.info.page && <a className="btn sm ghost" href={u.info.page} target="_blank" rel="noreferrer">{tx("What's new")}</a>}
         </div>
       )}
@@ -65,8 +65,14 @@ export function UpdateSettings({ u, auto, setAuto, say }: { u: Update; auto: boo
         <div className="rowx">
           <span className="grow">{i ? (i.available ? tx("Linnea {0} is out (you have {1})", i.latest, i.current) : tx("Linnea {0} is the newest version", i.current)) : u.err || tx("Not checked yet")}</span>
           <button className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); await u.check(true); setBusy(false); }}><RefreshCw />{tx("Check now")}</button>
-          {i?.available && (ins.p !== null ? <div className="meter" style={{ width: 120 }}><i style={{ width: `${ins.p * 100}%` }} /></div> : <button className="btn sm primary" disabled={!i.asset} onClick={ins.go}><Download />{tx("Update now")}</button>)}
+          {i?.available && (ins.p !== null ? <div className="meter" style={{ width: 120 }}><i style={{ width: `${ins.p * 100}%` }} /></div> : <button className="btn sm primary" disabled={!i.asset} onClick={() => ins.go()}><Download />{tx("Update now")}</button>)}
         </div>
+        {i && !i.available && i.note && (
+          <div className="rowx" style={{ gap: 8 }}>
+            <span className="warn grow" style={{ fontSize: 12 }}>{i.note}</span>
+            {i.stuck && i.asset && ins.p === null && <button className="btn sm ghost" onClick={() => ins.go(true)}>{tx("Install anyway")}</button>}
+          </div>
+        )}
         {i?.available && i.notes && <pre className="sec" style={{ fontSize: 12, whiteSpace: "pre-wrap", maxHeight: 180, overflow: "auto", margin: 0 }}>{i.notes}</pre>}
         <label className="rowx" style={{ fontSize: 13 }}><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />{tx("Look for a new version when Linnea starts")}</label>
       </div>

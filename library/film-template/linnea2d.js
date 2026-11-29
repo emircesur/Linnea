@@ -5,7 +5,8 @@
 // scale, opacity, ease}], ...kind fields}. Keys animate any of those properties between their times (a rig:
 // a child with `parent` moves and turns with it). Kinds: text, image, rect, counter, marker, arrow, phone,
 // lower (lower third), progress, ellipse, puppet, video ({src, in, speed, loop, fit}), group (moves, turns,
-// scales and fades the layers whose parent it is; hiding it or its time range hides them too).
+// scales and fades the layers whose parent it is; hiding it or its time range hides them too), camera (the box of the
+// frame the film shows, keyed: pans, zooms and turns everything; shake, shakeSpeed, bg).
 // Keys can also animate style numbers (size, blur, shadowBlur, shadowX, shadowY, strokeWidth, borderWidth,
 // radius, spacing, value, gradAngle, lineHeight) and colours (color, bg, bg2, stroke, shadow, border, accent,
 // subColor). A key's ease (linear|in|out|inOut|back|sine|expo|elastic|bounce|hold) or its own `bez: [x1, y1,
@@ -324,7 +325,7 @@
     try {
     const seen = new Set();
     for (const it0 of items) {
-      if (it0.kind === 'group' || !shown(it0, t)) continue;
+      if (it0.kind === 'group' || it0.kind === 'camera' || !shown(it0, t)) continue;
       const it = styled(it0, t);
       const st = state(it0, t);
       const fade = it.fade ?? 0.25;
@@ -451,8 +452,52 @@
     }
     // videos not on screen now stop playing
     for (const v of Object.values(VIDS)) if (!seen.has(v) && !v.paused) v.pause();
+    camera(g, cv, t);
     } finally { inGroup--; }
   }
+  // ---- the camera: a layer {kind: 'camera', x, y, w, h, rot, scale (keyed like any layer), shake (px), shakeSpeed
+  // (per s), bg} is the part of the frame the film shows: that box, turned by rot and zoomed by scale, fills the
+  // frame. It moves everything, the film's own drawing and the layers alike. The app turns it off while the
+  // person edits on the frame (window.VH2D_CAMERA_OFF), so what they drag sits where they see it; renders,
+  // frames and playback always go through it.
+  let camCanvas = null;
+  function camera(g, cv, t) {
+    if (window.VH2D_CAMERA_OFF) return;
+    let cam = null;
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].kind === 'camera' && shown(items[i], t)) { cam = items[i]; break; }
+    if (!cam) return;
+    const st = state(cam, t);
+    const W = cv.width, H = cv.height;
+    const w = Math.max(1, st.w), h = Math.max(1, st.h);
+    const z = Math.max(W / w, H / h) * (st.scale || 1);
+    let cx = st.x + w / 2, cy = st.y + h / 2;
+    if (cam.shake) {
+      // a steady wobble from sines at unrelated rates: the same picture for the same t
+      const f = cam.shakeSpeed ?? 6, a = cam.shake;
+      cx += a * (Math.sin(t * f * 1.7) * 0.6 + Math.sin(t * f * 3.1 + 1.3) * 0.4);
+      cy += a * (Math.sin(t * f * 2.3 + 0.7) * 0.6 + Math.sin(t * f * 4.3 + 2.1) * 0.4);
+    }
+    if (Math.abs(z - 1) < 1e-4 && Math.abs(cx - W / 2) < 0.01 && Math.abs(cy - H / 2) < 0.01 && !st.rot) return;
+    if (!camCanvas) camCanvas = document.createElement('canvas');
+    if (camCanvas.width !== W || camCanvas.height !== H) { camCanvas.width = W; camCanvas.height = H; }
+    const c2 = camCanvas.getContext('2d');
+    c2.setTransform(1, 0, 0, 1, 0, 0);
+    c2.clearRect(0, 0, W, H);
+    c2.drawImage(cv, 0, 0);
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
+    g.fillStyle = cam.bg || '#000';
+    g.fillRect(0, 0, W, H);
+    g.translate(W / 2, H / 2);
+    if (st.rot) g.rotate(-st.rot * Math.PI / 180);
+    g.scale(z, z);
+    g.translate(-cx, -cy);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(camCanvas, 0, 0);
+    g.restore();
+  }
+
   // ---- colour grade of a picture or a video layer: it.grade = {exposure (stops), contrast, saturation, temp,
   // tint (-1..1), hue (degrees), lift / gamma / gain: {x, y (the wheel: -1..1), l (its brightness: -1..1)},
   // lut (a .cube file next to the page), lutMix (0..1)}. One WebGL2 pass, the same in the preview and in

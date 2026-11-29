@@ -86,6 +86,13 @@ from the code, with no render in between, and reloads the preview the moment Cla
   plays and while you drag.
 - **Text by parts**: any text layer can come in letter by letter, word by word or line by line, each part
   rising, dropping, popping, blurring, sliding, spinning or waving in its turn, and leave the same way.
+- **Camera**: one layer pans, zooms and turns the whole frame, the film's own drawing and every layer with it.
+  Drag its box to frame the shot, key it to move, add a handheld shake. While you edit, the camera steps aside;
+  playback, the camera view (`C`) and renders go through it.
+- **On the beat**: Linnea listens to the film's music and finds its tempo and every beat. The beats show on the
+  ruler, bars snap to them, and selected layers can be cut on the beat (or every two) from the playhead.
+- **Captions from the voice**: the film's voice is transcribed on your computer and becomes a `Captions` group,
+  one text layer per phrase, popping in word by word (or in a box, or plain). Restyle the group to change them all.
 - **Markers**: `M` drops a marker at the playhead, `Shift+M` jumps to the next. Name them, colour them, drag
   them; Claude reads them too, so "the Hook marker" means that second.
 - **Ready scenes**: a presenter with a speech bubble, like and subscribe, celebration, countdown, checklist,

@@ -66,6 +66,12 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
   (`{exposure, contrast, saturation, temp, tint, hue, lift / gamma / gain: {x, y, l}, lut: "vh2d/x.cube",
   lutMix}`: grade only when the user asks), `split` on text layers (`{by: char|word|line, anim:
   rise|drop|pop|fade|blur|slide|spin|wave, dur, stagger, order, out}`: each letter, word or line in its turn).
+- Camera: one `{kind: "camera", x, y, w, h, rot, scale, keys, shake, shakeSpeed, bg}` layer in `items2d` is the
+  part of the frame the film shows (the box fills the frame); key it to pan, zoom and turn over everything. Use it
+  instead of moving every element when the user asks for a push-in, a pan or a camera shake.
+- `hub_beats film=…` finds the music's tempo and beats (saved as tweaks.json `beats`); start cards, cuts and
+  pops on `beats.times` when the film has music. `hub_captions film=…` (long) transcribes the film's voice into a
+  `Captions` group of text layers (style pop | box | plain); run it when the user asks for captions or subtitles.
 - Markers: the user drops named markers on the timeline (M). `hub_2d` returns them (`markers: [{id, t, name,
   color}]`); "the Hook marker" means that second.
 - Editable elements (KE, also in linnea2d.js): draw EVERY on-screen element of a film (titles, captions,

@@ -25,6 +25,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # A tag must be the version inside the program: v0.19 on a 0.1.8 build looked newer than 0.1.8 to every copy,
+      # which installed it and found itself still at 0.1.8, again and again.
+      - name: The tag is the version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          want="v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error title=Version::the tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1
+          fi
+          if [[ "$GITHUB_REF_NAME" != "$want" ]]; then
+            echo "::error title=Version::the tag is $GITHUB_REF_NAME but Cargo.toml says $want: change the version, then tag"; exit 1
+          fi
+          ui="v$(grep -m1 '"version"' ui/package.json | cut -d'"' -f4)"
+          if [[ "$ui" != "$want" ]]; then echo "::error title=Version::ui/package.json says $ui, Cargo.toml $want"; exit 1; fi
       - uses: pnpm/action-setup@v4
         with:
           version: 9

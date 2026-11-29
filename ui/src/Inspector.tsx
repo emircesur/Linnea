@@ -202,6 +202,25 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
       )}
 
       {(it.kind === "video" || it.kind === "image") && <GradeSection L={L} it={it} />}
+      {it.kind === "camera" && (
+        <Section name="camera" title={tx("Camera")}>
+          <span className="muted" style={{ fontSize: 12, lineHeight: "18px" }}>{tx("The box is what the film shows: drag, resize and turn it to frame the shot, and key it (the diamonds under Place and size) to pan, zoom and turn over time. It moves everything, the film's own drawing too. While you edit on the frame the camera steps aside; playback, the camera view (C) and renders go through it.")}</span>
+          <div className="rowx" style={{ gap: 4, flexWrap: "wrap" }}>
+            {[[1.5, tx("Zoom in here")], [1 / 1.5, tx("Zoom out here")]].map(([f, l]) => (
+              <button key={String(l)} className="btn sm ghost" onClick={() => put((x) => {
+                const k = f as number, cx = s.x + s.w / 2, cy = s.y + s.h / 2, nw = Math.round(s.w / k), nh = Math.round(s.h / k);
+                let n = setProp(items, x, t, "w", nw); n = setProp(items, n, t, "h", nh); n = setProp(items, n, t, "x", Math.round(cx - nw / 2)); return setProp(items, n, t, "y", Math.round(cy - nh / 2));
+              })}>{l as string}</button>
+            ))}
+            <button className="btn sm ghost" onClick={() => put((x) => ["x", "y", "w", "h"].reduce((n, p) => setProp(items, n, t, p, ({ x: 0, y: 0, w: W, h: H } as Json)[p]), x))}>{tx("Whole frame")}</button>
+          </div>
+          <div className="g2">
+            {num("shake", tx("Shake px"), 1, { min: 0, max: 200, title: tx("A handheld wobble, in frame pixels") })}
+            {num("shakeSpeed", tx("Shake speed"), 0.5, { min: 0.5, max: 40, dflt: 6 })}
+          </div>
+          {col("bg", tx("Outside"), "#000000")}
+        </Section>
+      )}
 
       {/* ---- content ---- */}
       {(textual || ["phone", "progress", "image", "puppet"].includes(it.kind)) && (
