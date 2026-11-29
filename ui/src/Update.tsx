@@ -63,7 +63,7 @@ export function UpdateSettings({ u, auto, setAuto, say }: { u: Update; auto: boo
       <h2>{tx("Updates")}</h2>
       <div className="card box stack" style={{ gap: 10 }}>
         <div className="rowx">
-          <span className="grow">{i ? (i.available ? tx("Linnea {0} is out (you have {1})", i.latest, i.current) : tx("Linnea {0} is the newest version", i.current)) : u.err || tx("Not checked yet")}</span>
+          <span className="grow">{i ? (i.available ? tx("Linnea {0} is out (you have {1})", i.latest, i.current) : i.stuck ? tx("The release {0} installs the version you already have ({1})", i.tag, i.current) : tx("Linnea {0} is the newest version", i.current)) : u.err || tx("Not checked yet")}</span>
           <button className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); await u.check(true); setBusy(false); }}><RefreshCw />{tx("Check now")}</button>
           {i?.available && (ins.p !== null ? <div className="meter" style={{ width: 120 }}><i style={{ width: `${ins.p * 100}%` }} /></div> : <button className="btn sm primary" disabled={!i.asset} onClick={ins.go}><Download />{tx("Update now")}</button>)}
         </div>

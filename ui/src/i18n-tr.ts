@@ -743,6 +743,7 @@ export const TR: Record<string, string> = {
   "Updates": "Güncellemeler",
   "Linnea {0} is out (you have {1})": "Linnea {0} çıktı (sizdeki {1})",
   "Linnea {0} is the newest version": "Linnea {0} en yeni sürüm",
+  "The release {0} installs the version you already have ({1})": "{0} sürümü zaten sizde olan sürümü kuruyor ({1})",
   "Not checked yet": "Henüz bakılmadı",
   "Check now": "Şimdi bak",
   "Look for a new version when Linnea starts": "Linnea açılırken yeni sürüme bak",

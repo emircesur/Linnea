@@ -42,6 +42,21 @@ fn pick_asset(assets: &[Value]) -> Option<Value> {
 fn cache_path() -> std::path::PathBuf {
     config_dir().join("update.json")
 }
+/// The installs started from this app: which release, from which version, how many times. A release whose
+/// installer leaves the version as it was (a tag that does not match the version it was built from, such as a
+/// v0.19 made from 0.1.8) would otherwise be offered again after every restart, forever.
+fn tried_path() -> std::path::PathBuf {
+    config_dir().join("update-tried.json")
+}
+fn same_build(tag: &str) -> bool {
+    let t = read_json_or(&tried_path(), Value::Null);
+    jsd(&t, "tag", "") == tag && jsd(&t, "from", "") == crate::VERSION && t["times"].as_u64().unwrap_or(0) >= 2
+}
+fn note_try(tag: &str) {
+    let t = read_json_or(&tried_path(), Value::Null);
+    let times = if jsd(&t, "tag", "") == tag && jsd(&t, "from", "") == crate::VERSION { t["times"].as_u64().unwrap_or(0) + 1 } else { 1 };
+    let _ = write_json(&tried_path(), &json!({"tag": tag, "from": crate::VERSION, "times": times}));
+}
 
 fn check(force: bool) -> Result<Value> {
     let cached = read_json_or(&cache_path(), Value::Null);
@@ -68,7 +83,12 @@ fn check(force: bool) -> Result<Value> {
 
 fn with_state(mut v: Value) -> Value {
     v["current"] = json!(crate::VERSION);
-    v["available"] = json!(newer(jsd(&v, "latest", "0"), crate::VERSION));
+    let newer_tag = newer(jsd(&v, "latest", "0"), crate::VERSION);
+    let stuck = newer_tag && same_build(jsd(&v, "tag", ""));
+    v["available"] = json!(newer_tag && !stuck);
+    if stuck {
+        v["stuck"] = json!(true);
+    }
     v
 }
 
@@ -77,12 +97,14 @@ fn install(c: &Ctx) -> Result<Value> {
     if info["available"] != json!(true) {
         return Ok(json!({"installed": false, "note": format!("Linnea {} is the newest version", crate::VERSION)}));
     }
+    let tag = jsd(&info, "tag", "").to_string();
     let Some(asset) = info.get("asset").filter(|a| !a.is_null()) else {
         bail!("the release {} has no download for this computer; get it from {}", jsd(&info, "tag", ""), jsd(&info, "page", ""));
     };
     let name = jsd(asset, "name", "linnea-update");
     let file = data_dir().join("updates").join(name);
     crate::extra::download(jsd(asset, "url", ""), &file, &c.rep, name)?;
+    note_try(&tag);
     c.rep.p(1.0, "starting the installer");
     #[cfg(windows)]
     {
@@ -147,5 +169,7 @@ mod tests {
         assert!(super::newer("v0.2.0", "0.1.3"));
         assert!(!super::newer("0.1.3", "0.1.3"));
         assert!(!super::newer("0.1.2", "0.1.3"));
+        // a two-part tag reads as a far newer version, which is how a mislabelled v0.19 kept being offered
+        assert!(super::newer("0.19", "0.1.8"));
     }
 }

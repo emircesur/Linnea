@@ -136,8 +136,14 @@ jobs:
       - id: v
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"
-          else tag="v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"; fi
+          want="v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; else tag="$want"; fi
+          # the app compares the tag with its own version: a tag that is not the version it was built from
+          # (v0.19 for 0.1.8) is offered as an update after every install, forever
+          if [[ "$tag" != "$want" ]]; then
+            echo "::error::the tag $tag does not match the version in Cargo.toml ($want); bump Cargo.toml or tag $want"
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
