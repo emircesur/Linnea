@@ -6,12 +6,14 @@ import { Activity, dur, fileUrl, Json, runJob, tool, useActivity, useLoad } from
 import { Editor } from "./Editor";
 import { FilmReview, Films } from "./Film";
 import { ThumbStudio } from "./Studio";
+import { Designs } from "./Designs";
+import { Palette } from "lucide-react";
 import { PuppetsPage } from "./PuppetsPage";
 import { KeysEditor } from "./Ai";
 import { arrange, CardActions, deleteItem, ListTools, renameItem, useStars } from "./Manage";
 import { Pencil } from "lucide-react";
 
-type Route = { page: "films" | "film" | "thumbs" | "projects" | "renders" | "library" | "settings" | "editor" | "puppets"; id?: string };
+type Route = { page: "films" | "film" | "designs" | "thumbs" | "projects" | "renders" | "library" | "settings" | "editor" | "puppets"; id?: string; from?: "designs" };
 
 export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
   useEffect(() => {
@@ -39,7 +41,7 @@ export function App() {
     const f = act.focus;
     if (f && f.ts > seenFocus.current && Date.now() - f.ts < 15000) {
       seenFocus.current = f.ts;
-      setRoute(f.kind === "film" ? { page: "film", id: f.project } : { page: "editor", id: f.project });
+      setRoute(f.kind === "film" ? { page: "film", id: f.project, from: f.design ? "designs" : undefined } : { page: "editor", id: f.project });
     }
   }, [act.focus]);
   const list: Json[] = projects.data?.projects || [];
@@ -56,13 +58,14 @@ export function App() {
   // [page, short label for the rail, full name, icon, count]
   const nav: [Route["page"], string, string, any, string?][] = [
     ["films", tx("Films"), tx("Films"), FilmIcon],
+    ["designs", tx("Designs"), tx("Designs: posts, covers, banners"), Palette],
     ["projects", tx("Reels"), tx("Reels from footage"), Clapperboard, list.length ? String(list.length) : ""],
     ["puppets", tx("Puppets"), tx("Puppets"), Shapes],
     ["thumbs", tx("Covers"), tx("Thumbnails"), ImageIcon],
     ["library", tx("Library"), tx("Library"), LibIcon],
     ["renders", tx("Queue"), tx("Render queue"), ListVideo, running.length ? String(running.length) : ""],
   ];
-  const at = (p: Route["page"]) => route.page === p || (p === "films" && route.page === "film") || (p === "projects" && route.page === "editor");
+  const at = (p: Route["page"]) => route.page === p || (p === "films" && route.page === "film" && route.from !== "designs") || (p === "designs" && route.page === "film" && route.from === "designs") || (p === "projects" && route.page === "editor");
   const health = doctor.data ? (missing ? tx("{0} tools missing", missing) : tx("Tools ready")) : tx("Checking");
   return (
     <div className="shell">
@@ -89,7 +92,8 @@ export function App() {
       </aside>
       <main className="main">
         {route.page === "films" && <Films act={act} say={setToast} open={(id) => setRoute({ page: "film", id })} />}
-        {route.page === "film" && route.id && <FilmReview key={route.id} id={route.id} act={act} say={setToast} back={() => setRoute({ page: "films" })} />}
+        {route.page === "designs" && <Designs act={act} say={setToast} open={(id) => setRoute({ page: "film", id, from: "designs" })} />}
+        {route.page === "film" && route.id && <FilmReview key={route.id} id={route.id} act={act} say={setToast} back={() => setRoute({ page: route.from || "films" })} />}
         {route.page === "thumbs" && <ThumbStudio say={setToast} />}
         {route.page === "projects" && <Projects list={list} act={act} loading={projects.loading && !projects.data} open={(id) => setRoute({ page: "editor", id })} reload={projects.reload} say={setToast} />}
         {route.page === "editor" && route.id && <Editor key={route.id} id={route.id} act={act} say={setToast} back={() => setRoute({ page: "projects" })} />}

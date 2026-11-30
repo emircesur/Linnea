@@ -1244,8 +1244,9 @@ void main() {
   // what an audit saw of the elements: called each frame, painted something, and their texts
   let AUD = null;
   let AUD_RUN = false;   // while the check runs, paint outside elements is measured as it is, not taken over
-  // the starter film's placeholder words (library/film-template): left in, they are not part of the film
-  const TEMPLATE_TEXTS = ['start here', 'edit film.js, the preview reloads', 'one idea', 'per scene', 'on the word'];
+  // the starter film's and the starter design's placeholder words (library/film-template, library/design-template):
+  // left in, they are not part of the film
+  const TEMPLATE_TEXTS = ['start here', 'edit film.js, the preview reloads', 'one idea', 'per scene', 'on the word', 'your headline here', 'a short line that says why it matters', '@yourhandle'];
   window.KE_AUDIT = async function (times) {
     const cv = target();
     if (!cv || typeof window.renderOut !== 'function') return null;

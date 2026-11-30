@@ -157,7 +157,7 @@ fn copy_film(from: &Path, to: &Path, top: bool) -> Result<()> {
     for e in std::fs::read_dir(from)?.flatten() {
         let p = e.path();
         let name = e.file_name().to_string_lossy().to_string();
-        if top && (matches!(name.as_str(), "render" | ".videohub" | "thumbnails" | "node_modules" | ".git") || name.starts_with("chunks")) {
+        if top && (matches!(name.as_str(), "render" | ".videohub" | "thumbnails" | "exports" | "node_modules" | ".git") || name.starts_with("chunks")) {
             continue;
         }
         if top && p.is_file() && name.ends_with(".mp4") && name.contains("_v") {
@@ -173,6 +173,11 @@ fn copy_film(from: &Path, to: &Path, top: bool) -> Result<()> {
 }
 
 fn t_duplicate(c: &Ctx, a: &Value) -> Result<Value> {
+    duplicate(c, a)
+}
+
+/// A film (or a design) copied into a new folder; renders, notes, versions and exports stay behind.
+pub fn duplicate(c: &Ctx, a: &Value) -> Result<Value> {
     let f = film::open(&c.cfg, js(a, "film").unwrap_or(""))?;
     let info = film::info(&c.cfg, &f);
     let title = js(a, "title").map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{} 2", jsd(&info, "title", &f.id)));

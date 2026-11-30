@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-const SKIP: &[&str] = &["render", "out", "snaps", "node_modules", ".videohub", "tmp", "profiles", "vh2d", "vhaudio", ".git", "tools", "fonts", "videos", "thumbnails"];
+const SKIP: &[&str] = &["render", "out", "snaps", "node_modules", ".videohub", "tmp", "profiles", "vh2d", "vhaudio", ".git", "tools", "fonts", "videos", "thumbnails", "exports"];
 // puppet files count as code: a film redraws when one of its puppets changes
 const CODE: &[&str] = &["html", "htm", "js", "mjs", "css", "json", "svg", "glsl", "frag", "vert", "txt", "ppet", "rppet"];
 const VIDEO: &[&str] = &["mp4", "mov", "webm", "mkv"];
@@ -116,6 +116,11 @@ pub fn open(cfg: &Config, key: &str) -> Result<Film> {
     all.into_iter().find(|f| f.id == key || title_of(f).to_lowercase() == k).ok_or_else(|| anyhow!("film '{key}' not found. `hub_films` lists them; a folder outside {} can be added in settings (films.roots)", films_dir(cfg).display()))
 }
 
+/// Every film's id (designs too: they are films that draw one picture per page).
+pub fn list_ids(cfg: &Config) -> Vec<String> {
+    scan(cfg).into_iter().map(|f| f.id).collect()
+}
+
 pub fn dir_of(id: &str) -> Option<PathBuf> {
     let hit = index().lock().unwrap().get(id).cloned();
     hit.or_else(|| {
@@ -196,6 +201,7 @@ pub fn info(cfg: &Config, f: &Film) -> Value {
         "id": f.id, "title": title_of(f), "dir": fwd(&f.dir), "page": page, "url": format!("/live/{}/{}", f.id, page),
         "width": w, "height": h, "fps": fps, "dur": dur, "frames": (dur * fps).round(), "chunk_frames": ch, "chunks": ((dur * fps) / ch).ceil(),
         "audio": audio.map(|a| fwd(&a)), "words": words.map(|w| fwd(&w)), "status": m["status"], "scenes": read_json_or(&vh(f, "scenes.json"), json!([])),
+        "kind": js(&m, "kind").unwrap_or("film"), "size": m["size"], "post": m["post"],
         "has_page": f.dir.join(&page).is_file(), "dur_known": jf(live, "dur").is_some() || m["render"]["env"]["DUR"].is_string() || m["render"]["env"]["DUR"].is_number(),
     })
 }
@@ -831,7 +837,7 @@ fn t_films(c: &Ctx, _a: &Value) -> Result<Value> {
                 let d = vh(f, "snaps");
                 std::fs::read_dir(&d).ok().and_then(|rd| rd.flatten().map(|e| e.path()).max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())).map(|p| fwd(&p))
             });
-            json!({"id": f.id, "title": i["title"], "dir": i["dir"], "status": i["status"], "width": i["width"], "height": i["height"], "dur": i["dur"],
+            json!({"id": f.id, "kind": i["kind"], "title": i["title"], "dir": i["dir"], "status": i["status"], "width": i["width"], "height": i["height"], "dur": i["dur"],
                    "open_notes": n.iter().filter(|x| matches!(jsd(x, "status", ""), "open" | "claude" | "still")).count(), "fixed_notes": n.iter().filter(|x| jsd(x, "status", "") == "fixed").count(),
                    "versions": vs.len(), "latest": vs.last().map(|v| v["file"].clone()), "cover": cover, "rev": rev(f)})
         })
@@ -899,7 +905,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
                     if !ja(&audit, "template").is_empty() || !ja(&audit, "empty").is_empty() {
                         checks["leftovers"] = json!({
                             "template": audit["template"], "empty": audit["empty"],
-                            "fix": "Delete these from film.js: `template` are the starter film's placeholders (Start here, One idea, per scene, on the word…), `empty` are el() calls that draw nothing at any checked second. Remove the el() call and whatever only it used (its scene, helper or asset), so the Layers panel lists only what the film shows.",
+                            "fix": "Delete these from film.js (design.js in a design): `template` are the starter's placeholders (Start here, One idea, per scene, on the word, Your headline here…), `empty` are el() calls that draw nothing at any checked second. Remove the el() call and whatever only it used (its scene, helper or asset), so the Layers panel lists only what the film shows.",
                         });
                     }
                     let loose: Vec<Value> = ja(&audit, "frames").iter().filter(|f| !ja(f, "loose").is_empty()).cloned().collect();
@@ -921,7 +927,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
         let d = jfd(&i, "dur", 10.0);
         let _ = frames(&c.cfg, &f, &[d * 0.3], 0.5);
     }
-    write_json(&c.cfg.state().join("focus.json"), &json!({"kind": "film", "project": f.id, "t": a["t"], "ts": now_ms(), "by": c.origin}))?;
+    write_json(&c.cfg.state().join("focus.json"), &json!({"kind": "film", "project": f.id, "design": jsd(&i, "kind", "") == "design", "t": a["t"], "ts": now_ms(), "by": c.origin}))?;
     // puppets the film made for itself go to the library, so the next film can use them
     let mut harvested = Value::Null;
     if c.cfg.get("puppets.autosave") != Some(&json!(false)) {
@@ -950,7 +956,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
         next.push(format!("NOT DONE YET: {} HTML / SVG element(s) sit over the canvas (checks.not_editable_html). The person cannot move or edit them in Linnea. Draw them on the canvas inside el(), remove the HTML, then call hub_live again", dom.len()));
     } else if checks["leftovers"].is_object() {
         let n = ja(&checks["leftovers"], "template").len() + ja(&checks["leftovers"], "empty").len();
-        next.push(format!("NOT DONE YET: {n} element(s) are left over (checks.leftovers): placeholders from the starter film or el() calls that draw nothing. Delete them from film.js, then call hub_live again"));
+        next.push(format!("NOT DONE YET: {n} element(s) are left over (checks.leftovers): placeholders from the starter or el() calls that draw nothing. Delete them from film.js (design.js in a design), then call hub_live again"));
         if not_editable > 0 {
             next.push(format!("also: at {not_editable} of the checked seconds something is drawn outside every element (checks.not_editable); move each into its own el()"));
         }
@@ -983,7 +989,12 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
     }
     if times.is_empty() {
         let d = jfd(&i, "dur", 10.0);
-        times = (0..9).map(|k| d * k as f64 / 8.0 * 0.999).collect();
+        times = if jsd(&i, "kind", "") == "design" {
+            // a design: one picture per page, at the middle of its second
+            (0..crate::design::pages(&f)).map(crate::design::page_time).collect()
+        } else {
+            (0..9).map(|k| d * k as f64 / 8.0 * 0.999).collect()
+        };
     }
     times.truncate(48);
     let files = frames(&c.cfg, &f, &times, jfd(a, "scale", 1.0))?;

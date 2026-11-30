@@ -5,6 +5,7 @@ pub mod ass;
 pub mod beats;
 pub mod cdp;
 pub mod config;
+pub mod design;
 pub mod edit;
 pub mod cues;
 pub mod extra;

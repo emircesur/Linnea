@@ -2,10 +2,10 @@
 
 # Linnea
 
-**Claude writes the video. You finish it by hand.**
+**Claude writes the video, and the picture. You finish it by hand.**
 
-A local video suite for Windows, macOS and Linux: films written as code by Claude, edited with drag and
-drop, rendered on your own machine, and long recordings cut into vertical clips.
+A local video suite for Windows, macOS and Linux: films and social media pictures written as code by Claude,
+edited with drag and drop, rendered on your own machine, and long recordings cut into vertical clips.
 
 <img src="docs/images/02-edit-by-hand.png" alt="A film open in Linnea: a title selected on the frame, its position, size, colour and timing in the panel on the right, every element on the timeline" width="100%">
 
@@ -111,6 +111,24 @@ from the code, with no render in between, and reloads the preview the moment Cla
 - **Notes on frames**: press `N`, draw on the frame, write what is wrong. "Fix with assistant" works
   through all open notes; "Check the fixes" shows each one before and after.
 
+### Designs: posts, carousels, covers and banners, written as code too
+
+Claude codes a picture the way it codes a film, and you finish it by hand in the same editor.
+
+- **The sizes of every network**, ready to pick: Instagram post, portrait, landscape, story and reel cover;
+  TikTok photo post; YouTube thumbnail, banner and community post; X post and header; Facebook post, story and
+  cover; LinkedIn post, carousel and banner; Pinterest pin; Threads; Bluesky; Twitch; Open Graph link previews;
+  16:9 slides; A4 and posters; or any size you type. Each says what to keep clear (a story's bars, a banner's
+  safe area).
+- **One page or a carousel**: add, duplicate and remove pages; each page is one picture.
+- **Everything editable**: every headline, shape, photo and logo the code draws is an element you can move,
+  resize, turn, retype and recolour, and you can add your own titles, shapes, pictures and puppets on top.
+- **The post with it**: caption, hashtags and alt text, with a character count for the network it goes to.
+- **Export** to PNG, JPG or WebP (every page or one, see-through parts kept if you like), with the post's text
+  in a file next to the pictures. **Copy at another size** turns a post into a story or a thumbnail into a banner.
+- Agents get the same hands through MCP: `design_sizes`, `design_new`, `design_pages`, `design_post`,
+  `design_resize`, `design_export`, and every film tool (`hub_live`, `hub_frame`, `hub_elements`, `hub_edit`…).
+
 ### Render on your own machine
 
 <img src="docs/images/03-render.png" alt="The render menu: whole film, only the fixes, quick preview, encoder choice" width="100%">
@@ -195,11 +213,12 @@ from the code, with no render in between, and reloads the preview the moment Cla
 
 ```mermaid
 flowchart LR
-    C["Claude Code"] -- "MCP: hub_new_film, hub_live,<br/>hub_frame, hub_notes…" --> K["Linnea<br/>(local tools)"]
+    C["Claude Code"] -- "MCP: hub_new_film, design_new,<br/>hub_live, hub_frame, hub_notes…" --> K["Linnea<br/>(local tools)"]
     K -- "film.js<br/>window.renderOut(t)" --> F["Live preview"]
     U["You"] -- "drag, resize, retype,<br/>retime, notes" --> F
     F -- "your edits<br/>tweaks.json" --> K
     K -- "Render on your GPU" --> V["MP4"]
+    K -- "Export" --> P["PNG / JPG / WebP"]
     R["Long recording"] --> K
     K -- "transcript, clips,<br/>9:16 reels" --> V
 ```
@@ -282,7 +301,7 @@ crates/cli     linnea: the terminal and the MCP server
 crates/app     the window (wry) around the same server
 crates/setup   the installer
 ui             the interface (Vite + React + TypeScript)
-library        styles, recipes, sounds, fonts, puppets, film templates
+library        styles, recipes, sounds, fonts, puppets, film and design templates
 skill/linnea   the skill that teaches agents the workflow
 ```
 

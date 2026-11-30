@@ -26,6 +26,9 @@ import { Pencil } from "lucide-react";
 import { Keyboard, LayoutGrid, Video as VideoIcon, Music as MusicIcon, Captions as CaptionsIcon } from "lucide-react";
 import { LangsPanel, ViewLang } from "./Langs";
 import { Shortcuts, Storyboard } from "./Storyboard";
+import { ExportMenu, ExportsPanel, PageBar, PostPanel } from "./Designs";
+import { STILL } from "./Layers";
+import { Share2, Images } from "lucide-react";
 
 /** The elements found in each film's code (film id @ revision), so opening Layers again needs no new scan. */
 const REGISTRY = new Map<string, Reg[]>();
@@ -48,7 +51,8 @@ export function Films({ act, open, say }: { act: Activity; open: (id: string) =>
       say(e.message);
     }
   };
-  const all: Json[] = films.data?.films || [];
+  // designs live on their own page
+  const all: Json[] = (films.data?.films || []).filter((f: Json) => f.kind !== "design");
   const stars = useStars("films");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("recent");
@@ -125,6 +129,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   };
   const setMarkers = (m: Json[]) => { const s2 = [...m].sort((a, b) => a.t - b.t); setMarkersS(s2); tool("hub_2d", { film: id, markers: s2 }).catch(() => {}); };
   const [rev, setRev] = useState(0);
+  const [exportRev, setExportRev] = useState(0);
   const [range, setRange] = useState<[number, number] | null>(null);
   const [mode, setMode] = useState<"live" | "note" | "check">("live");
   const [watch, setWatch] = useState<Json | null>(null);
@@ -181,6 +186,10 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   }, [act.events, id, load]);
 
   const W = info?.width || 1920, H = info?.height || 1080, FPS = info?.fps || 30, DUR = info?.dur || 10;
+  // a design: one still picture per page, page i shown at i + 0.5
+  const still = info?.kind === "design";
+  const PAGES = still ? Math.max(1, Math.round(DUR)) : 0;
+  useEffect(() => { STILL.on = still; return () => { STILL.on = false; }; }, [still]);
   scenesRef.current = scenes.length ? scenes : info?.scenes || [];
   const win = () => frame.current?.contentWindow as any;
   // the camera layer is seen through while playing and in the camera view (C); otherwise it steps aside, so what
@@ -197,8 +206,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       setPageErr(String(e?.message || e));
     }
   }, []);
-  const [side, setSide] = useState<"props" | "sound" | "langs" | "ai" | "versions">("props");
-  const showSide = (k: "props" | "sound" | "langs" | "ai" | "versions") => { setSide(k); setPane((p) => (p.r ? p : { ...p, r: true })); };
+  const [side, setSide] = useState<"props" | "sound" | "langs" | "ai" | "versions" | "post" | "exports">("props");
+  const showSide = (k: "props" | "sound" | "langs" | "ai" | "versions" | "post" | "exports") => { setSide(k); setPane((p) => (p.r ? p : { ...p, r: true })); };
   const [left, setLeft] = useState<"layers" | "add" | "notes">(() => { try { return (localStorage.getItem("linnea.left") as any) || "layers"; } catch { return "layers"; } });
   useEffect(() => { try { localStorage.setItem("linnea.left", left); } catch { /* private window */ } }, [left]);
   // the side panels and the timeline open and close; a closed side panel leaves a strip of its tabs' icons
@@ -343,6 +352,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     if (audio.current) audio.current.currentTime = x;
     draw(x);
   }, [DUR, FPS, draw]);
+  // a design shows the middle of its page, where nothing is on its way in or out
+  useEffect(() => { if (still && ready) seek(Math.min(PAGES - 1, Math.floor(tRef.current)) + 0.5); }, [still, ready, PAGES]);
   const onLoad = () => {
     setReady(false);
     setPageErr("");
@@ -484,6 +495,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
         setPlaying((p) => !p);
       } else if (e.code === "ArrowRight") seek(tRef.current + (e.shiftKey ? 1 : 1 / FPS));
       else if (e.code === "ArrowLeft") seek(tRef.current - (e.shiftKey ? 1 : 1 / FPS));
+      else if (e.key === "." && STILL.on) seek(Math.min(Math.floor(tRef.current) + 1, Math.max(0, Math.round(DUR) - 1)) + 0.5);
+      else if (e.key === "," && STILL.on) seek(Math.max(0, Math.floor(tRef.current) - 1) + 0.5);
       else if (e.key === ".") seek(tRef.current + 1 / FPS);
       else if (e.key === ",") seek(tRef.current - 1 / FPS);
       else if (e.code === "Home") { e.preventDefault(); seek(0); }
@@ -829,7 +842,9 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     } as Lane,
   ].filter((ln) => ln.key !== "elements" || reg.length > 0);
   const puppetInfo = (name: string) => win()?.KE_PUPPET?.(name) || null;
-  const SIDE_TABS = [["props", tx("Properties"), SlidersHorizontal], ["sound", tx("Sound"), Volume2], ["langs", tx("Languages"), LanguagesIcon], ["ai", tx("Assistant"), Bot], ["versions", tx("Versions"), History]] as const;
+  const SIDE_TABS = (still
+    ? [["props", tx("Properties"), SlidersHorizontal], ["post", tx("Post"), Share2], ["langs", tx("Languages"), LanguagesIcon], ["ai", tx("Assistant"), Bot], ["exports", tx("Exports"), Images]]
+    : [["props", tx("Properties"), SlidersHorizontal], ["sound", tx("Sound"), Volume2], ["langs", tx("Languages"), LanguagesIcon], ["ai", tx("Assistant"), Bot], ["versions", tx("Versions"), History]]) as [typeof side, string, any][];
 
   if (err) return <div className="page"><button className="btn ghost" onClick={back}><ArrowLeft />{tx("Films")}</button><p className="err" style={{ marginTop: 16 }}>{err}</p></div>;
   if (!info) return <div className="page"><span className="muted">{tx("Loading")}</span></div>;
@@ -846,7 +861,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       <div className="ed-top">
         <button className="btn icon ghost" onClick={back} title={tx("Films")}><ArrowLeft /></button>
         <span className="title">{info.title}</span>
-        <span className="muted num" style={{ fontSize: 12 }}>{W}×{H} · {FPS} {tx("fps ·")} {dur(DUR)}</span>
+        <span className="muted num" style={{ fontSize: 12 }}>{still ? `${W}×${H} · ${PAGES > 1 ? tx("{0} pages", PAGES) : tx("1 page")}` : <>{W}×{H} · {FPS} {tx("fps ·")} {dur(DUR)}</>}</span>
         <span className="top-menus">
           <MenuButton label={lang === "tr" ? "Düzen" : "Edit"} items={editMenu} />
           <MenuButton label={tx("View")} items={viewMenu} />
@@ -874,7 +889,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
         {openNotes.length > 0 && (
           <button className="btn" onClick={() => copy(tx("The film \"{0}\" ({1}) in Linnea has {2} notes. Read them with hub_notes (look at images.crop first), fix them, and for each one write hub_note_update status=fixed with a short reply. Do not render.", info.title, id, openNotes.length), tx("Message for Claude copied"))}><Copy />{tx("Send to Claude")}</button>
         )}
-        <RenderMenu disabled={!!busy} latest={latest} fixed={toCheck.length + notes.filter((n) => n.status === "done" && !n.version).length} run={run} lang={viewLang?.code || ""} />
+        {still ? <ExportMenu design={id} page={Math.min(PAGES - 1, Math.floor(t))} pages={PAGES} disabled={!!busy} say={say} done={() => setExportRev(Date.now())} /> : <RenderMenu disabled={!!busy} latest={latest} fixed={toCheck.length + notes.filter((n) => n.status === "done" && !n.version).length} run={run} lang={viewLang?.code || ""} />}
       </div>
 
       {!pane.l && (
@@ -935,7 +950,9 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
         <div id="note-host" style={{ width: "100%", maxWidth: 680 }} />
         {!ready && !watch && <div className="muted" style={{ fontSize: 12 }}>{pageErr ? <span className="err">{pageErr}</span> : tx("Loading the page")}</div>}
         {ready && pageErr && <div className="err" style={{ fontSize: 12 }}>{pageErr}</div>}
+        {still && <PageBar pages={PAGES} page={Math.min(PAGES - 1, Math.floor(t))} go={(i) => { setPlaying(false); seek(i + 0.5); }} design={id} say={say} busy={!!busy} />}
         <div className="transport">
+          {!still && <>
           <div className="tp-g">
             <button className="btn icon sm ghost" onClick={() => seek(0)} title={tx("Start (Home)")}><SkipBack /></button>
             <button className="btn icon sm ghost" onClick={() => seek(t - 1 / FPS)} title={tx("Previous frame (,)")}><ChevronLeft /></button>
@@ -949,6 +966,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
             <button className={`btn icon sm ${loop ? "" : "ghost"}`} onClick={() => setLoop(!loop)} title={tx("Loop")}><Repeat /></button>
             {hasCam && <button className={`btn icon sm ${camView ? "" : "ghost"}`} style={camView ? { color: "var(--accent)" } : undefined} onClick={() => setCamView(!camView)} title={camView ? tx("Camera view: on. The frame is shown through the camera; press C to edit") : tx("Camera view (C): see the frame through the camera")}><VideoIcon /></button>}
           </div>
+          </>}
           <div className="tp-g">
             <button className={`btn sm ${mode === "note" ? "primary" : ""}`} onClick={() => { setPlaying(false); setMode(mode === "note" ? "live" : "note"); }} title={tx("Note (N)")}><Pen /><span className="lbl">{tx("Note")}</span> <span className="kbd lbl">N</span></button>
             <button className="btn sm" onClick={sendFrame} title={tx("Capture the frame (or the selected range) for Claude")}><ImageIcon /><span className="lbl">{range ? tx("Range to Claude") : tx("Frame to Claude")}</span></button>
@@ -986,6 +1004,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
           ))}
         </div>
         <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 24, overflow: "auto", flex: 1 }}>
+        {side === "post" && still && <PostPanel design={id} say={say} />}
+        {side === "exports" && still && <ExportsPanel design={id} rev={exportRev} say={say} />}
         {side === "langs" && <LangsPanel film={id} reg={reg} scanning={scanning} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} view={viewLang} setView={setViewLang} run={run} copy={copy} />}
         {side === "ai" && <FilmAssistant id={id} dir={info.dir} t={t} fps={FPS} sel={selEl} run={run} busy={!!busy} say={say} />}
         {side === "sound" && <SoundPanel film={id} t={t} range={range} say={say} rev={audioV} sel={selTrack.startsWith("c:") ? selTrack.slice(2) : ""} seek={(x) => { setPlaying(false); seek(x); }} onApplied={() => { setAudioV(Date.now()); load(); }} />}

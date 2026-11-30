@@ -1,6 +1,6 @@
 ---
 name: linnea
-description: "Make videos written as code (motion graphics, explainers, reels, any frame you can draw) and edit footage into vertical reels with Linnea, a local Rust editor, through its MCP tools (or `linnea <tool> key=value` in a terminal). Use when the user hands over a talking-head recording, a long video or a link and says \"edit this\", \"make a reel\", \"cut clips from this\", \"add captions\", \"remove the pauses\", \"pick the best takes\", names a style (clean, editorial, meme, cinematic, launch, kinetic, pop, or a recipe such as Clean OS, RESULT, Caption News, Swiss Grid), or left review notes in the Linnea window."
+description: "Make videos written as code (motion graphics, explainers, reels, any frame you can draw), make pictures written as code the same way (social media posts, carousels, thumbnails, covers, banners, posters in the sizes of Instagram, TikTok, YouTube, X, Facebook, LinkedIn, Pinterest and more), and edit footage into vertical reels with Linnea, a local Rust editor, through its MCP tools (or `linnea <tool> key=value` in a terminal). Use when the user hands over a talking-head recording, a long video or a link and says \"edit this\", \"make a reel\", \"cut clips from this\", \"add captions\", \"remove the pauses\", \"pick the best takes\", names a style (clean, editorial, meme, cinematic, launch, kinetic, pop, or a recipe such as Clean OS, RESULT, Caption News, Swiss Grid), or left review notes in the Linnea window; or asks for a post, a carousel, a cover, a thumbnail or a banner \"in Linnea\"."
 ---
 
 # Linnea
@@ -129,6 +129,31 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
 - Thumbnail Studio: `hub_thumbs`, `hub_thumb_new` (from a template), `hub_thumb_brief` (layers in words,
   positions, a prompt draft, layout.png), make the images, `hub_thumb_variant` each one, read
   `hub_thumb` notes for changes. Never put the title text in the image; the user adds it in Linnea.
+
+## Designs: pictures written as code (posts, carousels, covers, banners)
+
+A design is a film that draws one still picture per page, so everything above applies: el() for every
+visible thing, hub_live, hub_frame, hub_elements / hub_edit, hub_2d, notes, puppets, languages. The person
+finishes it by hand in the Designs page (move, resize, retype, recolour, add layers) and exports it.
+
+1. `design_sizes` lists the sizes (instagram-post 1080x1080, instagram-portrait 1080x1350, instagram-story
+   1080x1920, tiktok-photo, youtube-thumbnail 1280x720, youtube-banner, x-post, x-header, facebook-post,
+   linkedin-post, linkedin-banner, pinterest-pin, threads-post, open-graph, slide-16-9, a4-portrait…), each with
+   what to keep clear (story bars, banner safe area). Respect that note.
+2. `design_new title=… size=<id> pages=N` (or width + height). It makes `index.html` + `design.js`.
+3. In `design.js`, PAGES is a list of functions, one per page; page i is drawn for t in [i, i+1) and shown and
+   exported at t = i + 0.5. Draw everything through `el(id, {label, x, y, text, color}, p => …)`: it fills in
+   the page's t0 / t1 for you. Ids are unique across pages (`p1-title`, `p2-title`). Write sizes relative to
+   `S` (1080 px short side) and positions relative to `W` / `H`, so `design_resize` can make the story or banner
+   version of the same design. Nothing moves: no time in the drawing. Pictures: put the file in the design
+   folder and load it with `loadImage` before READY; `cover(img, x, y, w, h, zoom, radius)` crops it.
+   Long text: `text(str, x, y, {px, maxWidth, lineHeight, align, baseline})` wraps it.
+4. Replace the placeholder page (hub_live lists leftovers), `hub_live design-id`, then `hub_frame` (no times:
+   one picture per page) and LOOK at every page: text fits, nothing sits in a platform's covered area, contrast.
+5. `design_post` sets the caption, hashtags (without #) and alt text; it says which networks the text is too
+   long for. `design_pages count=N | add=true | copy=N` changes the pages.
+6. Stop and let the person review. `design_export` (png | jpg | webp, every page or `page`) is their step:
+   run it only when they ask. `design_resize size=<id>` makes a copy at another size.
 
 ## Footage reels: pipeline
 
