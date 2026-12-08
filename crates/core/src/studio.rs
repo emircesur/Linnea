@@ -172,16 +172,30 @@ pub fn vol_keys_filter(keys: &[Value]) -> String {
     if ks.is_empty() {
         return String::new();
     }
-    let mut e = format!("{:.3}", ks[ks.len() - 1].1);
-    for i in (0..ks.len().saturating_sub(1)).rev() {
-        let (t0, d0) = ks[i];
-        let (t1, d1) = ks[i + 1];
-        let seg = if t1 - t0 < 1e-4 { format!("{d1:.3}") } else { format!("{d0:.3}+({:.3})*(t-{t0:.4})/{:.4}", d1 - d0, t1 - t0) };
-        e = format!("if(lt(t,{t1:.4}),{seg},{e})");
+    // The line through the keys is the first value plus one clamped ramp per step (a jump for keys at the same
+    // time). FFmpeg's expression parser stops at about 90 terms, nested or added, so the ramps are split over
+    // several volume filters in a row: their dB add up, so the result is the same line for any number of keys.
+    let mut ramps: Vec<String> = vec![];
+    for w in ks.windows(2) {
+        let ((t0, d0), (t1, d1)) = (w[0], w[1]);
+        if (d1 - d0).abs() < 1e-9 {
+            continue;
+        }
+        ramps.push(if t1 - t0 < 1e-4 { format!("+({:.3})*gte(t,{t1:.4})", d1 - d0) } else { format!("+({:.3})*clip((t-{t0:.4})/{:.4},0,1)", d1 - d0, t1 - t0) });
     }
-    e = format!("if(lt(t,{:.4}),{:.3},{e})", ks[0].0, ks[0].1);
-    format!(",volume=volume='pow(10,({e})/20)':eval=frame")
+    let first = format!("{:.3}", ks[0].1);
+    if ramps.is_empty() {
+        return format!(",volume=volume='pow(10,({first})/20)':eval=frame");
+    }
+    ramps
+        .chunks(VOL_RAMPS_PER_FILTER)
+        .enumerate()
+        .map(|(i, ch)| format!(",volume=volume='pow(10,({}{})/20)':eval=frame", if i == 0 { first.as_str() } else { "0" }, ch.concat()))
+        .collect()
 }
+
+/// How many ramps one volume filter holds (FFmpeg rejects expressions of about 90 terms and more).
+const VOL_RAMPS_PER_FILTER: usize = 32;
 
 /// FM patch 23: "ready voice" on a speech clip (voz: {eq, porta, comp, deesser}, each on unless false): low cut and a
 /// little presence, a gate for the room noise between words, a gentle compressor and a de-esser, in that order.
@@ -397,12 +411,20 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
 /// FM patch 25: loudness of a sound file: integrated LUFS, true peak, sample peak, range (ffmpeg loudnorm + volumedetect).
 fn mede_som(cfg: &Config, file: &Path) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
-    let err = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "volumedetect,loudnorm=print_format=json".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "loudness")?;
+    // two passes: volumedetect only takes 16-bit samples, so in front of loudnorm it would clip a float file's peaks
+    // before they are measured; the sample peak comes from astats, which reads the samples as they are
+    let err = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "loudnorm=print_format=json".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "loudness")?;
+    let picos = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "astats=measure_perchannel=none:measure_overall=Peak_level".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "peak")?;
     let j = err.rfind('{').and_then(|i| err[i..].find('}').map(|e| &err[i..=i + e])).ok_or_else(|| anyhow!("no loudness report"))?;
     let v: Value = serde_json::from_str(j)?;
     let num = |k: &str| v[k].as_str().and_then(|x| x.parse::<f64>().ok()).filter(|x| x.is_finite());
-    let pico = err.split("max_volume:").nth(1).and_then(|x| x.trim().split_whitespace().next()).and_then(|x| x.parse::<f64>().ok());
+    let pico = peak_level(&picos);
     Ok(json!({"file": fwd(file), "lufs": num("input_i"), "true_peak": num("input_tp"), "lra": num("input_lra"), "peak": pico}))
+}
+
+/// The overall sample peak in dBFS from astats' log ("Peak level dB: 5.936"); above 0 for a float file that clips.
+fn peak_level(log: &str) -> Option<f64> {
+    log.rsplit("Peak level dB:").next().filter(|_| log.contains("Peak level dB:")).and_then(|x| x.trim().split_whitespace().next()).and_then(|x| x.parse::<f64>().ok()).filter(|x| x.is_finite())
 }
 
 fn t_sound_report(c: &Ctx, a: &Value) -> Result<Value> {
@@ -427,7 +449,10 @@ fn t_sound_report(c: &Ctx, a: &Value) -> Result<Value> {
     let mut stems = json!({});
     if jb(a, "stems") == Some(true) {
         let tw = tweaks(&f);
-        let grupos: Vec<String> = ["fala", "musica", "efeito", "ambiente"].iter().map(|g| g.to_string()).filter(|g| ja(&tw["audio"], "clips").iter().any(|cl| &grupo_do_clip(cl) == g)).collect();
+        // a kind gets a stem when a timeline clip or a sound layer of the film is of that kind
+        let (ls, _) = layers(c, &f);
+        let de_camada = |g: &str| ls.iter().any(|l| matches!((jsd(l, "kind", ""), g), ("voice", "fala") | ("music", "musica") | ("sfx", "efeito")));
+        let grupos: Vec<String> = ["fala", "musica", "efeito", "ambiente"].iter().map(|g| g.to_string()).filter(|g| de_camada(g) || ja(&tw["audio"], "clips").iter().any(|cl| &grupo_do_clip(cl) == g)).collect();
         for g in grupos {
             let out = f.dir.join("audio").join("stems").join(format!("{g}.wav"));
             mix_to(&c.cfg, c, &f, Some(&g), Some(&out))?;
@@ -779,11 +804,31 @@ mod mix_tests {
     fn volume_keys_become_one_filter() {
         assert_eq!(vol_keys_filter(&[]), "");
         let f = vol_keys_filter(&[json!({"t": 2.0, "db": -6.0}), json!({"t": 0.5, "db": 0.0})]);
-        assert!(f.starts_with(",volume=volume='pow(10,("), "{f}");
-        // sorted by time: flat at 0 dB before 0.5 s, a straight line to -6 dB at 2 s, flat after
-        assert!(f.contains("if(lt(t,0.5000),0.000,"), "{f}");
-        assert!(f.contains("0.000+(-6.000)*(t-0.5000)/1.5000"), "{f}");
-        assert!(f.ends_with(":eval=frame"), "{f}");
+        // sorted by time: 0 dB until 0.5 s, a straight line to -6 dB at 2 s, held after
+        assert_eq!(f, ",volume=volume='pow(10,(0.000+(-6.000)*clip((t-0.5000)/1.5000,0,1))/20)':eval=frame");
+        // one key: a flat level; two keys at the same time: a jump
+        assert_eq!(vol_keys_filter(&[json!({"t": 1.0, "db": -3.0})]), ",volume=volume='pow(10,(-3.000)/20)':eval=frame");
+        assert!(vol_keys_filter(&[json!({"t": 1.0, "db": 0.0}), json!({"t": 1.0, "db": -9.0})]).contains("+(-9.000)*gte(t,1.0000)"));
+    }
+
+    /// Hundreds of keys never make an expression FFmpeg rejects: each volume filter holds a few ramps.
+    #[test]
+    fn many_volume_keys_stay_in_small_filters() {
+        let keys: Vec<Value> = (0..300).map(|i| json!({"t": i as f64 * 0.1, "db": if i % 2 == 0 { 0.0 } else { -6.0 }})).collect();
+        let f = vol_keys_filter(&keys);
+        let filtros: Vec<&str> = f.split(",volume=").skip(1).collect();
+        assert_eq!(filtros.len(), (299 + VOL_RAMPS_PER_FILTER - 1) / VOL_RAMPS_PER_FILTER);
+        for v in &filtros {
+            assert!(v.matches("clip(").count() <= VOL_RAMPS_PER_FILTER, "{v}");
+            assert!(!v.contains("if("), "{v}");
+        }
+    }
+
+    #[test]
+    fn peak_level_reads_astats() {
+        let log = "[Parsed_astats_0 @ 0x1] Overall\n[Parsed_astats_0 @ 0x1] Peak level dB: 5.936080\n";
+        assert_eq!(peak_level(log), Some(5.93608));
+        assert_eq!(peak_level("no numbers here"), None);
     }
 
     #[test]
