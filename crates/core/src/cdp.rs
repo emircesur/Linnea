@@ -98,6 +98,17 @@ fn pid_alive(pid: u32) -> bool {
     }
 }
 
+/// The process id in a profile folder's name, which is exactly p<pid>-<n> (both numbers); None for any other name,
+/// so a folder that only looks like a profile is never removed.
+fn profile_pid(name: &str) -> Option<u32> {
+    let (pid, n) = name.strip_prefix('p')?.split_once('-')?;
+    let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
+    if !digits(pid) || !digits(n) || n.parse::<u32>().is_err() {
+        return None;
+    }
+    pid.parse().ok()
+}
+
 /// Profiles left by earlier runs (a Linnea closed mid-render, or files still held when it closed): each
 /// folder is named p<pid>-<n>, and the ones whose process is gone are removed, once per start.
 fn sweep_profiles() {
@@ -107,7 +118,7 @@ fn sweep_profiles() {
         let Ok(rd) = std::fs::read_dir(data_dir().join("browser")) else { return };
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
-            let Some(pid) = name.strip_prefix('p').and_then(|r| r.split('-').next()).and_then(|n| n.parse::<u32>().ok()) else { continue };
+            let Some(pid) = profile_pid(&name) else { continue };
             if pid != me && !pid_alive(pid) {
                 let _ = std::fs::remove_dir_all(e.path());
             }
@@ -294,17 +305,33 @@ mod profile_tests {
         let dead = b.join("p3999999999-1");
         let mine = b.join(format!("p{me}-1"));
         let other = b.join("not-a-profile");
-        for d in [&dead, &mine, &other] {
+        let half = b.join("p3999999999");
+        for d in [&dead, &mine, &other, &half] {
             std::fs::create_dir_all(d.join("Default")).unwrap();
             std::fs::write(d.join("Default").join("file.txt"), b"x").unwrap();
         }
         assert!(pid_alive(me), "this test's own process must count as running");
-        assert!(!pid_alive(3_999_999_999), "a process that cannot exist must count as gone");
         sweep_profiles();
-        assert!(!dead.exists(), "the dead process's profile should be gone");
+        // only Windows and Linux can tell a dead process; elsewhere every process counts as running, so nothing goes
+        if cfg!(any(windows, target_os = "linux")) {
+            assert!(!pid_alive(3_999_999_999), "a process that cannot exist must count as gone");
+            assert!(!dead.exists(), "the dead process's profile should be gone");
+        } else {
+            assert!(dead.exists(), "without a way to tell a dead process, profiles must stay");
+        }
         assert!(mine.exists(), "a running process's profile must stay");
         assert!(other.exists(), "folders that are not profiles must stay");
+        assert!(half.exists(), "a folder named like half a profile must stay");
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn profile_names_must_be_complete() {
+        assert_eq!(profile_pid("p3999999999-1"), Some(3_999_999_999));
+        assert_eq!(profile_pid("p12-4294967295"), Some(12));
+        for bad in ["p3999999999", "p12-", "p-3", "p12-x", "p12-3-4", "q12-3", "p12x-3", "p12-99999999999", "not-a-profile"] {
+            assert_eq!(profile_pid(bad), None, "{bad}");
+        }
     }
 
     #[test]

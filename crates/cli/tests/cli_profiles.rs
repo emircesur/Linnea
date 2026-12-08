@@ -12,13 +12,28 @@ window.renderOut(0);
 window.READY = true;
 </script></body></html>"##;
 
+/// The test's own folder, removed when the test ends, also on an early return or a failed assertion.
+struct TempHome(std::path::PathBuf);
+impl Drop for TempHome {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 #[test]
 fn terminal_runs_leave_no_browser_profiles() {
-    let home = std::env::temp_dir().join(format!("linnea-test-cli-{}", std::process::id()));
+    let guard = TempHome(std::env::temp_dir().join(format!("linnea-test-cli-{}", std::process::id())));
+    let home = guard.0.clone();
     let _ = std::fs::remove_dir_all(&home);
     let film = home.join("film");
     std::fs::create_dir_all(&film).unwrap();
     std::fs::write(film.join("index.html"), PAGE).unwrap();
+    // LINNEA_HOME moves the settings and data, not the workspace: point it inside the test folder too, so the
+    // run writes nothing (focus.json) into the user's own workspace
+    let workspace = home.join("workspace");
+    std::fs::create_dir_all(&workspace).unwrap();
+    let ws = workspace.display().to_string().replace('\\', "/");
+    std::fs::write(home.join("config.json"), format!(r#"{{"workspace": "{ws}"}}"#)).unwrap();
     let exe = env!("CARGO_BIN_EXE_linnea");
     let film_arg = format!("film={}", film.display());
     let mut ran = 0;
@@ -34,6 +49,6 @@ fn terminal_runs_leave_no_browser_profiles() {
     }
     assert_eq!(ran, 3);
     let left: Vec<_> = std::fs::read_dir(home.join("browser")).map(|r| r.flatten().map(|e| e.file_name()).collect()).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&home);
     assert!(left.is_empty(), "browser profiles left on disk after 3 terminal runs: {left:?}");
+    drop(guard);
 }
