@@ -255,8 +255,12 @@ fn words_at(info: &Value, t: f64) -> String {
 
 // ---------- frames ----------
 
-fn snap_page() -> &'static Mutex<Option<(String, Page)>> {
-    static P: OnceLock<Mutex<Option<(String, Page)>>> = OnceLock::new();
+/// The browser kept open for frames: its key (film, size, code revision), the page, and how many frames it
+/// has drawn. After many frames a long-lived headless page can wear out (memory grows, the connection drops,
+/// frames come back empty), so it is replaced after `SNAP_RECYCLE` frames, when a health check fails, and
+/// once more when a frame fails.
+fn snap_page() -> &'static Mutex<Option<(String, Page, usize)>> {
+    static P: OnceLock<Mutex<Option<(String, Page, usize)>>> = OnceLock::new();
     P.get_or_init(|| Mutex::new(None))
 }
 
@@ -280,31 +284,54 @@ pub fn page_url(cfg: &Config, f: &Film, info: &Value) -> String {
 }
 
 /// Exact frames of the film at these seconds, as JPEG files under .videohub/snaps.
+const SNAP_RECYCLE: usize = 240;
+
 pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<PathBuf>> {
     let info = info(cfg, f);
     let (w, h) = (jfd(&info, "width", 1920.0) as u32, jfd(&info, "height", 1080.0) as u32);
     let key = format!("{}@{}x{}#{}", f.id, w, h, rev(f));
-    let mut slot = snap_page().lock().unwrap_or_else(|e| e.into_inner());
-    if slot.as_ref().map(|(k, _)| *k != key).unwrap_or(true) {
-        *slot = None;
+    let open = || -> Result<Page> {
         let mut p = Page::open(cfg, &page_url(cfg, f, &info), w, h, false)?;
         p.wait_ready(Duration::from_secs(45))?;
-        *slot = Some((key, p));
+        Ok(p)
+    };
+    let mut slot = snap_page().lock().unwrap_or_else(|e| e.into_inner());
+    // keep the open page only while it is the same film, not worn out, and still answers
+    let keep = match slot.as_mut() {
+        Some((k, p, n)) => *k == key && *n < SNAP_RECYCLE && p.eval("window.READY === true").map(|v| v == json!(true)).unwrap_or(false),
+        None => false,
+    };
+    if !keep {
+        *slot = None;
+        *slot = Some((key.clone(), open()?, 0));
     }
-    let page = &mut slot.as_mut().unwrap().1;
     let dir = vh(f, "snaps");
     std::fs::create_dir_all(&dir)?;
     let mut out = vec![];
     let fps = jfd(&info, "fps", 30.0);
     for &t in times {
         let t = clampf((t * fps).round() / fps, 0.0, jfd(&info, "dur", 60.0));
-        let img = match page.frame(t, 90, scale) {
+        if slot.as_ref().map(|s| s.2 >= SNAP_RECYCLE).unwrap_or(true) {
+            *slot = None;
+            *slot = Some((key.clone(), open()?, 0));
+        }
+        let first = slot.as_mut().unwrap().1.frame(t, 90, scale);
+        let img = match first {
             Ok(i) => i,
-            Err(e) => {
+            Err(_) => {
+                // one more try on a fresh browser before giving up
                 *slot = None;
-                return Err(e);
+                *slot = Some((key.clone(), open()?, 0));
+                match slot.as_mut().unwrap().1.frame(t, 90, scale) {
+                    Ok(i) => i,
+                    Err(e) => {
+                        *slot = None;
+                        return Err(e);
+                    }
+                }
             }
         };
+        slot.as_mut().unwrap().2 += 1;
         let p = dir.join(format!("t{:08.3}.jpg", t));
         std::fs::write(&p, img)?;
         out.push(p);
@@ -469,21 +496,29 @@ fn register(cfg: &Config, f: &Film, file: &Path, kind: &str, mode: &str, changed
     Ok(entry)
 }
 
-fn encode_args(cfg: &Config, preview: bool, enc: &str) -> Vec<String> {
+/// the picture's quality level of a full render: "high" (as before), "medium" or "light" (smaller files,
+/// for WhatsApp or the phone). Each level raises the encoder's quantizer by the same steps.
+fn level_step(level: &str) -> i32 {
+    match level { "medium" => 4, "light" => 9, _ => 0 }
+}
+
+fn encode_args(cfg: &Config, preview: bool, enc: &str, level: &str) -> Vec<String> {
+    let st = if preview { 0 } else { level_step(level) };
+    let q = |n: i32| (n + st).to_string();
+    let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<String>>();
     match enc {
-        "amf" => return ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", if preview { "27" } else { "19" }, "-qp_p", if preview { "29" } else { "21" }].iter().map(|s| s.to_string()).collect(),
-        "qsv" => return ["-c:v", "h264_qsv", "-global_quality", if preview { "27" } else { "19" }].iter().map(|s| s.to_string()).collect(),
-        "x264" => return ["-c:v", "libx264", "-preset", if preview { "veryfast" } else { "medium" }, "-crf", if preview { "25" } else { "17" }].iter().map(|s| s.to_string()).collect(),
+        "amf" => return v(&["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", &q(if preview { 27 } else { 19 }), "-qp_p", &q(if preview { 29 } else { 21 })]),
+        "qsv" => return v(&["-c:v", "h264_qsv", "-global_quality", &q(if preview { 27 } else { 19 })]),
+        "x264" => return v(&["-c:v", "libx264", "-preset", if preview { "veryfast" } else { "medium" }, "-crf", &q(if preview { 25 } else { 17 })]),
         _ => {}
     }
     let nv = enc == "nvenc" || h264_encoder(cfg) == "h264_nvenc";
-    let a: &[&str] = match (nv, preview) {
-        (true, false) => &["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "0", "-profile:v", "high"],
-        (true, true) => &["-c:v", "h264_nvenc", "-preset", "p3", "-rc", "vbr", "-cq", "27", "-b:v", "0"],
-        (false, false) => &["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high"],
-        (false, true) => &["-c:v", "libx264", "-preset", "veryfast", "-crf", "25"],
-    };
-    a.iter().map(|s| s.to_string()).collect()
+    match (nv, preview) {
+        (true, false) => v(&["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", &q(19), "-b:v", "0", "-profile:v", "high"]),
+        (true, true) => v(&["-c:v", "h264_nvenc", "-preset", "p3", "-rc", "vbr", "-cq", "27", "-b:v", "0"]),
+        (false, false) => v(&["-c:v", "libx264", "-preset", "medium", "-crf", &q(17), "-profile:v", "high"]),
+        (false, true) => v(&["-c:v", "libx264", "-preset", "veryfast", "-crf", "25"]),
+    }
 }
 
 /// Render the film. mode: full | partial (only the chunks the fixed notes, `seconds` or `chunks` touch) | preview.
@@ -512,7 +547,10 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let total = (dur * fps).round() as usize;
     let nchunks = total.div_ceil(ch).max(1);
     let rdir = if lang.is_empty() { f.dir.join("render") } else { f.dir.join("render").join(format!("lang-{lang}")) };
-    let cdir = rdir.join(if preview { "preview_chunks" } else { "chunks" });
+    // a full render at a lower quality keeps its chunks apart, so a later "only the fixes" render never
+    // mixes them with the high-quality ones
+    let level = if mode == "full" { jsd(a, "level", "high").to_string() } else { "high".to_string() };
+    let cdir = rdir.join(if preview { "preview_chunks".to_string() } else if level_step(&level) > 0 { format!("chunks_{level}") } else { "chunks".to_string() });
     let man = json!({"fps": fps, "chunkFrames": ch, "chunkSec": ch as f64 / fps, "width": w, "height": h, "dur": dur, "family": "A", "renderer": "linnea"});
     let prev_v = versions(f).iter().filter_map(|x| x["v"].as_u64()).max().unwrap_or(0);
     let mut changed: Vec<usize> = vec![];
@@ -589,6 +627,7 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
             let (queue, done, fail, url, ff, cdir, rep) = (queue.clone(), done.clone(), fail.clone(), url.clone(), ff.clone(), cdir.clone(), rep.clone());
             let cfg = cfg.clone();
             let enc = enc.clone();
+            let level = level.clone();
             s.spawn(move || {
                 // One chunk: frames from the page into ffmpeg. On any error ffmpeg is stopped and waited for, so
                 // no half-written chunk stays locked (a locked file is what "Access is denied" came from).
@@ -598,7 +637,7 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
                     let tmp = cdir.join(format!("c_{c:03}.tmp.mp4"));
                     let mut cmd = proc::cmd_low(&ff);
                     cmd.args(["-hide_banner", "-y", "-v", "error", "-f", "image2pipe", "-framerate", &format!("{fps}"), "-c:v", if quality > 0 { "mjpeg" } else { "png" }, "-i", "-"]);
-                    cmd.args(["-frames:v", &n.to_string()]).args(encode_args(&cfg, preview, &enc)).args(["-pix_fmt", "yuv420p", "-r", &format!("{fps}"), "-an", "-movflags", "+faststart"]).arg(&tmp);
+                    cmd.args(["-frames:v", &n.to_string()]).args(encode_args(&cfg, preview, &enc, &level)).args(["-pix_fmt", "yuv420p", "-r", &format!("{fps}"), "-an", "-movflags", "+faststart"]).arg(&tmp);
                     let mut child = cmd.stdin(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).spawn().context("starting ffmpeg")?;
                     let mut stdin = child.stdin.take().unwrap();
                     let mut feed = || -> Result<bool> {
@@ -972,6 +1011,11 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// Frames one hub_frame call may ask for (a few seconds of film at 30 fps), and the most a contact sheet
+/// shows (beyond that the tiles get too small to read).
+const FRAMES_MAX: usize = 240;
+const SHEET_MAX: usize = 48;
+
 fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
     let f = film(c, a)?;
     let i = info(&c.cfg, &f);
@@ -982,7 +1026,7 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
     if let (Some(x), Some(y)) = (jf(a, "from"), jf(a, "to")) {
         let step = jfd(a, "step", ((y - x) / 8.0).max(1.0 / jfd(&i, "fps", 30.0)));
         let mut t = x;
-        while t <= y + 1e-6 && times.len() < 48 {
+        while t <= y + 1e-6 && times.len() < FRAMES_MAX {
             times.push(t);
             t += step;
         }
@@ -996,10 +1040,10 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
             (0..9).map(|k| d * k as f64 / 8.0 * 0.999).collect()
         };
     }
-    times.truncate(48);
+    times.truncate(FRAMES_MAX);
     let files = frames(&c.cfg, &f, &times, jfd(a, "scale", 1.0))?;
     let mut out = json!({"frames": times.iter().zip(&files).map(|(t, p)| json!({"t": t, "file": fwd(p)})).collect::<Vec<_>>(), "note": "open the files with Read to look at them"});
-    if files.len() > 1 {
+    if files.len() > 1 && files.len() <= SHEET_MAX {
         let s = vh(&f, &format!("snaps/sheet-{}.jpg", now_ms()));
         if sheet(&c.cfg, &files, &s).is_ok() {
             out["sheet"] = json!(fwd(&s));
@@ -1073,6 +1117,60 @@ fn t_render(c: &Ctx, a: &Value) -> Result<Value> {
     render(&c.cfg, &f, a, &c.rep)
 }
 
+/// the last recorded version (or a stretch of it) as an animated GIF, WebP or PNG, or a numbered
+/// sequence of PNG pictures, for posts and WhatsApp. Written into the film's exports/ folder.
+fn t_anim(c: &Ctx, a: &Value) -> Result<Value> {
+    let f = film(c, a)?;
+    let src = versions(&f).iter().rev().filter(|v| v["lang"].is_null() && jsd(v, "kind", "") != "preview").find_map(|v| js(v, "file").map(PathBuf::from).filter(|p| p.is_file()));
+    let Some(src) = src else { bail!("record the film first (Render): the animated picture is made from the last recorded version") };
+    let inf = info(&c.cfg, &f);
+    let dur = jfd(&inf, "dur", 10.0);
+    let fmt = jsd(a, "format", "gif").to_lowercase();
+    let from = jfd(a, "from", 0.0).clamp(0.0, dur);
+    let to = jf(a, "to").unwrap_or(dur).clamp(from + 0.1, dur);
+    let fps = jfd(a, "fps", if fmt == "gif" { 12.0 } else { 15.0 }).clamp(4.0, 30.0);
+    let w = (jfd(a, "width", 480.0).clamp(120.0, jfd(&inf, "width", 1080.0)) / 2.0).round() as u32 * 2;
+    let ff = need_tool(&c.cfg, "ffmpeg")?;
+    let dir = f.dir.join("exports");
+    std::fs::create_dir_all(&dir)?;
+    let nome = format!("{}_{}-{}s", base_name(&f), (from * 10.0).round() / 10.0, (to * 10.0).round() / 10.0).replace('.', ",");
+    let vf = format!("fps={fps},scale={w}:-2:flags=lanczos");
+    let mut args: Vec<String> = vec!["-ss".into(), format!("{from:.3}"), "-t".into(), format!("{:.3}", to - from), "-i".into(), fwd(&src), "-an".into()];
+    let out = match fmt.as_str() {
+        "gif" => {
+            args.extend(["-vf".into(), format!("{vf},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"), "-loop".into(), "0".into()]);
+            dir.join(format!("{nome}.gif"))
+        }
+        "webp" => {
+            args.extend(["-vf".into(), vf, "-c:v".into(), "libwebp".into(), "-quality".into(), format!("{}", jfd(a, "quality", 75.0) as u32), "-loop".into(), "0".into()]);
+            dir.join(format!("{nome}.webp"))
+        }
+        "apng" | "png" => {
+            args.extend(["-vf".into(), vf, "-plays".into(), "0".into(), "-f".into(), "apng".into()]);
+            dir.join(format!("{nome}.png"))
+        }
+        "png-seq" | "seq" => {
+            let d = dir.join(&nome);
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d)?;
+            args.extend(["-vf".into(), vf]);
+            d.join("quadro_%04d.png")
+        }
+        o => bail!("format is gif, webp, apng or png-seq (got {o})"),
+    };
+    args.push(fwd(&out));
+    proc::ffmpeg(&ff, &args, None, to - from, &c.rep, "animated picture")?;
+    let (file, size) = if out.to_string_lossy().contains("%04d") {
+        let d = out.parent().unwrap().to_path_buf();
+        let n: Vec<u64> = std::fs::read_dir(&d).map(|rd| rd.flatten().filter_map(|e| e.metadata().ok().map(|m| m.len())).collect()).unwrap_or_default();
+        (d, n.iter().sum::<u64>())
+    } else {
+        let s = out.metadata().map(|m| m.len()).unwrap_or(0);
+        (out, s)
+    };
+    Ok(json!({"file": fwd(&file), "bytes": size, "from": from, "to": to, "fps": fps, "width": w, "format": fmt, "from_version": fwd(&src)}))
+}
+
 fn t_register(c: &Ctx, a: &Value) -> Result<Value> {
     let f = film(c, a)?;
     let file = PathBuf::from(jsd(a, "file", ""));
@@ -1084,7 +1182,23 @@ fn t_register(c: &Ctx, a: &Value) -> Result<Value> {
 
 fn t_versions(c: &Ctx, a: &Value) -> Result<Value> {
     let f = film(c, a)?;
-    Ok(json!({"versions": versions(&f)}))
+    // which 2-second pieces of the film are already recorded (render/chunks), and whether the film
+    // changed after each one (code, edits, sound): the timeline paints them green (recorded), amber (recorded before
+    // the last change) or leaves them empty
+    let ms = |p: &Path| p.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let inf = info(&c.cfg, &f);
+    let fps = jfd(&inf, "fps", 30.0);
+    let ch = jfd(&inf, "chunk_frames", 60.0);
+    let n = (jfd(&inf, "chunks", 1.0) as usize).max(1);
+    let mudou = rev(&f).max(ms(&f.dir.join("tweaks.json"))).max(js(&inf, "audio").map(|p| ms(Path::new(p))).unwrap_or(0));
+    let cdir = f.dir.join("render").join("chunks");
+    // a version made after the last change was put together from the pieces as they are: all of them still count
+    let feito = versions(&f).iter().filter(|v| v["lang"].is_null() && jsd(v, "mode", "") != "preview").filter_map(|v| v["created"].as_u64()).max().unwrap_or(0);
+    let trechos: Vec<Value> = (0..n).map(|i| {
+        let t = ms(&cdir.join(format!("c_{i:03}.mp4")));
+        json!(if t == 0 { "" } else if t >= mudou || feito >= mudou { "ok" } else { "velho" })
+    }).collect();
+    Ok(json!({"versions": versions(&f), "trechos": trechos, "trecho_s": ch / fps, "mudou": mudou}))
 }
 
 fn t_cleanup(c: &Ctx, a: &Value) -> Result<Value> {
@@ -1388,11 +1502,12 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_new_film", desc: "Start a new film written as code from the template: index.html with a fixed-size canvas and film.js where window.renderOut(t) draws second t. Default 1080x1920, 30 fps, 10 s. example=hello-film starts from Linnea's example film instead (every element editable, with puppets and a layer).", params: &[("title!", "string", "Film title"), ("width", "number", "Width px"), ("height", "number", "Height px"), ("fps", "number", "Frames per second"), ("dur", "number", "Length in seconds"), ("example", "string", "hello-film")], long: false, app_only: false, run: t_new },
     Tool { name: "hub_project", desc: "A film's contract as Linnea reads it (page, size, fps, length, sound, words, scenes, chunks), its versions and note counts. `set` merges into .videohub/project.json (title, status, live {page, fps, dur, width, height, audio}, render {env {DUR}, mux, workers}, transcript {file, offset}).", params: &[F, ("set", "object", "Keys to merge")], long: false, app_only: false, run: t_project },
     Tool { name: "hub_live", desc: "Open the film in Linnea's live preview WITHOUT RENDERING: it plays from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. First it loads the page headless and reports problems: READY never set, renderOut missing or throwing, console errors, the canvas size. Call it as soon as a new film (or a big change) plays, then stop and wait for the user's notes. It also lists anything drawn outside el() / KE (checks.not_editable): such drawings are not in the Layers panel, so fix them before stopping.", params: &[F, ("t", "number", "Second to show")], long: false, app_only: false, run: t_live },
+    Tool { name: "hub_anim", desc: "The film's last recorded version (or a stretch of it) as an animated GIF, WebP or PNG (APNG), or a sequence of PNG pictures, into the film's exports/ folder. For posts and WhatsApp. Needs one recorded version.", params: &[F, ("format", "string", "gif (default) | webp | apng | png-seq"), ("from", "number", "Start second, default 0"), ("to", "number", "End second, default the end"), ("fps", "number", "Pictures per second, default 12 (GIF) or 15"), ("width", "number", "Width in pixels, default 480"), ("quality", "number", "WebP quality 1..100, default 75")], long: true, app_only: false, run: t_anim },
     Tool { name: "hub_frame", desc: "Exact frames of the film as JPEGs, drawn by its own renderOut: `t` one second, `times` a list, or `from`/`to`/`step` a range (with a contact sheet). Use it to look at your work before handing it over, and after every fix.", params: &[F, ("t", "number", "Second"), ("times", "array", "Seconds"), ("from", "number", "Range start"), ("to", "number", "Range end"), ("step", "number", "Seconds between frames"), ("scale", "number", "0.25..1, default 1")], long: false, app_only: false, run: t_frame },
     Tool { name: "hub_notes", desc: "The notes the user left on frames in Linnea: time, frame, range, the chunks it touches, text, narration at that moment, and the pictures (images.crop = the drawing close up, images.annotated = the frame with the drawing, images.frame = the frame). Open the pictures with Read. Default: open notes (they are marked as with Claude).", params: &[F, ("status", "string", "open | fixed | done | all")], long: false, app_only: false, run: t_notes },
     Tool { name: "hub_note_update", desc: "Save a note's status and a short reply the user sees. After fixing: status \"fixed\" + reply. Others: open, wontfix, done.", params: &[F, ("id!", "string", "Note id"), ("status", "string", "fixed | open | wontfix | done"), ("reply", "string", "Short reply"), ("delete", "boolean", "Remove the note")], long: false, app_only: false, run: t_note_update },
     Tool { name: "hub_note_add", desc: "Leave a note on a frame (the user does this in the app; an agent may record its own open question).", params: &[F, ("t!", "number", "Second"), ("t1", "number", "End of a range"), ("text!", "string", "What is wrong"), ("drawing", "string", "PNG data URL at video size"), ("box", "array", "[x0,y0,x1,y1] of the drawing"), ("video", "string", "A rendered version: take the frame from it")], long: false, app_only: false, run: t_note_add },
-    Tool { name: "hub_render", desc: "Render the film in Linnea's queue (one render at a time, low priority). mode full, partial (only the chunks the fixed notes, `seconds` or `chunks` touch; needs one full render first) or preview (half size). Renders are the USER's step in the app; an agent gets a refusal unless the user allowed it in settings.", params: &[F, ("mode", "string", "full | partial | preview"), ("notes", "array", "Note ids (partial)"), ("seconds", "array", "[[from, to], ...] (partial)"), ("chunks", "array", "Chunk numbers (partial)"), ("workers", "number", "Browser workers, default 2"), ("encoder", "string", "auto | nvenc | amf | qsv | x264"), ("scale", "number", "Size 0.25..1"), ("lang", "string", "Render this language (hub_lang) as its own file")], long: true, app_only: false, run: t_render },
+    Tool { name: "hub_render", desc: "Render the film in Linnea's queue (one render at a time, low priority). mode full, partial (only the chunks the fixed notes, `seconds` or `chunks` touch; needs one full render first) or preview (half size). Renders are the USER's step in the app; an agent gets a refusal unless the user allowed it in settings.", params: &[F, ("mode", "string", "full | partial | preview"), ("notes", "array", "Note ids (partial)"), ("seconds", "array", "[[from, to], ...] (partial)"), ("chunks", "array", "Chunk numbers (partial)"), ("workers", "number", "Browser workers, default 2"), ("encoder", "string", "auto | nvenc | amf | qsv | x264"), ("scale", "number", "Size 0.25..1"), ("level", "string", "Picture quality of a full render: high (default) | medium | light (smaller file)"), ("lang", "string", "Render this language (hub_lang) as its own file")], long: true, app_only: false, run: t_render },
     Tool { name: "hub_job", desc: "The state of a render job. wait=true waits until it ends (at most ~9 min; call again if it has not). cancel=true stops it.", params: &[("id!", "string", "Job id"), ("wait", "boolean", "Wait"), ("cancel", "boolean", "Stop it")], long: false, app_only: false, run: t_job },
     Tool { name: "hub_register_version", desc: "Register a video made outside Linnea's queue as this film's new version (with the seconds that changed).", params: &[F, ("file!", "string", "Video path"), ("changed", "array", "[[from, to], ...]"), ("kind", "string", "final | preview")], long: false, app_only: false, run: t_register },
     Tool { name: "hub_versions", desc: "The film's rendered versions with the ranges each one changed.", params: &[F], long: false, app_only: false, run: t_versions },

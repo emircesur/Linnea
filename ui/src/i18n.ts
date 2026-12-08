@@ -1,12 +1,14 @@
 // The interface language: English, with Turkish as an option (chosen in the installer and in Settings).
 // The source text is English; TR maps it to Turkish. `{0}`, `{1}` are filled from the extra arguments.
 import { TR } from "./i18n-tr";
+import { PT } from "./i18n-pt";
 
-export type Lang = "en" | "tr";
+export type Lang = "en" | "tr" | "pt";
 
 function stored(): Lang {
   try {
-    return localStorage.getItem("lang") === "tr" ? "tr" : "en";
+    const l = localStorage.getItem("lang");
+    return l === "tr" || l === "pt" ? l : "en";
   } catch {
     return "en";
   }
@@ -25,9 +27,11 @@ export function setLang(l: Lang) {
 }
 
 export function tx(s: string, ...a: unknown[]): string {
-  const base = lang === "tr" ? TR[s] ?? s : s;
+  const base = lang === "tr" ? TR[s] ?? s : lang === "pt" ? PT[s] ?? s : s;
   return a.length ? base.replace(/\{(\d+)\}/g, (m, i) => (a[+i] === undefined ? m : String(a[+i]))) : base;
 }
 
 /** The product's name in the interface language. */
+/** The decimal mark of the chosen language: a point in English, a comma in Turkish and Portuguese. */
+export const DEC = lang === "tr" || lang === "pt" ? "," : ".";
 export const BRAND = lang === "tr" ? "Linnea Kesit" : "Linnea";

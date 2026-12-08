@@ -164,10 +164,15 @@ fn t_beats(c: &Ctx, a: &Value) -> Result<Value> {
     let x: Vec<f32> = raw.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
     let env = onset_envelope(&x);
     let (bpm, times) = beats_of(&env).ok_or_else(|| anyhow!("no steady beat found in {} (it is too short or has no rhythm)", fwd(&src)))?;
+    let rel = src.strip_prefix(&f.dir).map(fwd).unwrap_or_else(|_| fwd(&src));
+    // save=false only returns the sound's own beats (seconds of the file, all of them), so a music
+    // clip can be cut or repeated on its beats without touching the film's beats
+    if jb(a, "save") == Some(false) {
+        return Ok(json!({"beats": {"bpm": bpm, "times": times, "src": rel}, "count": times.len()}));
+    }
     let info = film::info(&c.cfg, &f);
     let dur = jfd(&info, "dur", f64::MAX);
     let times: Vec<f64> = times.into_iter().filter(|t| *t < dur).collect();
-    let rel = src.strip_prefix(&f.dir).map(fwd).unwrap_or_else(|_| fwd(&src));
     let beats = json!({"bpm": bpm, "times": times, "src": rel, "music_only": own});
     let mut tw = crate::studio::tweaks(&f);
     tw["beats"] = beats.clone();
@@ -260,7 +265,7 @@ fn t_captions(c: &Ctx, a: &Value) -> Result<Value> {
 }
 
 pub const TOOLS: &[Tool] = &[
-    Tool { name: "hub_beats", desc: "Find the beat of the film's music (its music track, else the mix, or `file`): the tempo and every beat, saved in tweaks.json `beats` so the timeline shows them, bars snap to them and layers can be cut on the beat.", params: &[("film!", "string", "Film"), ("file", "string", "Another sound in the film folder")], long: false, app_only: false, run: t_beats },
+    Tool { name: "hub_beats", desc: "Find the beat of the film's music (its music track, else the mix, or `file`): the tempo and every beat, saved in tweaks.json `beats` so the timeline shows them, bars snap to them and layers can be cut on the beat.", params: &[("film!", "string", "Film"), ("file", "string", "Another sound in the film folder"), ("save", "boolean", "false: only return the sound's own beats (seconds of the file), nothing saved")], long: false, app_only: false, run: t_beats },
     Tool { name: "hub_captions", desc: "Captions from the film's voice (its voice track, else the mix): transcribed on this computer (or with the configured service), one text layer per phrase in a `Captions` group, timed to the words. style: pop (word by word, default), box, plain. A new run replaces the captions of the last one.", params: &[("film!", "string", "Film"), ("words", "number", "Words per caption, default 4"), ("style", "string", "pop | box | plain"), ("lang", "string", "Language code, default auto"), ("backend", "string", "whisper.cpp | openai | groq | elevenlabs")], long: true, app_only: false, run: t_captions },
 ];
 
