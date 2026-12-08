@@ -84,6 +84,8 @@ fn pid_alive(pid: u32) -> bool {
     {
         let out = proc::cmd(std::path::Path::new("tasklist")).args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"]).output();
         match out {
+            // tasklist exits 0 also when no process matches; a failed run says nothing, so it counts as running.
+            Ok(o) if !o.status.success() => true,
             Ok(o) => String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")),
             Err(_) => true,
         }
@@ -303,10 +305,10 @@ mod profile_tests {
         std::env::set_var("LINNEA_HOME", &home);
         let b = data_dir().join("browser");
         let me = std::process::id();
-        let dead = b.join("p3999999999-1");
+        let dead = b.join("p99999998-1");
         let mine = b.join(format!("p{me}-1"));
         let other = b.join("not-a-profile");
-        let half = b.join("p3999999999");
+        let half = b.join("p99999998");
         for d in [&dead, &mine, &other, &half] {
             std::fs::create_dir_all(d.join("Default")).unwrap();
             std::fs::write(d.join("Default").join("file.txt"), b"x").unwrap();
@@ -315,7 +317,7 @@ mod profile_tests {
         sweep_profiles();
         // only Windows and Linux can tell a dead process; elsewhere every process counts as running, so nothing goes
         if cfg!(any(windows, target_os = "linux")) {
-            assert!(!pid_alive(3_999_999_999), "a process that cannot exist must count as gone");
+            assert!(!pid_alive(99_999_998), "a process number not in use must count as gone");
             assert!(!dead.exists(), "the dead process's profile should be gone");
         } else {
             assert!(dead.exists(), "without a way to tell a dead process, profiles must stay");
