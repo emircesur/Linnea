@@ -167,7 +167,10 @@ fn t_sound(c: &Ctx, a: &Value) -> Result<Value> {
 /// a line of volume keys ([{t, db}], straight between keys, held before the first and after the last) as an
 /// ffmpeg volume filter (",volume=..."); empty without keys. Used by each clip's line and by the master line.
 pub fn vol_keys_filter(keys: &[Value]) -> String {
-    let mut ks: Vec<(f64, f64)> = keys.iter().filter_map(|k| Some((jf(k, "t")?.max(0.0), jf(k, "db")?.clamp(-60.0, 12.0)))).collect();
+    // Levels are rounded to the 0.001 dB the filter is written with before the steps are taken, so the steps add up
+    // to exactly the last key's level however many keys there are.
+    let q = |d: f64| (d * 1000.0).round() / 1000.0;
+    let mut ks: Vec<(f64, f64)> = keys.iter().filter_map(|k| Some((jf(k, "t")?.max(0.0), q(jf(k, "db")?.clamp(-60.0, 12.0))))).collect();
     ks.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     if ks.is_empty() {
         return String::new();
@@ -235,7 +238,12 @@ pub fn clip_envelope(cfg: &Config, file: &std::path::Path, cl: &Value) -> String
     let fo = jfd(cl, "fadeOut", 0.0);
     if fo > 0.005 {
         let sp = jfd(cl, "speed", 1.0).max(0.05);
-        let len = jf(cl, "len").or_else(|| film::audio_len(cfg, file).map(|d| (d - jfd(cl, "from", 0.0)).max(0.0)));
+        // The part of the file that really plays: the clip's length, but never more than the file has after `from`.
+        let avail = film::audio_len(cfg, file).map(|d| (d - jfd(cl, "from", 0.0)).max(0.0));
+        let len = match (jf(cl, "len"), avail) {
+            (Some(l), Some(a)) => Some(l.min(a)),
+            (l, a) => l.or(a),
+        };
         if let Some(l) = len {
             let d = l / sp;
             out.push_str(&format!(",afade=t=out:st={:.3}:d={:.3}{}", (d - fo).max(0.0), fo.min(d), fade_curve(cl, "fadeOutCurva")));
@@ -846,6 +854,22 @@ mod mix_tests {
             assert!(v.matches("clip(").count() <= VOL_RAMPS_PER_FILTER, "{v}");
             assert!(!v.contains("if("), "{v}");
         }
+    }
+
+    #[test]
+    fn volume_steps_end_on_the_last_key() {
+        // 1001 keys 0.01049 dB apart: each step rounded on its own would end near -2 dB instead of -1.510.
+        let keys: Vec<Value> = (0..1001).map(|i| json!({"t": i as f64 * 0.01, "db": -12.0 + i as f64 * 0.01049})).collect();
+        let f = vol_keys_filter(&keys);
+        let mut total = 0.0;
+        for v in f.split(",volume=").skip(1) {
+            let first: f64 = v.split("pow(10,(").nth(1).unwrap().split(['+', '/']).next().unwrap().parse().unwrap();
+            total += first;
+            for p in v.split("+(").skip(1) {
+                total += p.split(')').next().unwrap().parse::<f64>().unwrap();
+            }
+        }
+        assert!((total - (-12.0 + 1000.0 * 0.01049)).abs() < 1e-6, "{total}");
     }
 
     #[test]
