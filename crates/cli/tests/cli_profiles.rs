@@ -32,8 +32,8 @@ fn terminal_runs_leave_no_browser_profiles() {
     // run writes nothing (focus.json) into the user's own workspace
     let workspace = home.join("workspace");
     std::fs::create_dir_all(&workspace).unwrap();
-    let ws = workspace.display().to_string().replace('\\', "/");
-    std::fs::write(home.join("config.json"), format!(r#"{{"workspace": "{ws}"}}"#)).unwrap();
+    let config = serde_json::json!({ "workspace": workspace });
+    std::fs::write(home.join("config.json"), serde_json::to_vec(&config).unwrap()).unwrap();
     let exe = env!("CARGO_BIN_EXE_linnea");
     let film_arg = format!("film={}", film.display());
     let mut ran = 0;
