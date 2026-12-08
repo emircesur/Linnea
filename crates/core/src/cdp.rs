@@ -66,9 +66,10 @@ impl Drop for Page {
     }
 }
 
-/// Remove a browser profile folder, trying again for a few seconds while its files are still held.
+/// Remove a browser profile folder, trying again for up to 15 seconds while its files are still held (a helper
+/// process of a browser that has just started for the first time can keep them for more than 6 seconds).
 fn remove_profile(dir: &std::path::Path) {
-    for _ in 0..40 {
+    for _ in 0..100 {
         if std::fs::remove_dir_all(dir).is_ok() || !dir.exists() {
             return;
         }

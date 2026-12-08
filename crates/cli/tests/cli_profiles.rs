@@ -45,10 +45,12 @@ fn terminal_runs_leave_no_browser_profiles() {
             return;
         }
         assert!(out.status.success(), "linnea {} failed: {}", args[0], text.chars().take(400).collect::<String>());
+        // checked after every run, before the next one starts: the next run's start-up sweep would otherwise hide a
+        // profile this one left behind
+        let left: Vec<_> = std::fs::read_dir(home.join("browser")).map(|r| r.flatten().map(|e| e.file_name()).collect()).unwrap_or_default();
+        assert!(left.is_empty(), "browser profiles left on disk after `linnea {}`: {left:?}", args[0]);
         ran += 1;
     }
     assert_eq!(ran, 3);
-    let left: Vec<_> = std::fs::read_dir(home.join("browser")).map(|r| r.flatten().map(|e| e.file_name()).collect()).unwrap_or_default();
-    assert!(left.is_empty(), "browser profiles left on disk after 3 terminal runs: {left:?}");
     drop(guard);
 }
