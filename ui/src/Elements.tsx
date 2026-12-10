@@ -1,8 +1,8 @@
 // Elements the film's own code draws (through KE, or any text): select them on the picture, move,
 // resize, turn, re-type, recolour, hide, retime and keyframe them. Edits go to tweaks.json `edits`.
-import { EscreveNoQuadro } from "./inline-text";
-import { MiniChaves } from "./key-strip";
-import { BarraAcao } from "./action-bar";
+import { WriteInFrame } from "./inline-text";
+import { MiniKeyList } from "./key-strip";
+import { BarAction } from "./action-bar";
 import { tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftToLine, ArrowRightToLine, ChevronDown, ChevronUp, Diamond, Eye, EyeOff, RotateCcw, SkipBack, Trash2, X } from "lucide-react";
@@ -11,9 +11,9 @@ import { CurveEditor, CurveIcon, curveName } from "./Curve";
 import { curve } from "./Motion";
 import { Json, tool } from "./api";
 import { dropOnFrame } from "./Layers";
-import { valorEm, curvaDoValor } from "./motion-editor";
-import { imaAjusta, LinhasIma } from "./frame-handles";
-import type { Guias } from "./frame-handles";
+import { valorEm, curveOfValue } from "./motion-editor";
+import { snapFit, LinesSnap } from "./frame-handles";
+import type { GuideLines } from "./frame-handles";
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical } from "lucide-react";
 import type { Layers } from "./Layers";
 
@@ -21,18 +21,18 @@ export type Box = { id: string; label: string; x: number; y: number; w: number; 
 
 // anchor point. Moving the pivot by `a` (in the element's own, unturned space) keeps the element where it
 // is: every offset gets (R·S − I)·a, with the turn and size of that key (or of the element without keys).
-export function ancoraMove(e: Json, a: [number, number]): Json {
-  const ajusta = (v: Json, rot: number, s: number) => {
+export function anchorMove(e: Json, a: [number, number]): Json {
+  const fit = (v: Json, rot: number, s: number) => {
     const c = Math.cos((rot * Math.PI) / 180) * s, n = Math.sin((rot * Math.PI) / 180) * s;
     return { dx: (v.dx || 0) + (c - 1) * a[0] - n * a[1], dy: (v.dy || 0) + n * a[0] + (c - 1) * a[1] };
   };
   const r1 = (x: number) => Math.round(x * 10) / 10;
   const p: Json = { ax: r1((e.ax || 0) + a[0]) || undefined, ay: r1((e.ay || 0) + a[1]) || undefined };
-  const b = ajusta(e, e.rot || 0, e.scale ?? 1);
+  const b = fit(e, e.rot || 0, e.scale ?? 1);
   p.dx = r1(b.dx) || undefined; p.dy = r1(b.dy) || undefined;
   if (e.keys?.length) p.keys = e.keys.map((k: Json) => {
     if (k.dx === undefined && k.dy === undefined) return k;
-    const q = ajusta(k, k.rot ?? e.rot ?? 0, k.scale ?? e.scale ?? 1);
+    const q = fit(k, k.rot ?? e.rot ?? 0, k.scale ?? e.scale ?? 1);
     return { ...k, ...(k.dx !== undefined ? { dx: r1(q.dx) } : {}), ...(k.dy !== undefined ? { dy: r1(q.dy) } : {}) };
   });
   return p;
@@ -106,19 +106,19 @@ export function offsetAt(e: Json, t: number): { dx: number; dy: number } {
     if (t >= ks[ks.length - 1].t) return ks[ks.length - 1][p];
     for (let i = 0; i < ks.length - 1; i++) {
       const a = ks[i], b = ks[i + 1];
-      if (t >= a.t && t <= b.t) return a[p] + (b[p] - a[p]) * curve(curvaDoValor(b, p))((t - a.t) / Math.max(1e-6, b.t - a.t));
+      if (t >= a.t && t <= b.t) return a[p] + (b[p] - a[p]) * curve(curveOfValue(b, p))((t - a.t) / Math.max(1e-6, b.t - a.t));
     }
     return 0;
   };
   const o = { dx: v("dx"), dy: v("dy") };
-  // a key with `curva` bends the way into it (linnea2d.js curvaCaminho)
+  // a key with `curve` bends the way into it (linnea2d.js curveMotionPath)
   const kk = keys.filter((k: Json) => k.dx !== undefined && k.dy !== undefined);
   for (let i = 0; i < kk.length - 1; i++) {
     const a = kk[i], b = kk[i + 1];
-    if (t > a.t && t < b.t && Array.isArray(b.curva) && b.curva.length === 2) {
-      const u = curve(curvaDoValor(b, "dx"))((t - a.t) / Math.max(1e-6, b.t - a.t)), w = 1 - u;
-      o.dx = w * w * a.dx + 2 * w * u * b.curva[0] + u * u * b.dx;
-      o.dy = w * w * a.dy + 2 * w * u * b.curva[1] + u * u * b.dy;
+    if (t > a.t && t < b.t && Array.isArray(b.curve) && b.curve.length === 2) {
+      const u = curve(curveOfValue(b, "dx"))((t - a.t) / Math.max(1e-6, b.t - a.t)), w = 1 - u;
+      o.dx = w * w * a.dx + 2 * w * u * b.curve[0] + u * u * b.dx;
+      o.dy = w * w * a.dy + 2 * w * u * b.curve[1] + u * u * b.dy;
       break;
     }
   }
@@ -127,45 +127,45 @@ export function offsetAt(e: Json, t: number): { dx: number; dy: number } {
 
 /** The path the element's offsets take: a dot each frame, a diamond on each key, a ring where it is now. The code's own
  * place is read from the box at this second (minus the offset at this second). */
-function CaminhoEl({ b, e, t, lw, fps = 30, curvar }: { b: Box; e: Json; t: number; lw: number; fps?: number; curvar?: (keys: Json[], fim: boolean) => void }) {
+function MotionPathEl({ b, e, t, lw, fps = 30, bend }: { b: Box; e: Json; t: number; lw: number; fps?: number; bend?: (keys: Json[], end: boolean) => void }) {
   const ks = (e.keys || []).filter((k: Json) => k.dx !== undefined || k.dy !== undefined).sort((x: Json, y: Json) => x.t - y.t);
   if (ks.length < 2) return null;
-  const agora = offsetAt(e, t);
-  const cx = b.x + b.w / 2 - agora.dx, cy = b.y + b.h / 2 - agora.dy;
+  const now = offsetAt(e, t);
+  const cx = b.x + b.w / 2 - now.dx, cy = b.y + b.h / 2 - now.dy;
   const ta = ks[0].t, tb = ks[ks.length - 1].t;
   const n = Math.min(900, Math.max(2, Math.round((tb - ta) * fps)));
   const pts = Array.from({ length: n + 1 }, (_, i) => { const o = offsetAt(e, ta + ((tb - ta) * i) / n); return [cx + o.dx, cy + o.dy]; });
   const r = lw * 2.6, d = lw * 12;
   return (
-    <svg className="ws-caminho" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }}>
+    <svg className="ws-motionPath" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }}>
       <polyline points={pts.map((q) => q.join(",")).join(" ")} fill="none" stroke="var(--ws-motion, #4cb8f5)" strokeWidth={lw} strokeOpacity={0.55} />
       {pts.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={r} fill="var(--ws-motion, #4cb8f5)" />)}
       {ks.map((k: Json, i: number) => { const o = offsetAt(e, k.t); const x = cx + o.dx, y = cy + o.dy;
         return <rect key={"k" + i} x={x - d / 2} y={y - d / 2} width={d} height={d} transform={`rotate(45 ${x} ${y})`} fill="var(--ws-tween, #8a5cff)" stroke="#fff" strokeWidth={lw * 0.8} />; })}
-      <circle cx={cx + agora.dx} cy={cy + agora.dy} r={d * 0.75} fill="none" stroke="#fff" strokeWidth={lw * 1.2} />
+      <circle cx={cx + now.dx} cy={cy + now.dy} r={d * 0.75} fill="none" stroke="#fff" strokeWidth={lw * 1.2} />
       {/* a handle in the middle of each stretch between two keys: drag to bend the way, double-click to straighten */}
-      {curvar && (() => {
+      {bend && (() => {
         const kk = (e.keys || []).filter((k: Json) => k.dx !== undefined && k.dy !== undefined).sort((x: Json, y: Json) => x.t - y.t);
         return kk.slice(1).map((k: Json, i: number) => {
           const a = kk[i];
-          const meio = Array.isArray(k.curva) ? [0.25 * a.dx + 0.5 * k.curva[0] + 0.25 * k.dx, 0.25 * a.dy + 0.5 * k.curva[1] + 0.25 * k.dy] : [(a.dx + k.dx) / 2, (a.dy + k.dy) / 2];
-          const pega = (ev: React.PointerEvent<SVGCircleElement>) => {
+          const middle = Array.isArray(k.curve) ? [0.25 * a.dx + 0.5 * k.curve[0] + 0.25 * k.dx, 0.25 * a.dy + 0.5 * k.curve[1] + 0.25 * k.dy] : [(a.dx + k.dx) / 2, (a.dy + k.dy) / 2];
+          const get = (ev: React.PointerEvent<SVGCircleElement>) => {
             ev.stopPropagation(); ev.preventDefault();
             const svg = (ev.target as SVGElement).ownerSVGElement!;
             const m = svg.getScreenCTM()!.inverse();
-            const novas = (cX: number, cY: number) => {
+            const newKeys = (cX: number, cY: number) => {
               const q = new DOMPoint(cX, cY).matrixTransform(m);
               const px = q.x - cx, py = q.y - cy;
               const c = [Math.round(2 * px - (a.dx + k.dx) / 2), Math.round(2 * py - (a.dy + k.dy) / 2)];
-              return (e.keys || []).map((x: Json) => (x === k ? { ...x, curva: c } : x));
+              return (e.keys || []).map((x: Json) => (x === k ? { ...x, curve: c } : x));
             };
-            const mv = (m2: PointerEvent) => curvar(novas(m2.clientX, m2.clientY), false);
-            const up = (m2: PointerEvent) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); curvar(novas(m2.clientX, m2.clientY), true); };
+            const mv = (m2: PointerEvent) => bend(newKeys(m2.clientX, m2.clientY), false);
+            const up = (m2: PointerEvent) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); bend(newKeys(m2.clientX, m2.clientY), true); };
             window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
           };
-          const reta = () => curvar((e.keys || []).map((x: Json) => { if (x !== k) return x; const { curva, ...o } = x; void curva; return o; }), true);
-          return <circle key={"c" + i} className="ws-caminho-c" cx={cx + meio[0]} cy={cy + meio[1]} r={d * 0.55} fill="#fff" stroke="var(--ws-motion, #4cb8f5)" strokeWidth={lw * 1.2}
-            style={{ pointerEvents: "auto", cursor: "grab" }} onPointerDown={pega} onDoubleClick={reta}><title>{tx("Drag to bend the way; double-click to make it straight")}</title></circle>;
+          const linear = () => bend((e.keys || []).map((x: Json) => { if (x !== k) return x; const { curve: _bend, ...o } = x; void _bend; return o; }), true);
+          return <circle key={"c" + i} className="ws-motionPath-c" cx={cx + middle[0]} cy={cy + middle[1]} r={d * 0.55} fill="#fff" stroke="var(--ws-motion, #4cb8f5)" strokeWidth={lw * 1.2}
+            style={{ pointerEvents: "auto", cursor: "grab" }} onPointerDown={get} onDoubleClick={linear}><title>{tx("Drag to bend the way; double-click to make it straight")}</title></circle>;
         });
       })()}
     </svg>
@@ -177,11 +177,11 @@ function upsertKey(e: Json, t: number, p: Json) {
   const old = (e.keys || []).find((k: Json) => Math.abs(k.t - t) <= 0.02) || { t: r2(t), ease: "inOut" };
   // a new key takes the values the element has at this second (before: the plain offset, so it jumped)
   const r3 = (x: number) => Math.round(x * 1000) / 1000;
-  const aqui = { dx: r2(valorEm(e, "dx", t)), dy: r2(valorEm(e, "dy", t)), scale: r3(valorEm(e, "scale", t)), rot: r2(valorEm(e, "rot", t)), opacity: r3(valorEm(e, "opacity", t)) };
-  return [...keys, { ...aqui, ...old, ...p }].sort((a: Json, b: Json) => a.t - b.t);
+  const here = { dx: r2(valorEm(e, "dx", t)), dy: r2(valorEm(e, "dy", t)), scale: r3(valorEm(e, "scale", t)), rot: r2(valorEm(e, "rot", t)), opacity: r3(valorEm(e, "opacity", t)) };
+  return [...keys, { ...here, ...old, ...p }].sort((a: Json, b: Json) => a.t - b.t);
 }
 
-export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima = false, guias, say }: { boxes: Box[]; E: Elements; sel: string; setSel: (s: string) => void; t: number; W: number; H: number; L?: Layers; onMenu?: (id: string, x: number, y: number) => void; ima?: boolean; guias?: Guias; say?: (s: string) => void }) {
+export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, snap = false, guideLines, say }: { boxes: Box[]; E: Elements; sel: string; setSel: (s: string) => void; t: number; W: number; H: number; L?: Layers; onMenu?: (id: string, x: number, y: number) => void; snap?: boolean; guideLines?: GuideLines; say?: (s: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [editing, setEditingS] = useState("");
   const [live, setLive] = useState<Box[] | null>(null);
@@ -196,8 +196,8 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
   // four corner handles (size), a round one above (turn; Shift = 15° steps), the magnet while moving
   // (frame edges and centre, guides, other elements; Ctrl lets go; Shift keeps one direction). With keys, the values
   // start from where the element is at this second.
-  const [linhas, setLinhas] = useState<{ v: number | null; h: number | null }>({ v: null, h: null });
-  const start = (ev: React.PointerEvent, b: Box, mode: "move" | "size" | "rot" | "ancora", canto: [number, number] = [1, 1]) => {
+  const [lines, setLines] = useState<{ v: number | null; h: number | null }>({ v: null, h: null });
+  const start = (ev: React.PointerEvent, b: Box, mode: "move" | "size" | "rot" | "anchor", canto: [number, number] = [1, 1]) => {
     ev.stopPropagation();
     setSel(b.id);
     const r = ref.current!.getBoundingClientRect();
@@ -209,7 +209,7 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     const ang = (m: { clientX: number; clientY: number }) => (Math.atan2((m.clientY - r.top) * f - cy, (m.clientX - r.left) * f - cx) * 180) / Math.PI;
     const a0 = ang(ev);
-    const outras = boxes.filter((o) => o.id !== b.id && !E.edits[o.id]?.hidden && !E.edits[o.id]?.deleted && o.w * o.h < W * H * 0.9);
+    const others = boxes.filter((o) => o.id !== b.id && !E.edits[o.id]?.hidden && !E.edits[o.id]?.deleted && o.w * o.h < W * H * 0.9);
     let p: Json | null = null;
     const mv = (m: PointerEvent) => {
       let dx = (m.clientX - x0) * f, dy = (m.clientY - y0) * f;
@@ -217,15 +217,15 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
       if (mode === "move") {
         if (m.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
         let lin: { v: number | null; h: number | null } = { v: null, h: null };
-        if (ima && !m.ctrlKey) { const a = imaAjusta({ x: b.x + dx, y: b.y + dy, w: b.w, h: b.h }, W, H, outras, guias || { v: [], h: [] }, 8 * f); dx += a.dx; dy += a.dy; lin = { v: a.v, h: a.h }; }
-        setLinhas(lin);
+        if (snap && !m.ctrlKey) { const a = snapFit({ x: b.x + dx, y: b.y + dy, w: b.w, h: b.h }, W, H, others, guideLines || { v: [], h: [] }, 8 * f); dx += a.dx; dy += a.dy; lin = { v: a.v, h: a.h }; }
+        setLines(lin);
         p = { dx: Math.round(cur("dx") + dx), dy: Math.round(cur("dy") + dy) };
-      } else if (mode === "ancora") {
+      } else if (mode === "anchor") {
         // the screen move D is the pivot's move after the turn and size: a = (R·S)⁻¹·D
         const rot = (cur("rot") * Math.PI) / 180, s = cur("scale") || 1;
         const c = Math.cos(rot), n = Math.sin(rot);
         const a: [number, number] = [(c * dx + n * dy) / s, (-n * dx + c * dy) / s];
-        const pa = ancoraMove(e, a);
+        const pa = anchorMove(e, a);
         const next = { ...E.edits, [b.id]: { ...e, ...pa } };
         p = pa;
         cancelAnimationFrame(frame.current);
@@ -248,8 +248,8 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
       window.removeEventListener("pointermove", mv);
       window.removeEventListener("pointerup", up);
       cancelAnimationFrame(frame.current);
-      setLive(null); setLinhas({ v: null, h: null });
-      if (p) E.set(b.id, mode === "ancora" ? p : anim ? { keys: upsertKey(e, t, p) } : p);
+      setLive(null); setLines({ v: null, h: null });
+      if (p) E.set(b.id, mode === "anchor" ? p : anim ? { keys: upsertKey(e, t, p) } : p);
     };
     window.addEventListener("pointermove", mv);
     window.addEventListener("pointerup", up);
@@ -280,24 +280,24 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
               outline: `${lw}px ${hid ? "dotted" : on ? "solid" : "dashed"} ${hid ? "rgba(160,160,160,.75)" : on ? "#7fb0ff" : "rgba(127,176,255,.45)"}`,
               background: hid ? "repeating-linear-gradient(45deg, rgba(160,160,160,.14) 0 8px, transparent 8px 16px)" : on ? "rgba(127,176,255,.08)" : undefined }}>
             {on && ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as [number, number][]).map(([sx, sy]) => (
-              <div key={sx + "" + sy} className="ws-alca" title={tx("Drag to change the size")} onPointerDown={(e) => start(e, b, "size", [sx, sy])}
+              <div key={sx + "" + sy} className="ws-handle" title={tx("Drag to change the size")} onPointerDown={(e) => start(e, b, "size", [sx, sy])}
                 style={{ position: "absolute", [sx < 0 ? "left" : "right"]: -hs / 2, [sy < 0 ? "top" : "bottom"]: -hs / 2, width: hs, height: hs, background: "#fff", border: `${lw}px solid #7fb0ff`, borderRadius: hs / 5, cursor: sx * sy > 0 ? "nwse-resize" : "nesw-resize", zIndex: 20 }} />
             ))}
             {on && <>
               <div style={{ position: "absolute", left: "50%", top: -hs * 3, width: lw, height: hs * 3, background: "#7fb0ff", pointerEvents: "none", zIndex: 20 }} />
-              <div className="ws-alca-giro" title={tx("Drag to turn (Shift: steps of 15°)")} onPointerDown={(e) => start(e, b, "rot")}
+              <div className="ws-handle-turn" title={tx("Drag to turn (Shift: steps of 15°)")} onPointerDown={(e) => start(e, b, "rot")}
                 style={{ position: "absolute", left: `calc(50% - ${hs / 2}px)`, top: -hs * 3.6, width: hs, height: hs, borderRadius: "50%", background: "#fff", border: `${lw}px solid #7fb0ff`, cursor: "grab", zIndex: 20 }} />
             </>}
             {editing === b.id && (
-              <EscreveNoQuadro text={b.text ?? ""} bw={w} bh={h} clique={clique.current} lw={lw}
+              <WriteInFrame text={b.text ?? ""} bw={w} bh={h} clique={clique.current} lw={lw}
                 look={(b as Json).look || { font: `700 ${Math.max(24, h * 0.8)}px "Segoe UI", sans-serif`, lh: h }}
                 onDone={(s) => { setEditingS(""); setLive(null); if (s !== null) E.set(b.id, { text: s }); else E.preview(E.edits); }} />
             )}
           </div>
         );
       })}
-      {(() => { const b = (live || boxes).find((x) => x.id === sel); return b && E.edits[sel]?.keys?.length > 1 ? <CaminhoEl b={b} e={E.edits[sel]} t={t} lw={lw}
-        curvar={(keys, fim) => { const next = { ...E.edits, [sel]: { ...E.edits[sel], keys } }; if (fim) { cancelAnimationFrame(frame.current); setLive(null); E.update(next); } else { cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => setLive(E.preview(next))); } }} /> : null; })()}
+      {(() => { const b = (live || boxes).find((x) => x.id === sel); return b && E.edits[sel]?.keys?.length > 1 ? <MotionPathEl b={b} e={E.edits[sel]} t={t} lw={lw}
+        bend={(keys, end) => { const next = { ...E.edits, [sel]: { ...E.edits[sel], keys } }; if (end) { cancelAnimationFrame(frame.current); setLive(null); E.update(next); } else { cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => setLive(E.preview(next))); } }} /> : null; })()}
       {/* the anchor point, a cross to drag; the element turns and grows about it */}
       {(() => {
         const b = (live || boxes).find((x) => x.id === sel);
@@ -307,7 +307,7 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
         const x = b.px + (an ? valorEm(e, "dx", t) : e.dx || 0), y = b.py + (an ? valorEm(e, "dy", t) : e.dy || 0);
         const r = hs * 0.7;
         return (
-          <div className="ws-ancora" title={tx("Anchor point: drag it; the element turns and grows about it")} onPointerDown={(ev) => start(ev, b, "ancora")}
+          <div className="ws-anchor" title={tx("Anchor point: drag it; the element turns and grows about it")} onPointerDown={(ev) => start(ev, b, "anchor")}
             style={{ position: "absolute", left: x - r, top: y - r, width: 2 * r, height: 2 * r, cursor: "crosshair", zIndex: 21 }}>
             <svg viewBox="-10 -10 20 20" style={{ width: "100%", height: "100%", overflow: "visible" }}>
               <circle r="5" fill="none" stroke="#fff" strokeWidth="2.2" /><circle r="5" fill="none" stroke="#7fb0ff" strokeWidth="1.2" />
@@ -316,14 +316,14 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
           </div>
         );
       })()}
-      <LinhasIma W={W} H={H} v={linhas.v} h={linhas.h} lw={lw} />
+      <LinesSnap W={W} H={H} v={lines.v} h={lines.h} lw={lw} />
       {/* the floating action bar, while nothing is being dragged or typed */}
       {(() => {
         const b = !live && !editing && sel ? boxes.find((x) => x.id === sel) : null;
         if (!b || E.edits[sel]?.hidden) return null;
         const e = E.edits[sel] || {};
-        return <BarraAcao alvo={ref.current} b={b} e={e} t={t} W={W} H={H} say={say}
-          editar={(novo) => E.update({ ...E.edits, [sel]: novo })} chave={() => E.set(sel, { keys: upsertKey(e, t, {}) })}
+        return <BarAction target={ref.current} b={b} e={e} t={t} W={W} H={H} say={say}
+          edit={(fresh) => E.update({ ...E.edits, [sel]: fresh })} keyframe={() => E.set(sel, { keys: upsertKey(e, t, {}) })}
           menu={(x, y) => onMenu?.(sel, x, y)} />;
       })()}
     </div>
@@ -332,44 +332,44 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, ima 
 
 // the panel of a code element, laid out like the layer inspector (and VectorCraft's Properties panel):
 // what it is on top, then sections that fold (Text, Place and size, Timing, Keyframes) and Quick actions.
-export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, todos, caixaDe }: { id: string; box?: Box; reg?: Reg; E: Elements; t: number; close: () => void; seek?: (t: number) => void; W?: number; H?: number; todos?: { id: string; label: string }[]; caixaDe?: (id: string) => Box | undefined }) {
+export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, all, boxOf }: { id: string; box?: Box; reg?: Reg; E: Elements; t: number; close: () => void; seek?: (t: number) => void; W?: number; H?: number; all?: { id: string; label: string }[]; boxOf?: (id: string) => Box | undefined }) {
   const e = E.edits[id] || {};
   // a shape or a picture the code draws outside its elements: it moves, but has no text or colour of its own
   const looseDrawing = id.startsWith("shape:") || id.startsWith("img:");
   const textual = !looseDrawing && (box?.text !== undefined || reg?.kind === "text" || reg?.kind === "auto");
-  const ajuda = looseDrawing ? tx("Drawn by the code outside its elements: it moves, scales, turns, fades, hides and retimes by itself. To keep its parts together, have Claude put it in its own element.") : reg?.kind === "auto" || id.startsWith("txt:") ? tx("Text from the code: moves, scales, turns, and its text and colour change; the box behind it stays.") : tx("An element from the code: moves, scales and turns as one piece, and can be retimed.");
-  const tipo = looseDrawing ? tx("Drawing") : textual ? tx("Text") : tx("Element");
+  const help = looseDrawing ? tx("Drawn by the code outside its elements: it moves, scales, turns, fades, hides and retimes by itself. To keep its parts together, have Claude put it in its own element.") : reg?.kind === "auto" || id.startsWith("txt:") ? tx("Text from the code: moves, scales, turns, and its text and colour change; the box behind it stays.") : tx("An element from the code: moves, scales and turns as one piece, and can be retimed.");
+  const kind = looseDrawing ? tx("Drawing") : textual ? tx("Text") : tx("Element");
   const t0 = e.t0 ?? reg?.t0 ?? 0, t1 = e.t1 ?? reg?.t1 ?? 0;
   const on = !(t1 > t0) || (t >= t0 && t < t1);
   // with keys, each value shows the key at this second, and typing into it keys that second; ◆ adds or
   // takes away the key here, ◀ ▶ go to the key before and after. Without keys it is the plain offset, as before.
-  const chaves: Json[] = (e.keys || []).slice().sort((a: Json, b: Json) => a.t - b.t);
-  const aqui = chaves.find((k) => Math.abs(k.t - t) <= 0.02);
-  const antes = [...chaves].reverse().find((k) => k.t < t - 0.02), depois = chaves.find((k) => k.t > t + 0.02);
-  const animavel = ["dx", "dy", "scale", "rot", "opacity"];
-  const tiraChave = () => {
-    const resto = chaves.filter((k) => k !== aqui);
+  const keyList: Json[] = (e.keys || []).slice().sort((a: Json, b: Json) => a.t - b.t);
+  const here = keyList.find((k) => Math.abs(k.t - t) <= 0.02);
+  const keyBefore = [...keyList].reverse().find((k) => k.t < t - 0.02), after = keyList.find((k) => k.t > t + 0.02);
+  const animatable = ["dx", "dy", "scale", "rot", "opacity"];
+  const removeKey = () => {
+    const rest = keyList.filter((k) => k !== here);
     // the last key going away leaves its values as the plain offset, so the element stays where it was
-    if (!resto.length && aqui) E.set(id, { keys: undefined, ...Object.fromEntries(animavel.map((k) => [k, aqui[k] === undefined || aqui[k] === (k === "scale" || k === "opacity" ? 1 : 0) ? undefined : aqui[k]])) });
-    else E.set(id, { keys: resto });
+    if (!rest.length && here) E.set(id, { keys: undefined, ...Object.fromEntries(animatable.map((k) => [k, here[k] === undefined || here[k] === (k === "scale" || k === "opacity" ? 1 : 0) ? undefined : here[k]])) });
+    else E.set(id, { keys: rest });
   };
   const nf = (k: string, label: string, step: number, def: number, extra: Json = {}) => {
-    const anima = animavel.includes(k);
-    const valor = anima && chaves.length ? (aqui ? aqui[k] ?? def : e[k] ?? def) : e[k] ?? def;
+    const animate = animatable.includes(k);
+    const valor = animate && keyList.length ? (here ? here[k] ?? def : e[k] ?? def) : e[k] ?? def;
     return (
       <NumField key={k} label={label} value={valor} step={step} {...extra}
-        onChange={(v) => anima && chaves.length ? E.set(id, { keys: upsertKey(e, t, { [k]: v === undefined ? def : r2(v) }) }) : E.set(id, { [k]: v === undefined || v === def ? undefined : r2(v) })}
-        {...(anima ? { keyState: aqui ? "on" : chaves.length ? "anim" : "", onKey: () => (aqui ? tiraChave() : keyHere()),
-          onPrev: antes && seek ? () => seek(antes.t) : undefined, onNext: depois && seek ? () => seek(depois.t) : undefined } : {})} />
+        onChange={(v) => animate && keyList.length ? E.set(id, { keys: upsertKey(e, t, { [k]: v === undefined ? def : r2(v) }) }) : E.set(id, { [k]: v === undefined || v === def ? undefined : r2(v) })}
+        {...(animate ? { keyState: here ? "on" : keyList.length ? "anim" : "", onKey: () => (here ? removeKey() : keyHere()),
+          onPrev: keyBefore && seek ? () => seek(keyBefore.t) : undefined, onNext: after && seek ? () => seek(after.t) : undefined } : {})} />
     );
   };
-  const [curvaDe, setCurvaDe] = useState(-1);
+  const [curveOf, setCurveOf] = useState(-1);
   const keyHere = () => E.set(id, { keys: upsertKey(e, t, {}) });
   return (
     <div className="insp">
       <div className="insp-h">
-        <span className="tag">{tipo}</span>
-        <span className="insp-name" title={`${box?.label || reg?.label || id}\n${ajuda}`} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{box?.label || reg?.label || id}</span>
+        <span className="tag">{kind}</span>
+        <span className="insp-name" title={`${box?.label || reg?.label || id}\n${help}`} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{box?.label || reg?.label || id}</span>
         <button className="btn icon sm ghost" title={e.hidden ? tx("Show") : tx("Hide")} onClick={() => E.set(id, { hidden: !e.hidden })}>{e.hidden ? <EyeOff /> : <Eye />}</button>
         <button className="btn icon sm ghost" title={tx("Reset to the code")} onClick={() => E.reset(id)}><RotateCcw /></button>
         <button className="btn icon sm ghost" title={tx("Close")} onClick={close}><X /></button>
@@ -384,7 +384,7 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, todos, cai
           {nf("opacity", tx("Opacity"), 0.05, 1, { min: 0, max: 1, wide: true })}
         </div>
         {/* the keys in time, beside the values (FilmCraft's Effect Controls) */}
-        <MiniChaves e={e} t={t} a={t1 > t0 ? t0 : 0} b={t1 > t0 ? t1 : Math.max(t + 2, 2)} seek={seek} setKeys={(keys) => (keys ? E.set(id, { keys }) : (() => { const u = chaves[0] || {}; E.set(id, { keys: undefined, ...Object.fromEntries(animavel.map((k) => [k, u[k] === undefined || u[k] === (k === "scale" || k === "opacity" ? 1 : 0) ? undefined : u[k]])) }); })())} novaEm={(x) => upsertKey(e, x, {})} />
+        <MiniKeyList e={e} t={t} a={t1 > t0 ? t0 : 0} b={t1 > t0 ? t1 : Math.max(t + 2, 2)} seek={seek} setKeys={(keys) => (keys ? E.set(id, { keys }) : (() => { const u = keyList[0] || {}; E.set(id, { keys: undefined, ...Object.fromEntries(animatable.map((k) => [k, u[k] === undefined || u[k] === (k === "scale" || k === "opacity" ? 1 : 0) ? undefined : u[k]])) }); })())} novaEm={(x) => upsertKey(e, x, {})} />
       </Section>
       {/* place and size first, then the look, then the motion */}
       {textual && (
@@ -406,12 +406,12 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, todos, cai
             <span className="muted num grow">{Math.round(k.dx || 0)},{Math.round(k.dy || 0)} ×{k.scale ?? 1}{k.rot ? ` ${k.rot}°` : ""}</span>
             {/* the ease is drawn; a click opens the curve editor (10 named curves and your own) */}
             <span style={{ position: "relative" }}>
-              <button className="ws-curva" title={tx("Ease into this key: {0}. Click to change", curveName(k))} onClick={() => setCurvaDe(curvaDe === i ? -1 : i)}>
+              <button className="ws-curve" title={tx("Ease into this key: {0}. Click to change", curveName(k))} onClick={() => setCurveOf(curveOf === i ? -1 : i)}>
                 <CurveIcon k={k} size={28} /><span>{curveName(k)}</span>
               </button>
-              {curvaDe === i && <CurveEditor value={k} close={() => setCurvaDe(-1)}
+              {curveOf === i && <CurveEditor value={k} close={() => setCurveOf(-1)}
                 onChange={(c) => E.set(id, { keys: e.keys.map((x: Json, j: number) => (j === i ? { ...x, ease: c.ease, bez: c.bez } : x)) })}
-                onAll={() => { E.set(id, { keys: e.keys.map((x: Json) => ({ ...x, ease: k.ease, bez: k.bez })) }); setCurvaDe(-1); }} />}
+                onAll={() => { E.set(id, { keys: e.keys.map((x: Json) => ({ ...x, ease: k.ease, bez: k.bez })) }); setCurveOf(-1); }} />}
             </span>
             <button className="btn icon sm ghost" title={tx("Delete")} onClick={() => E.set(id, { keys: e.keys.filter((_: Json, j: number) => j !== i) })}><Trash2 /></button>
           </div>
@@ -419,7 +419,7 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, todos, cai
         {!e.keys?.length && <span className="muted" style={{ fontSize: 12 }}>{tx("Add keys to put the element somewhere else at each second; dragging saves to that second.")}</span>}
       </Section>
       <Section name="el-quick" title={tx("Quick actions")}>
-        <div className="acoes">
+        <div className="actions">
           <button className="btn sm" onClick={() => E.set(id, { hidden: !e.hidden })}>{e.hidden ? <Eye /> : <EyeOff />}{e.hidden ? tx("Show") : tx("Hide")}</button>
           <button className="btn sm" onClick={() => E.reset(id)}><RotateCcw />{tx("Back to the code")}</button>
           <button className="btn sm" onClick={keyHere}><Diamond />{tx("Key here")}</button>
@@ -428,7 +428,7 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, todos, cai
           <button className="btn sm" disabled={t <= t0} onClick={() => E.set(id, { t1: r2(t) })}><ArrowLeftToLine />{tx("End here")}</button>
         </div>
         {/* put the element against an edge or in the middle of the frame (at this second) */}
-        {box && W && H && <div className="ws-alinhar" title={tx("Align on the frame")}>
+        {box && W && H && <div className="ws-align" title={tx("Align on the frame")}>
           {([["e", AlignStartVertical, tx("Left edge")], ["cx", AlignCenterVertical, tx("Middle, across")], ["d", AlignEndVertical, tx("Right edge")],
             ["c", AlignStartHorizontal, tx("Top edge")], ["cy", AlignCenterHorizontal, tx("Middle, up and down")], ["b", AlignEndHorizontal, tx("Bottom edge")]] as const).map(([k, I, l]) => (
             <button key={k} className="btn icon sm" title={l} onClick={() => {
@@ -441,42 +441,42 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, todos, cai
             }}><I /></button>
           ))}
         </div>}
-        {/* depth under a moving camera (linnea2d.js profShift) */}
-        <label className="ws-prof" title={tx("With a camera layer moving: 100 = moves with the picture; less = farther away (moves slower), more = nearer (moves faster)")}>
+        {/* depth under a moving camera (linnea2d.js depthShift) */}
+        <label className="ws-depth" title={tx("With a camera layer moving: 100 = moves with the picture; less = farther away (moves slower), more = nearer (moves faster)")}>
           <span>{tx("Depth under the camera")}</span>
-          <input type="number" className="input num" step={10} min={0} max={300} value={e.prof ?? 100}
-            onChange={(ev) => { const v = ev.target.value === "" ? 100 : Math.max(0, Math.min(300, +ev.target.value)); E.set(id, { prof: v === 100 ? undefined : v }); }} />
+          <input type="number" className="input num" step={10} min={0} max={300} value={e.depth ?? 100}
+            onChange={(ev) => { const v = ev.target.value === "" ? 100 : Math.max(0, Math.min(300, +ev.target.value)); E.set(id, { depth: v === 100 ? undefined : v }); }} />
           <span className="muted">%</span>
         </label>
         {/* the anchor point moved on the frame (the cross); this puts it back in the middle, the element stays put */}
-        {(e.ax || e.ay) ? <div className="ws-ancora-l">
+        {(e.ax || e.ay) ? <div className="ws-anchor-l">
           <span className="muted">{tx("Anchor point moved {0}, {1} px", Math.round(e.ax || 0), Math.round(e.ay || 0))}</span>
-          <button className="btn sm ghost" onClick={() => E.set(id, ancoraMove(e, [-(e.ax || 0), -(e.ay || 0)]))}>{tx("Back to the middle")}</button>
+          <button className="btn sm ghost" onClick={() => E.set(id, anchorMove(e, [-(e.ax || 0), -(e.ay || 0)]))}>{tx("Back to the middle")}</button>
         </div> : null}
         {/* parent and child for code elements (linnea2d.js editsAt follows `parent`) */}
-        {todos && todos.length > 1 && <label className="ws-pai" title={tx("This element moves, turns, grows, fades and hides with the one chosen here, on top of its own movement")}>
+        {all && all.length > 1 && <label className="ws-parent" title={tx("This element moves, turns, grows, fades and hides with the one chosen here, on top of its own movement")}>
           <span>{tx("Follows")}</span>
           <select className="select" value={e.parent || ""} onChange={(ev) => {
-            const novo = ev.target.value || undefined;
+            const fresh = ev.target.value || undefined;
             // it stays where it is now: the parent's values at this second are kept as the starting point (pbase) and
             // its pivot (ppiv), so from here on it follows the parent's move, turn and size (linnea2d.js editsAt)
-            const p: Json = { parent: novo, pbase: undefined, ppiv: undefined };
+            const p: Json = { parent: fresh, pbase: undefined, ppiv: undefined };
             if (e.parent && !e.pbase && !e.keys?.length) {
               // an old child (made before pbase): the offset it took from the old parent is put back
               const pe = E.edits[e.parent];
               if (pe) { p.dx = Math.round((e.dx || 0) + (valorEm(pe, "dx", t) || 0)) || undefined; p.dy = Math.round((e.dy || 0) + (valorEm(pe, "dy", t) || 0)) || undefined; }
             }
-            if (novo) {
-              const pe = E.edits[novo] || {};
+            if (fresh) {
+              const pe = E.edits[fresh] || {};
               const v = { dx: valorEm(pe, "dx", t) || 0, dy: valorEm(pe, "dy", t) || 0, rot: valorEm(pe, "rot", t) || 0, scale: valorEm(pe, "scale", t) || 1 };
               p.pbase = v;
-              const bx = caixaDe?.(novo) as (Box & { px?: number; py?: number }) | undefined;
+              const bx = boxOf?.(fresh) as (Box & { px?: number; py?: number }) | undefined;
               if (bx) p.ppiv = bx.px != null && bx.py != null ? [bx.px, bx.py] : [Math.round(bx.x + bx.w / 2 - v.dx), Math.round(bx.y + bx.h / 2 - v.dy)];
             }
             E.set(id, p);
           }}>
             <option value="">{tx("Nobody (moves by itself)")}</option>
-            {todos.filter((x) => x.id !== id && E.edits[x.id]?.parent !== id).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            {all.filter((x) => x.id !== id && E.edits[x.id]?.parent !== id).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
           </select>
         </label>}
       </Section>

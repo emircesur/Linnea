@@ -1,7 +1,7 @@
 // Layers over a film or a reel: drag, resize from any side, turn, snap to the frame and to each other,
 // edit text in place, drop pictures and library items, keyframe and rig.
 // The same item format as linnea2d.js draws (tweaks.json items2d); evalItem mirrors its motion exactly.
-import { EscreveNoQuadro } from "./inline-text";
+import { WriteInFrame } from "./inline-text";
 import { tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Json, tool } from "./api";
@@ -333,7 +333,7 @@ export function LayerOverlay({ L, t, sel, setSel, W, H, passThrough, pathFor, mu
             )}
             {main && readout && <div style={{ position: "absolute", left: 0, top: "100%", marginTop: hs, transform: `scale(${k / (s.scale || 1)})`, transformOrigin: "0 0", font: "600 11px var(--mono)", background: "var(--accent)", color: "var(--on-accent)", padding: "1px 6px", borderRadius: 4, whiteSpace: "nowrap", pointerEvents: "none" }}>{readout}</div>}
             {editing === x.id && x.kind === "text" && (
-              <EscreveNoQuadro text={x.text || ""} bw={s.w} bh={s.h} clique={cliqueL.current} lw={bw} accent="var(--accent)"
+              <WriteInFrame text={x.text || ""} bw={s.w} bh={s.h} clique={cliqueL.current} lw={bw} accent="var(--accent)"
                 look={{ font: `${x.italic ? "italic " : ""}${x.weight || 800} ${x.size || 72}px ${x.font || '"Segoe UI", system-ui, sans-serif'}`, fill: x.color || "#fff", stroke: x.stroke || "", sw: x.strokeWidth,
                   align: x.align || "center", lh: (x.size || 72) * (x.lineHeight || 1.15), pad: x.pad ?? (x.size || 72) * 0.3, upper: !!x.upper, spacing: x.spacing }}
                 onDone={(v) => { setEditing(""); if (v !== null) L.update(L.items.map((y) => (y.id === x.id ? { ...y, text: v } : y))); else L.preview(L.items); }} />

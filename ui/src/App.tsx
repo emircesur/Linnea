@@ -1,12 +1,12 @@
 import { Update, UpdateNote, UpdateSettings, useUpdate } from "./Update";
-import { aplicaAparencia, AparenciaCampos } from "./tools";
+import { applyLook, LookCampos } from "./tools";
 import { BRAND, lang, setLang, tx } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Film as FilmIcon, ImageIcon, FolderOpen, Library as LibIcon, Link2, ListVideo, Play, Settings as Cog, Shapes, Square, Trash2, Upload } from "lucide-react";
 import { Activity, dur, fileUrl, Json, runJob, tool, useActivity, useLoad } from "./api";
 import { Editor } from "./Editor";
 import { FilmReview, Films } from "./Film";
-import { AbasFilmes, lembraAberto } from "./home";
+import { TabsFilms, rememberOpen } from "./home";
 import { ThumbStudio } from "./Studio";
 import { Designs } from "./Designs";
 import { Palette } from "lucide-react";
@@ -28,7 +28,7 @@ export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
 export function App() {
   const [route, setRoute] = useState<Route>({ page: "films" });
   // every film opened is remembered (recent films, tabs)
-  useEffect(() => { if (route.page === "film" && route.id) lembraAberto(route.id); }, [route.page, route.id]);
+  useEffect(() => { if (route.page === "film" && route.id) rememberOpen(route.id); }, [route.page, route.id]);
   const [toast, setToast] = useState("");
   const act = useActivity();
   const projects = useLoad(() => tool("projects"), [act.events.length]);
@@ -38,7 +38,7 @@ export function App() {
   const theme = settings.data?.ui?.theme || "grafit";
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    aplicaAparencia();
+    applyLook();
   }, [theme]);
   // An agent's `open` call brings its project to the front.
   const seenFocus = useRef(0);
@@ -83,7 +83,7 @@ export function App() {
         </div>
         {/* inside a film the rail holds the film's panels (Film.tsx
             draws them here); the app's sectors come back with "Start" */}
-        {route.page === "film" && route.id ? <nav className="rail-nav ws-rail-filme" id="ws-rail-filme" /> : <nav className="rail-nav">
+        {route.page === "film" && route.id ? <nav className="rail-nav ws-rail-film" id="ws-rail-film" /> : <nav className="rail-nav">
           {nav.map(([p, short, full, Icon, count]) => (
             <button key={p} className={at(p) ? "on" : ""} title={full} onClick={() => setRoute({ page: p })}>
               <span className="ico"><Icon />{count ? <i className="count num">{count}</i> : null}</span>
@@ -100,7 +100,7 @@ export function App() {
       <main className="main">
         {route.page === "films" && <Films act={act} say={setToast} open={(id) => setRoute({ page: "film", id })} />}
         {route.page === "designs" && <Designs act={act} say={setToast} open={(id) => setRoute({ page: "film", id, from: "designs" })} />}
-        {route.page === "film" && route.id && <AbasFilmes atual={route.id} open={(id) => setRoute({ page: "film", id, from: route.from })} fechar={(p) => setRoute(p ? { page: "film", id: p, from: route.from } : { page: route.from || "films" })} />}
+        {route.page === "film" && route.id && <TabsFilms current={route.id} open={(id) => setRoute({ page: "film", id, from: route.from })} close={(p) => setRoute(p ? { page: "film", id: p, from: route.from } : { page: route.from || "films" })} />}
         {route.page === "film" && route.id && <FilmReview key={route.id} id={route.id} act={act} say={setToast} back={() => setRoute({ page: route.from || "films" })} />}
         {route.page === "thumbs" && <ThumbStudio say={setToast} />}
         {route.page === "projects" && <Projects list={list} act={act} loading={projects.loading && !projects.data} open={(id) => setRoute({ page: "editor", id })} reload={projects.reload} say={setToast} />}
@@ -385,7 +385,7 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
   const [keys, setKeys] = useState<Record<string, string>>({});
   const exe = (info.data?.exe || "").replace(/\//g, "\\") + "\\linnea.exe";
   const names: Record<string, string> = { ffmpeg: "ffmpeg", ffprobe: "ffprobe", "yt-dlp": "yt-dlp", whisper: "whisper.cpp" };
-  const themes: [string, string, string, string][] = [["grafit", tx("Graphite"), "#18181a", "#0e0e10"], ["gece", tx("Night"), "#141820", "#0b0e13"], ["kagit", tx("Paper"), "#ffffff", "#f2f1ee"], ["oficina", tx("Workshop"), "#272c36", "#1b1f27"]];
+  const themes: [string, string, string, string][] = [["grafit", tx("Graphite"), "#18181a", "#0e0e10"], ["gece", tx("Night"), "#141820", "#0b0e13"], ["kagit", tx("Paper"), "#ffffff", "#f2f1ee"], ["workshop", tx("Workshop"), "#272c36", "#1b1f27"]];
   if (!d || !s) return <div className="page"><div className="muted">{tx("Loading")}</div></div>;
   return (
     <div className="page">
@@ -518,7 +518,7 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
               </button>
             ))}
           </div>
-          {s.ui.theme === "oficina" && <div style={{ marginTop: 14 }}><AparenciaCampos /></div>}
+          {s.ui.theme === "workshop" && <div style={{ marginTop: 14 }}><LookCampos /></div>}
         </section>
         <section>
           <h2>{tx("Watched film folders")}</h2>

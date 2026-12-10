@@ -1,17 +1,17 @@
 // Films written as code: live preview from the page itself, notes drawn on frames, the check tour, manual renders.
-import { SaidasLeves } from "./light-exports";
-import { resolucaoPrevia } from "./preview-res";
-import { ALTURA_Q, guardarModoQ, lerModoQ, marcaDesenho, ModoQuadros, QuadrosCena, SeletorQuadros, useQuadros } from "./scene-thumbs";
-import { anterior, CORES_MARC, novoMarcador, PainelMarcadores } from "./markers";
+import { OutputsLight } from "./light-exports";
+import { resolutionPreview } from "./preview-res";
+import { HEIGHT_Q, saveModeQ, loadModeQ, flagDrawing, ModeFrames, FramesScene, SelectorFrames, useFrames } from "./scene-thumbs";
+import { anterior, CORES_MARC, newMarker, PanelMarkers } from "./markers";
 import { lang, tx, DEC } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Redo2, SendHorizontal } from "lucide-react";
 import { ArrowLeftToLine, ArrowRightToLine, FlipHorizontal2, LayoutTemplate, ListTree, Mic, PanelsRightBottom, PictureInPicture2, RotateCw, SkipBack, SkipForward, SquareDashed } from "lucide-react";
-import { Contornos } from "./outlines";
-import { BarraSolta, useDoca } from "./dock";
-import { ArvoreFilme } from "./film-tree";
-import { GravarNarracao } from "./narrate";
-import { ehModelo, HomeScreen, trocaModelo } from "./home";
+import { Outlines } from "./outlines";
+import { BarLoose, useDock } from "./dock";
+import { TreeFilm } from "./film-tree";
+import { RecordNarration } from "./narrate";
+import { isTemplate, HomeScreen, swapTemplate } from "./home";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, Copy, FolderOpen, Image as ImageIcon, MousePointer2, Pause, Pen, Play, Plus, RefreshCw, Repeat, Square, Trash2, Undo2, X } from "lucide-react";
 import { Activity, dur, fetchJson, fileUrl, Json, runJob, tc, tool, useLoad } from "./api";
 import { SoundPanel } from "./Studio";
@@ -27,35 +27,35 @@ import { DROP } from "./Layers";
 import { Command as CmdIcon, Grid3x3, Magnet, Scissors, ZoomIn, ZoomOut, MousePointerClick } from "lucide-react";
 import { Eye, EyeOff, Bot, ChevronDown, ChevronUp, History, Languages as LanguagesIcon, Layers as LayersIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, SlidersHorizontal, StickyNote, Volume2 } from "lucide-react";
 import { createPortal } from "react-dom";
-import { acoesDosGrupos, fechadoPadrao, lanesDosElementos } from "./timeline-lanes";
-import { ARRANJOS, BarraStatus, dicaDe, Ferramentas, guardarArranjo, guardarVariantes, lerArranjo, lerVariantes, VARIANTES, type Arranjo, type Ferramenta } from "./tools";
+import { actionsOfGroups, closedDefault, lanesOfElements } from "./timeline-lanes";
+import { LAYOUTS, BarStatus, hintOf, Tools, saveLayout, saveVariants, loadLayout, loadVariants, VARIANTS, type Layout, type Tool } from "./tools";
 import { newItem } from "./Layers";
-import { Medidor } from "./loudness-meter";
-import { nomeDoPasso, PainelHistorico } from "./history";
-import { Amostra, Biblioteca } from "./library-panel";
-import { abracaItens } from "./auto-label";
-import { aplicaZoomUI, ligaAjuda } from "./help-panel";
-import { Conferir } from "./scopes-panel";
-import { TextoFalado } from "./speech";
-import { Passos } from "./first-steps";
-import { VozPronta } from "./voice-clean";
-import { RelatorioSom } from "./sound-report";
+import { Meter } from "./loudness-meter";
+import { nameOfStep, PanelHistory } from "./history";
+import { Sample, Library } from "./library-panel";
+import { hugItems } from "./auto-label";
+import { applyZoomUI, enableHelp } from "./help-panel";
+import { Verify } from "./scopes-panel";
+import { TextSpoken } from "./speech";
+import { Steps } from "./first-steps";
+import { VoiceReady } from "./voice-clean";
+import { ReportSound } from "./sound-report";
 import { GraduationCap } from "lucide-react";
-import { MessageSquareText as IcFalado } from "lucide-react";
-import { Activity as IcConferir } from "lucide-react";
-import { ajustaNasBatidas, apagaFechando, comVelocidade, daquiPraFrente, durDe, empurraDepois, lerEmpurra, porEmpurra } from "./sound-edit";
+import { MessageSquareText as IcSpoken } from "lucide-react";
+import { Activity as IcVerify } from "lucide-react";
+import { fitToBeats, eraseClosing, withSpeed, fromHereOn, durOf, pushAfter, loadPush, putPush } from "./sound-edit";
 import { BookMarked, Bookmark } from "lucide-react";
-import { FilmeResumo } from "./film-panel";
-import { ETAPAS, lerEtapa, guardarEtapa, type Etapa } from "./workspaces";
-import { aplicaComando, comandoEntre, comboDe, EditorAtalhos, ehFabrica, FABRICA, guardarAreaAtual, guardarAreas, guardarAtalhos, guardarComandos, lerAreaAtual, lerAreas, lerAtalhos, lerComandos, mudouDaFabrica, nomeArea, todasAreas, usePainelAtivo, type Area } from "./workspaces";
+import { FilmSummary } from "./film-panel";
+import { PHASES, loadPhase, savePhase, type Phase } from "./workspaces";
+import { applyCommand, commandBetween, comboDe, EditorShortcuts, isFactory, FACTORY, saveAreaCurrent, saveAreas, saveShortcuts, saveCommands, loadAreaCurrent, loadAreas, loadShortcuts, loadCommands, changedOfFactory, nameArea, allAreas, usePanelActive, type Area } from "./workspaces";
 import { ListOrdered } from "lucide-react";
 import { Gauge, PanelBottom } from "lucide-react";
-import { EditorMovimento } from "./motion-editor";
-import { CascaCebola, guardarGuias, lerGuias, Reguas } from "./frame-handles";
-import type { Guias } from "./frame-handles";
+import { EditorMotion } from "./motion-editor";
+import { SkinOnion, saveGuideLines, loadGuideLines, Rulers } from "./frame-handles";
+import type { GuideLines } from "./frame-handles";
 import { Ruler, Blend, ImageDown, AudioWaveform } from "lucide-react";
 import { Lane, LANE_H, laneH, laneRows, TrackLane } from "./Tracks";
-import { abaixarSobFalas, ganhoIgual, Misturador, refazAtenuacao, SomEssencial, SomNaBarra, tipoDe, TIPOS, useOuvirArrastando, volEm } from "./sound-lanes";
+import { lowerUnderVoices, gainEqual, Mixer, redoDucking, SoundEssential, SoundInBar, kindOf, KINDS, useListenDragging, volEm } from "./sound-lanes";
 const volEmClip = (c: Json, t: number) => Math.round(volEm(c.vol, t) * 10) / 10;
 import { PuppetFields, puppetFromImage } from "./Puppets";
 import { Box, ElementOverlay, ElementPanel, Reg, scanRegistry, useElements } from "./Elements";
@@ -122,7 +122,7 @@ export function Films({ act, open, say }: { act: Activity; open: (id: string) =>
               <CardActions starred={stars.has(f.id)} onStar={() => stars.toggle(f.id)} actions={[
                 { icon: Pencil, label: tx("Rename"), run: () => renameItem("film", f.id, f.title, {}, say, films.reload) },
                 { icon: Copy, label: tx("Duplicate"), run: () => duplicate(f) },
-                { icon: LayoutTemplate, label: ehModelo(f.id) ? tx("Stop being a template") : tx("Use as a template"), run: () => trocaModelo(f.id) },
+                { icon: LayoutTemplate, label: isTemplate(f.id) ? tx("Stop being a template") : tx("Use as a template"), run: () => swapTemplate(f.id) },
                 { icon: FolderOpen, label: tx("Show in folder"), run: () => { tool("reveal", { path: f.dir }).catch((e) => say(e.message)); } },
                 { icon: Trash2, label: tx("Delete"), danger: true, run: () => deleteItem("film", f.id, f.title, {}, say, films.reload) },
               ]} />
@@ -153,13 +153,13 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const [notes, setNotes] = useState<Json[]>([]);
   const [versions, setVersions] = useState<Json[]>([]);
   // which 2-second pieces are already recorded, and whether the film changed after them
-  const [trechos, setTrechos] = useState<string[]>([]);
+  const [chunks, setChunks] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState(true);
   // hear the sound while the playhead is dragged (AniCraft "Audio Scrubbing")
-  const [ouvirOn, setOuvirOn] = useState(() => localStorage.getItem("ws.ouvir") !== "0");
+  const [listenOn, setListenOn] = useState(() => localStorage.getItem("ws.listen") !== "0");
   const [ready, setReady] = useState(false);
   const [pageErr, setPageErr] = useState("");
   const [scenes, setScenes] = useState<Json[]>([]);
@@ -192,10 +192,10 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       const p = await tool("hub_project", { film: id });
       setInfo(p);
       setVersions(p.versions || []);
-      tool("hub_versions", { film: id }).then((r) => setTrechos(r.trechos || [])).catch(() => {});
+      tool("hub_versions", { film: id }).then((r) => setChunks(r.chunks || [])).catch(() => {});
       const n = await tool("hub_notes", { film: id, status: "all" });
       setNotes(n.notes);
-      tool("hub_sound", { film: id }).then((r) => { setClips(r.clips || []); setSomCfg(r.sound || {}); }).catch(() => {});
+      tool("hub_sound", { film: id }).then((r) => { setClips(r.clips || []); setSoundCfg(r.sound || {}); }).catch(() => {});
       setErr("");
     } catch (e: any) {
       setErr(e.message);
@@ -206,7 +206,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   }, [load]);
   // the recorded pieces turn amber as soon as the film changes (an edit here saves tweaks.json): look again now and then
   useEffect(() => {
-    const k = setInterval(() => { if (!document.hidden) tool("hub_versions", { film: id }).then((r) => setTrechos(r.trechos || [])).catch(() => {}); }, 8000);
+    const k = setInterval(() => { if (!document.hidden) tool("hub_versions", { film: id }).then((r) => setChunks(r.chunks || [])).catch(() => {}); }, 8000);
     return () => clearInterval(k);
   }, [id]);
   // The preview reloads when the film's code changes (an agent saving film.js, or you).
@@ -259,7 +259,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     try {
       const t0 = performance.now();
       const r = w.renderOut(x);
-      if (r && r.then) r.then(() => marcaDesenho(performance.now() - t0, false), () => {}); else marcaDesenho(performance.now() - t0, false);
+      if (r && r.then) r.then(() => flagDrawing(performance.now() - t0, false), () => {}); else flagDrawing(performance.now() - t0, false);
       if (r && r.catch) r.catch((e: any) => setPageErr(String(e?.message || e)));
     } catch (e: any) {
       setPageErr(String(e?.message || e));
@@ -267,69 +267,69 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   }, []);
   const [side, setSide] = useState<"props" | "sound" | "langs" | "ai" | "versions" | "post" | "exports">("props");
   const showSide = (k: "props" | "sound" | "langs" | "ai" | "versions" | "post" | "exports") => { setSide(k); setPane((p) => (p.r ? p : { ...p, r: true })); };
-  const [left, setLeft] = useState<"layers" | "add" | "notes" | "bib" | "marc" | "fal" | "arv">(() => { try { return (localStorage.getItem("linnea.left") as any) || "layers"; } catch { return "layers"; } });
+  const [left, setLeft] = useState<"layers" | "add" | "notes" | "bib" | "marc" | "spoken" | "tree">(() => { try { return (localStorage.getItem("linnea.left") as any) || "layers"; } catch { return "layers"; } });
   useEffect(() => { try { localStorage.setItem("linnea.left", left); } catch { /* private window */ } }, [left]);
   // the side panels and the timeline open and close; a closed side panel leaves a strip of its tabs' icons
   const [pane, setPane] = useState<{ l: boolean; r: boolean; tl: boolean }>(() => { try { return { l: true, r: true, tl: true, ...JSON.parse(localStorage.getItem("linnea.panes") || "{}") }; } catch { return { l: true, r: true, tl: true }; } });
   // the panels closed by the expanded view are not kept as the user's choice (else the film opens again with them closed)
-  const focoRef = useRef(false);
-  useEffect(() => { if (focoRef.current) return; try { localStorage.setItem("linnea.panes", JSON.stringify(pane)); } catch { /* private window */ } }, [pane]);
+  const expandedRef = useRef(false);
+  useEffect(() => { if (expandedRef.current) return; try { localStorage.setItem("linnea.panes", JSON.stringify(pane)); } catch { /* private window */ } }, [pane]);
   const flip = (k: "l" | "r" | "tl") => setPane((p) => ({ ...p, [k]: !p[k] }));
-  const showLeft = (k: "layers" | "add" | "notes" | "bib" | "marc" | "fal" | "arv") => { setLeft(k); setPane((p) => (p.l ? p : { ...p, l: true })); };
+  const showLeft = (k: "layers" | "add" | "notes" | "bib" | "marc" | "spoken" | "tree") => { setLeft(k); setPane((p) => (p.l ? p : { ...p, l: true })); };
   // expanded view: the picture takes the whole window (no app rail, no side panels, timeline folded); the same button brings it all back
-  const [foco, setFoco] = useState(false);
-  const antes = useRef<{ l: boolean; r: boolean; tl: boolean } | null>(null);
-  const flipFoco = () => setFoco((f) => {
-    focoRef.current = !f;
-    if (!f) { antes.current = pane; setPane({ l: false, r: false, tl: false }); } else if (antes.current) setPane(antes.current);
+  const [expanded, setExpanded] = useState(false);
+  const panesBefore = useRef<{ l: boolean; r: boolean; tl: boolean } | null>(null);
+  const flipExpanded = () => setExpanded((f) => {
+    expandedRef.current = !f;
+    if (!f) { panesBefore.current = pane; setPane({ l: false, r: false, tl: false }); } else if (panesBefore.current) setPane(panesBefore.current);
     setZoom(0); return !f;
   });
-  useEffect(() => { document.body.classList.toggle("ws-foco", foco); return () => document.body.classList.remove("ws-foco"); }, [foco]);
+  useEffect(() => { document.body.classList.toggle("ws-expanded", expanded); return () => document.body.classList.remove("ws-expanded"); }, [expanded]);
   const [multi, setMulti] = useState<string[]>([]);
   const [zoom, setZoom] = useState(0);
   const [viewScale, setViewScale] = useState(0.3);
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; kind?: "el" | "sound" } | null>(null);
   const [palette, setPalette] = useState(false);
   // tools (Selection, Razor, Hand, Zoom, Type, Rectangle, Note) and the workspaces (Vertical for 9:16 films)
-  const [ferr, setFerr] = useState<Ferramenta>("selecao");
-  const [ferrVar, setFerrVar0] = useState(lerVariantes);
-  const setFerrVar = (v: Record<string, string>) => { setFerrVar0(v); guardarVariantes(v); };
-  const [arranjo, setArranjo0] = useState<Arranjo>(lerArranjo);
-  const setArranjo = (a: Arranjo) => { guardarArranjo(a); setArranjo0(a); };
+  const [currentTool, setCurrentTool] = useState<Tool>("selection");
+  const [toolVar, setToolVar0] = useState(loadVariants);
+  const setToolVar = (v: Record<string, string>) => { setToolVar0(v); saveVariants(v); };
+  const [layout, setLayout0] = useState<Layout>(loadLayout);
+  const setLayout = (a: Layout) => { saveLayout(a); setLayout0(a); };
   const [winH, setWinH] = useState(() => window.innerHeight);
   useEffect(() => { const r = () => setWinH(window.innerHeight); window.addEventListener("resize", r); return () => window.removeEventListener("resize", r); }, []);
-  const ferrAct = useRef<(f: Ferramenta) => void>(() => {});
+  const toolAct = useRef<(f: Tool) => void>(() => {});
   // the sound meter beside the timeline (always there in Vertical; a button turns it on in Linnea)
-  const [compacto, setCompacto0] = useState(() => { try { return localStorage.getItem("ws.compacto") !== "0"; } catch { return true; } });
-  const setCompacto = (v: boolean) => { setCompacto0(v); try { localStorage.setItem("ws.compacto", v ? "1" : "0"); } catch {} };
-  useEffect(() => { document.body.classList.toggle("ws-compacto", compacto); return () => document.body.classList.remove("ws-compacto"); }, [compacto]);
+  const [compact, setCompact0] = useState(() => { try { return localStorage.getItem("ws.compact") !== "0"; } catch { return true; } });
+  const setCompact = (v: boolean) => { setCompact0(v); try { localStorage.setItem("ws.compact", v ? "1" : "0"); } catch {} };
+  useEffect(() => { document.body.classList.toggle("ws-compact", compact); return () => document.body.classList.remove("ws-compact"); }, [compact]);
   // rulers and guides, onion skin
-  const [reguasOn, setReguasOn0] = useState(() => { try { return localStorage.getItem("ws.reguas") === "1"; } catch { return false; } });
-  const setReguasOn = (v: boolean) => { setReguasOn0(v); try { localStorage.setItem("ws.reguas", v ? "1" : "0"); } catch { /* private window */ } };
-  const [cebolaOn, setCebolaOn] = useState(false);
+  const [rulersOn, setRulersOn0] = useState(() => { try { return localStorage.getItem("ws.rulers") === "1"; } catch { return false; } });
+  const setRulersOn = (v: boolean) => { setRulersOn0(v); try { localStorage.setItem("ws.rulers", v ? "1" : "0"); } catch { /* private window */ } };
+  const [onionOn, setOnionOn] = useState(false);
   // look at the picture turned or mirrored (editing rests meanwhile), or only the outlines
-  const [giro, setGiro] = useState(0);
-  const [espelho, setEspelho] = useState(false);
-  const [contornos, setContornos] = useState(false);
-  const torto = giro !== 0 || espelho;
+  const [turn, setTurn] = useState(0);
+  const [mirror, setMirror] = useState(false);
+  const [outlines, setOutlines] = useState(false);
+  const tilted = turn !== 0 || mirror;
   // compare with the last render and the scopes (scopes-panel.tsx)
-  const [confOn, setConfOn] = useState(false);
+  const [checkOn, setCheckOn] = useState(false);
   // first steps (first-steps.tsx)
-  const [passosOn, setPassosOn] = useState(false);
-  // the preview at 1/1, 1/2 or 1/4 of the pixels (kept on this computer, ws.previa)
-  const [res, setRes] = useState<number>(() => { try { return +(localStorage.getItem("ws.previa") || 1) || 1; } catch { return 1; } });
+  const [stepsOn, setStepsOn] = useState(false);
+  // the preview at 1/1, 1/2 or 1/4 of the pixels (kept on this computer, ws.preview)
+  const [res, setRes] = useState<number>(() => { try { return +(localStorage.getItem("ws.preview") || 1) || 1; } catch { return 1; } });
   const resRef = useRef(res);
-  const [guias, setGuias0] = useState<Guias>(() => lerGuias(id));
-  const setGuias = (g: Guias) => { setGuias0(g); guardarGuias(id, g); };
+  const [guideLines, setGuideLines0] = useState<GuideLines>(() => loadGuideLines(id));
+  const setGuideLines = (g: GuideLines) => { setGuideLines0(g); saveGuideLines(id, g); };
   // the tab under the frame, the timeline or the motion editor
-  const [abaTl, setAbaTl0] = useState<"tl" | "mov">(() => { try { return localStorage.getItem("ws.abatl") === "mov" ? "mov" : "tl"; } catch { return "tl"; } });
-  const setAbaTl = (v: "tl" | "mov") => { setAbaTl0(v); try { localStorage.setItem("ws.abatl", v); } catch { /* private window */ } };
+  const [tabTl, setTabTl0] = useState<"tl" | "mov">(() => { try { return localStorage.getItem("ws.abatl") === "mov" ? "mov" : "tl"; } catch { return "tl"; } });
+  const setTabTl = (v: "tl" | "mov") => { setTabTl0(v); try { localStorage.setItem("ws.abatl", v); } catch { /* private window */ } };
   // panels that float or stack (not in the Vertical arrangement nor the expanded view)
-  const doca = useDoca();
+  const dock = useDock();
   const edL = useRef<HTMLDivElement>(null), edR = useRef<HTMLDivElement>(null);
-  const [narrar, setNarrar] = useState(false);   // recording the narration
-  const [medOn, setMedOn0] = useState(() => { try { return localStorage.getItem("ws.medidor") === "1"; } catch { return false; } });
-  const setMedOn = (v: boolean) => { try { localStorage.setItem("ws.medidor", v ? "1" : "0"); } catch { /* private window */ } setMedOn0(v); };
+  const [narrate, setNarrate] = useState(false);   // recording the narration
+  const [meterOn, setMeterOn0] = useState(() => { try { return localStorage.getItem("ws.meter") === "1"; } catch { return false; } });
+  const setMeterOn = (v: boolean) => { try { localStorage.setItem("ws.meter", v ? "1" : "0"); } catch { /* private window */ } setMeterOn0(v); };
   const [guides, setGuides] = useState<"" | "safe" | "thirds">(() => { try { return (localStorage.getItem("linnea.guides") as any) || ""; } catch { return ""; } });
   useEffect(() => { try { localStorage.setItem("linnea.guides", guides); } catch { /* private window */ } }, [guides]);
   const [snapOn, setSnapOn] = useState(() => { try { return localStorage.getItem("linnea.snap") !== "0"; } catch { return true; } });
@@ -337,9 +337,9 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   // the language shown on the frame (null: the film's own texts), and the extra views
   const [viewLang, setViewLang] = useState<ViewLang>(null);
   // pictures of the film in the Scenes row of the timeline
-  const [modoQ, setModoQ0] = useState<ModoQuadros>(lerModoQ);
-  const setModoQ = (m: ModoQuadros) => { setModoQ0(m); guardarModoQ(m); };
-  const quadros = useQuadros({ url: info?.url, rev, lang: viewLang?.code || "", W, H, dur: DUR, ligado: !!modoQ && pane.tl });
+  const [modeQ, setModeQ0] = useState<ModeFrames>(loadModeQ);
+  const setModeQ = (m: ModeFrames) => { setModeQ0(m); saveModeQ(m); };
+  const frames = useFrames({ url: info?.url, rev, lang: viewLang?.code || "", W, H, dur: DUR, enabled: !!modeQ && pane.tl });
   const [scopes, setScopes] = useState(() => { try { return localStorage.getItem("linnea.scopes") === "1"; } catch { return false; } });
   useEffect(() => { try { localStorage.setItem("linnea.scopes", scopes ? "1" : "0"); } catch { /* private window */ } }, [scopes]);
   // the thumbnails strip floats over the frame now (the Scenes row already has the pictures), so it
@@ -349,11 +349,11 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   useEffect(() => { try { localStorage.removeItem("linnea.board"); } catch { /* private window */ } }, []);
   // the app's rail has a slot for this film's panels (App.tsx); found after the first paint
   const [railEl, setRailEl] = useState<HTMLElement | null>(null);
-  useEffect(() => { setRailEl(document.getElementById("ws-rail-filme")); }, []);
+  useEffect(() => { setRailEl(document.getElementById("ws-rail-film")); }, []);
   const [audioV, setAudioV] = useState(0);
   const [selTrack, setSelTrack] = useState("");
   // F1 help and the interface zoom (help-panel.tsx)
-  useEffect(() => { aplicaZoomUI(); return ligaAjuda((s) => say(s)); }, []);
+  useEffect(() => { applyZoomUI(); return enableHelp((s) => say(s)); }, []);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [reg, setReg] = useState<Reg[]>([]);
   const [selEl, setSelEl] = useState("");
@@ -371,7 +371,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const E = useElements("hub_2d", { film: id }, () => frame.current?.contentWindow, () => { draw(tRef.current); refreshBoxes(); }, () => draw(tRef.current),
     (prev) => remember({ edits: prev, items: snap.current.items }));
   const [clips, setClips] = useState<Json[]>([]);
-  const [empurra, setEmpurra] = useState(lerEmpurra);
+  const [push, setPush] = useState(loadPush);
   const [sel2d, setSel2d] = useState("");
   const [pathFor, setPathFor] = useState("");
   const L = useLayers("hub_2d", { film: id }, (items) => {
@@ -381,29 +381,29 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   snap.current = { edits: E.edits, items: L.items, ok: E.loaded && L.loaded };
   // labels whose box follows the text, measured in the film's own page (its fonts)
   useEffect(() => {
-    const w = win(); if (!w?.document || !L.loaded || !L.items.some((x: Json) => x.abraca)) return;
-    const vai = () => { const n = abracaItens(w.document, L.items); if (n) L.update(n, true); };
-    vai(); w.document.fonts?.ready?.then(vai, () => {});
+    const w = win(); if (!w?.document || !L.loaded || !L.items.some((x: Json) => x.hug)) return;
+    const jump = () => { const n = hugItems(w.document, L.items); if (n) L.update(n, true); };
+    jump(); w.document.fonts?.ready?.then(jump, () => {});
   }, [L.items, L.loaded]);
   // a look before applying (Library hover): the change is drawn, playing around its seconds, and nothing is saved
-  const amRaf = useRef(0), amVez = useRef(0), tocandoRef = useRef(false);
-  tocandoRef.current = playing;
-  const amostra = (q: Amostra | null) => {
-    const w = win(); cancelAnimationFrame(amRaf.current); const vez = ++amVez.current;
+  const amRaf = useRef(0), amTime = useRef(0), playingRef = useRef(false);
+  playingRef.current = playing;
+  const sample = (q: Sample | null) => {
+    const w = win(); cancelAnimationFrame(amRaf.current); const time = ++amTime.current;
     if (!w) return;
     if (!q) {
       try { w.KE?.setEdits(snap.current.edits); } catch { /* reloading */ }
-      Promise.resolve(w.VH2D ? w.VH2D.set(snap.current.items) : 0).then(() => { if (vez === amVez.current && !tocandoRef.current) draw(tRef.current); }, () => {});
+      Promise.resolve(w.VH2D ? w.VH2D.set(snap.current.items) : 0).then(() => { if (time === amTime.current && !playingRef.current) draw(tRef.current); }, () => {});
       return;
     }
-    if (tocandoRef.current) return;
+    if (playingRef.current) return;
     try { if (q.e) w.KE?.setEdits(q.e); } catch { /* reloading */ }
     Promise.resolve(q.l && w.VH2D ? w.VH2D.set(q.l) : 0).then(() => {
-      if (vez !== amVez.current) return;
+      if (time !== amTime.current) return;
       if (q.b - q.a < 0.05) { draw(q.a); return; }
-      const a = Math.max(0, q.a - 0.25), b = q.b + 0.45, ini = performance.now();
-      const passo = () => { if (vez !== amVez.current) return; draw(a + (((performance.now() - ini) / 1000) % (b - a))); amRaf.current = requestAnimationFrame(passo); };
-      passo();
+      const a = Math.max(0, q.a - 0.25), b = q.b + 0.45, start = performance.now();
+      const step = () => { if (time !== amTime.current) return; draw(a + (((performance.now() - start) / 1000) % (b - a))); amRaf.current = requestAnimationFrame(step); };
+      step();
     }, () => {});
   };
   const kb = useRef<{ selEl: string; E: typeof E }>({ selEl: "", E });
@@ -429,9 +429,9 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const undo = () => travel(hist.current.past, hist.current.future);
   // the steps as one list (oldest first, then now, then what can be redone); going to step k jumps there at once
   const [histOn, setHistOn] = useState(false);
-  const estados = () => [...hist.current.past, { edits: E.edits, items: L.items }, ...hist.current.future.slice().reverse()];
-  const irPara = (k: number) => {
-    const all = estados(), s = all[k];
+  const snapshots = () => [...hist.current.past, { edits: E.edits, items: L.items }, ...hist.current.future.slice().reverse()];
+  const irTo = (k: number) => {
+    const all = snapshots(), s = all[k];
     if (!s || k === hist.current.past.length) return;
     hist.current.past = all.slice(0, k);
     hist.current.future = all.slice(k + 1).reverse();
@@ -537,7 +537,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         let s = w.VH_SCENES;
         if (typeof s === "function") s = s();
         setScenes(Array.isArray(s) ? s : []);
-        if (resRef.current !== 1) resolucaoPrevia(w, resRef.current);
+        if (resRef.current !== 1) resolutionPreview(w, resRef.current);
         draw(tRef.current);
       } else if (Date.now() - t0 < 30000) setTimeout(wait, 60);
       else setPageErr(typeof w.renderOut === "function" ? tx("window.READY never became true") : tx("window.renderOut is not defined"));
@@ -580,8 +580,8 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
           const r = w.renderOut(x);
           if (r && r.then) {
             pending = true;
-            r.finally(() => { pending = false; marcaDesenho(performance.now() - t0, true); });
-          } else marcaDesenho(performance.now() - t0, true);
+            r.finally(() => { pending = false; flagDrawing(performance.now() - t0, true); });
+          } else flagDrawing(performance.now() - t0, true);
         } catch (e: any) {
           setPageErr(String(e?.message || e));
         }
@@ -636,7 +636,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         if (e.shiftKey) flip("tl"); else setPane((p) => { const open = !(p.l || p.r); return { ...p, l: open, r: open }; });
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "F" || e.key === "f")) { e.preventDefault(); flipFoco(); return; }   // expanded view
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "F" || e.key === "f")) { e.preventDefault(); flipExpanded(); return; }   // expanded view
       if ((e.ctrlKey || e.metaKey) && ["0", "1", "2", "=", "+", "-"].includes(e.key)) {
         e.preventDefault();
         setZoom((z) => (e.key === "0" ? 0 : e.key === "1" ? 1 : e.key === "2" ? 2 : Math.max(0.05, Math.min(8, (z || vsRef.current) * (e.key === "-" ? 1 / 1.25 : 1.25)))));
@@ -688,11 +688,11 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         if (!markersRef.current.some((m) => Math.abs(m.t - tt) < 0.01)) setMarkers([...markersRef.current, { id: "m" + Date.now().toString(36), t: tt, color: "blue" }]);
       }
       else if (/^[1-5]$/.test(e.key)) showSide((["props", "sound", "langs", "ai", "versions"] as const)[+e.key - 1]);
-      else if (e.key === "v" || e.key === "V") ferrAct.current("selecao");   // tools
-      else if (e.key === "h" || e.key === "H") ferrAct.current("mao");
-      else if (e.key === "z" || e.key === "Z") ferrAct.current("zoom");
-      else if (e.key === "t" || e.key === "T") ferrAct.current("texto");
-      else if (e.key === "r" || e.key === "R") ferrAct.current("forma");
+      else if (e.key === "v" || e.key === "V") toolAct.current("selection");   // tools
+      else if (e.key === "h" || e.key === "H") toolAct.current("mao");
+      else if (e.key === "z" || e.key === "Z") toolAct.current("zoom");
+      else if (e.key === "t" || e.key === "T") toolAct.current("text");
+      else if (e.key === "r" || e.key === "R") toolAct.current("shape");
       else if (e.key === "a" || e.key === "A") { showLeft("add"); setPlaying(false); }
       else if (e.key === "g" || e.key === "G") setGuides((g) => (g === "" ? "safe" : g === "safe" ? "thirds" : ""));
       else if (e.key === "k" || e.key === "K") setPlaying((p) => !p);
@@ -739,41 +739,41 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const openNotes = notes.filter((n) => ["open", "claude", "still"].includes(n.status));
   const toCheck = notes.filter((n) => n.status === "fixed");
   const latest = versions[versions.length - 1];
-  const ouvir = useOuvirArrastando(info?.audio ? fileUrl(info.audio, audioV) : "", ouvirOn);
-  const somFila = useRef<{ rodando: boolean; prox: Json[] | null; set: Json | null }>({ rodando: false, prox: null, set: null });
-  const [somCfg, setSomCfg] = useState<Json>({});
-  // the track mixer's settings (sound.grupos, sound.geral) go through the same queue as the clips
-  const saveSom = (patch: Json) => {
-    const fundir = (a: Json, b: Json): Json => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b)) o[k] = v && typeof v === "object" && !Array.isArray(v) ? fundir(o[k], v as Json) : v; return o; };
-    setSomCfg((o: Json) => fundir(o, patch));
-    somFila.current.set = fundir(somFila.current.set || {}, patch);
+  const listen = useListenDragging(info?.audio ? fileUrl(info.audio, audioV) : "", listenOn);
+  const soundQueue = useRef<{ running: boolean; next: Json[] | null; set: Json | null }>({ running: false, next: null, set: null });
+  const [soundCfg, setSoundCfg] = useState<Json>({});
+  // the track mixer's settings (sound.groups, sound.master) go through the same queue as the clips
+  const saveSound = (patch: Json) => {
+    const merge = (a: Json, b: Json): Json => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b)) o[k] = v && typeof v === "object" && !Array.isArray(v) ? merge(o[k], v as Json) : v; return o; };
+    setSoundCfg((o: Json) => merge(o, patch));
+    soundQueue.current.set = merge(soundQueue.current.set || {}, patch);
     saveClips(null);
   };
   const saveClips = async (next0: Json[] | null) => {
     if (next0) {
       // the sounds that lower themselves under others follow them
-      const next = refazAtenuacao(next0);
+      const next = redoDucking(next0);
       setClips(next);
-      somFila.current.prox = next;
+      soundQueue.current.next = next;
     }
     // one save at a time: changes made while the mix is being rebuilt wait and go together (two rebuilds at once
     // fought over audio/mix.wav, "os error 32")
-    if (somFila.current.rodando) return;
-    somFila.current.rodando = true;
+    if (soundQueue.current.running) return;
+    soundQueue.current.running = true;
     try {
-      while (somFila.current.prox || somFila.current.set) {
-        const v = somFila.current.prox, st = somFila.current.set;
-        somFila.current.prox = null;
-        somFila.current.set = null;
+      while (soundQueue.current.next || soundQueue.current.set) {
+        const v = soundQueue.current.next, st = soundQueue.current.set;
+        soundQueue.current.next = null;
+        soundQueue.current.set = null;
         await tool("hub_sound", { film: id, ...(v ? { clips: v } : {}), ...(st ? { set: st } : {}) });
-        if (somFila.current.prox || somFila.current.set) continue;
+        if (soundQueue.current.next || soundQueue.current.set) continue;
         await tool("hub_sound_apply", { film: id });
         setAudioV(Date.now());
       }
     } catch (e: any) {
       say(e.message);
     } finally {
-      somFila.current.rodando = false;
+      soundQueue.current.running = false;
     }
   };
   // ---- a video layer's sound: a clip in the mix that follows the layer (place, trim, speed, hidden) ----
@@ -822,7 +822,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       "-",
       { label: tx("Group"), keys: "Ctrl+G", run: () => { const r = group(items2d, ids, tRef.current); if (r.id) { L.update(r.items); select([r.id]); } } },
       // a group with its own name (groups nest: a group can go inside another)
-      { label: tx("Group with a name…"), run: () => { const nome = window.prompt(tx("Name of the group"), picked.length === 1 ? layerName(picked[0]) : tx("Group")); if (!nome?.trim()) return; const r = group(items2d, ids, tRef.current); if (r.id) { L.update(r.items.map((x) => (x.id === r.id ? { ...x, label: nome.trim() } : x))); select([r.id]); say(tx("Group \"{0}\" made", nome.trim())); } } },
+      { label: tx("Group with a name…"), run: () => { const name = window.prompt(tx("Name of the group"), picked.length === 1 ? layerName(picked[0]) : tx("Group")); if (!name?.trim()) return; const r = group(items2d, ids, tRef.current); if (r.id) { L.update(r.items.map((x) => (x.id === r.id ? { ...x, label: name.trim() } : x))); select([r.id]); say(tx("Group \"{0}\" made", name.trim())); } } },
       ...(picked.some((x) => x.kind === "group") ? [{ label: tx("Ungroup"), keys: "Ctrl+Shift+G", run: () => { let cur = items2d; const out: string[] = []; for (const g of picked.filter((x) => x.kind === "group")) { const r = ungroup(cur, g.id); cur = r.items; out.push(...r.ids); } L.update(cur); select(out); } }] as MenuItem[] : []),
       "-",
       { label: tx("Bring to front"), keys: "Ctrl+Shift+]", run: () => L.update(reorder(items2d, ids, "top")) },
@@ -913,7 +913,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       "-",
       // volume line and loop
       { label: tx("Fade in and out (0.5 s)"), run: () => saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? { ...x, fadeIn: 0.5, fadeOut: 0.5 } : x))) },
-      { label: tx("Lower it under the other sounds (-12 dB)"), run: () => { const ks = abaixarSobFalas(c, clips); if (!ks.length) { say(tx("No other sound plays at the same time")); return; } saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? { ...x, vol: ks } : x))); say(tx("{0} volume keys: drag them to adjust", ks.length)); } },
+      { label: tx("Lower it under the other sounds (-12 dB)"), run: () => { const ks = lowerUnderVoices(c, clips); if (!ks.length) { say(tx("No other sound plays at the same time")); return; } saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? { ...x, vol: ks } : x))); say(tx("{0} volume keys: drag them to adjust", ks.length)); } },
       { label: tx("Key at the playhead"), disabled: !c || tRef.current < c.at || tRef.current > c.at + (c.dur || 1), run: () => { const tt = Math.round((tRef.current - c.at) * 100) / 100; const db = volEmClip(c, tt); saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? { ...x, vol: [...(x.vol || []), { t: tt, db }] } : x))); } },
       { label: tx("Flat volume (no keys, no fades)"), disabled: !c?.vol?.length && !c?.fadeIn && !c?.fadeOut, run: () => saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? { ...x, vol: undefined, fadeIn: undefined, fadeOut: undefined } : x))) },
       // the music as long as the film, cut or repeated on its own beats
@@ -922,30 +922,30 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         say(tx("Finding the beats of {0}…", c.name || c.file));
         try {
           const r = await tool("hub_beats", { film: id, file: c.file, save: false });
-          const aj = ajustaNasBatidas(c, r.beats?.times || [], DUR);
-          if (!aj || aj.erro) { say(aj?.erro === "speed" ? tx("Put the speed back to 1 first") : tx("This sound has no steady beat to cut on")); return; }
+          const aj = fitToBeats(c, r.beats?.times || [], DUR);
+          if (!aj || aj.error) { say(aj?.error === "speed" ? tx("Put the speed back to 1 first") : tx("This sound has no steady beat to cut on")); return; }
           const k = clips.findIndex((x, i) => `c:${x.id || i}` === cid);
           saveClips([...clips.slice(0, k), ...aj.clips, ...clips.slice(k + 1)]);
-          say(aj.vezes ? tx("The music repeats {0} times on its beat ({1} BPM) to the end of the film", aj.vezes, Math.round(r.beats.bpm)) : tx("The music ends on its beat ({0} BPM) at the end of the film, fading out", Math.round(r.beats.bpm)));
+          say(aj.times ? tx("The music repeats {0} times on its beat ({1} BPM) to the end of the film", aj.times, Math.round(r.beats.bpm)) : tx("The music ends on its beat ({0} BPM) at the end of the film, fading out", Math.round(r.beats.bpm)));
         } catch (e: any) { say(e.message); }
       } },
       { label: tx("Loop this sound"), run: () => { if (!c) return; setRange([c.at, Math.min(DUR, c.at + Math.max(0.3, c.dur || 1))]); setLoop(true); seek(c.at); setPlaying(true); } },
       "-",
       { label: tx("Delete"), keys: "Del", danger: true, disabled: !!c?.link, run: () => { saveClips(clips.filter((x, i) => `c:${x.id || i}` !== cid)); setSelTrack(""); } },
       // ripple delete, push the ones after, everything from here on, speed and length
-      { label: tx("Delete and close the gap"), danger: true, disabled: !!c?.link, run: () => { const k = clips.findIndex((x, i) => `c:${x.id || i}` === cid); saveClips(apagaFechando(clips, k)); setSelTrack(""); say(tx("Deleted; the sounds after it moved back {0} s", (c ? durDe(c) : 0).toFixed(1).replace(".", DEC))); } },
-      { label: (empurra ? "✓ " : "") + tx("Dragging a sound pushes the ones after it"), run: () => { porEmpurra(!empurra); setEmpurra(!empurra); } },
+      { label: tx("Delete and close the gap"), danger: true, disabled: !!c?.link, run: () => { const k = clips.findIndex((x, i) => `c:${x.id || i}` === cid); saveClips(eraseClosing(clips, k)); setSelTrack(""); say(tx("Deleted; the sounds after it moved back {0} s", (c ? durOf(c) : 0).toFixed(1).replace(".", DEC))); } },
+      { label: (push ? "✓ " : "") + tx("Dragging a sound pushes the ones after it"), run: () => { putPush(!push); setPush(!push); } },
       { label: tx("Move every sound from the playhead on…"), run: () => {
         const v = window.prompt(tx("Seconds to move every sound that starts at or after {0} s (negative = earlier)", tRef.current.toFixed(2).replace(".", DEC)), "1");
         const d = Number(String(v ?? "").replace(",", ".")); if (!v || !Number.isFinite(d) || !d) return;
-        const r = daquiPraFrente(clips, tRef.current, d); saveClips(r.clips); say(tx("{0} sounds moved {1} s", r.n, String(d).replace(".", DEC)));
+        const r = fromHereOn(clips, tRef.current, d); saveClips(r.clips); say(tx("{0} sounds moved {1} s", r.n, String(d).replace(".", DEC)));
       } },
       { label: tx("Speed or length…"), disabled: !c || !!c.link, run: () => {
-        const v = window.prompt(tx("Speed (0.25 to 4, e.g. 1.1) or length in seconds followed by s (e.g. 4.5s). Now: {0}× · {1} s", String(c.speed || 1).replace(".", DEC), durDe(c).toFixed(2).replace(".", DEC)), "");
+        const v = window.prompt(tx("Speed (0.25 to 4, e.g. 1.1) or length in seconds followed by s (e.g. 4.5s). Now: {0}× · {1} s", String(c.speed || 1).replace(".", DEC), durOf(c).toFixed(2).replace(".", DEC)), "");
         if (!v) return;
         const txt = v.trim().replace(",", "."); const n = parseFloat(txt); if (!Number.isFinite(n) || n <= 0) return;
-        const sp = /s$/i.test(txt) ? (durDe(c) * (c.speed || 1)) / n : n;
-        saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? comVelocidade(x, sp) : x)));
+        const sp = /s$/i.test(txt) ? (durOf(c) * (c.speed || 1)) / n : n;
+        saveClips(clips.map((x, i) => (`c:${x.id || i}` === cid ? withSpeed(x, sp) : x)));
       } },
     ];
   };
@@ -963,7 +963,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     }
     if (selTrack) {
       const c = clips.find((x, i) => `c:${x.id || i}` === selTrack);
-      if (c) { const d = durDe(c); return `${c.name || c.file} · ${n(c.at || 0)}–${n((c.at || 0) + d)} s · ${n(d)} s${c.speed ? ` · ${c.speed}×` : ""} · ${String(c.file || "").split(/[\\/]/).pop()}`; }
+      if (c) { const d = durOf(c); return `${c.name || c.file} · ${n(c.at || 0)}–${n((c.at || 0) + d)} s · ${n(d)} s${c.speed ? ` · ${c.speed}×` : ""} · ${String(c.file || "").split(/[\\/]/).pop()}`; }
     }
     return "";
   };
@@ -975,9 +975,9 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     { id: "loop", group: tx("Play"), label: loop ? tx("Stop looping") : tx("Loop"), run: () => setLoop(!loop) },
     { id: "in", group: tx("Play"), label: tx("Range starts here"), keys: "I", run: () => setRange((r) => [tRef.current, Math.max(tRef.current + 1 / FPS, r ? r[1] : DUR)]) },
     { id: "out", group: tx("Play"), label: tx("Range ends here"), keys: "O", run: () => setRange((r) => [Math.min(r ? r[0] : 0, tRef.current - 1 / FPS), tRef.current]) },
-    { id: "undo", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Editar" : "Edit", label: tx("Undo"), keys: "Ctrl+Z", run: undo, when: () => hist.current.past.length > 0 },
-    { id: "redo", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Editar" : "Edit", label: tx("Redo"), keys: "Ctrl+Y", run: redo, when: () => hist.current.future.length > 0 },
-    { id: "selall", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Editar" : "Edit", label: tx("Select every layer on screen"), keys: "Ctrl+A", run: () => select(items2d.filter((x) => tRef.current >= x.t0 && tRef.current < x.t1 && !x.locked).map((x) => x.id)) },
+    { id: "undo", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit", label: tx("Undo"), keys: "Ctrl+Z", run: undo, when: () => hist.current.past.length > 0 },
+    { id: "redo", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit", label: tx("Redo"), keys: "Ctrl+Y", run: redo, when: () => hist.current.future.length > 0 },
+    { id: "selall", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit", label: tx("Select every layer on screen"), keys: "Ctrl+A", run: () => select(items2d.filter((x) => tRef.current >= x.t0 && tRef.current < x.t1 && !x.locked).map((x) => x.id)) },
     ...layerOps(chosen).filter((m): m is Exclude<MenuItem, "-"> => m !== "-" && !m.disabled).map((m, i) => ({ id: "op" + i, group: tx("Layer"), label: m.label, keys: m.keys, run: m.run, when: () => chosen.length > 0 || m.label === tx("Paste") })),
     ...["text", "subtitle", "caption", "typing", "lower", "counter", "marker", "rect", "ellipse", "arrow", "progress", "gradient", "scrim", "image", "phone"].map((k) => ({ id: "add" + k, group: tx("Add"), label: tx("Add: {0}", ({ text: tx("Title"), subtitle: tx("Subtitle"), caption: tx("Caption box"), typing: tx("Typewriter"), lower: tx("Lower third"), counter: tx("Counter"), marker: tx("Handwriting"), rect: tx("Box"), ellipse: tx("Circle"), arrow: tx("Arrow"), progress: tx("Progress bar"), gradient: tx("Gradient background"), scrim: tx("Shade for text"), image: tx("Picture…"), phone: tx("Phone") } as Json)[k]), run: () => { showLeft("add"); setTimeout(() => (document.querySelector(`[data-add="${k}"]`) as HTMLElement | null)?.click(), 30); } })),
     { id: "note", group: tx("Review"), label: tx("Leave a note on this frame"), keys: "N", run: () => { setPlaying(false); setMode("note"); } },
@@ -998,92 +998,92 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     { id: "pl", group: tx("View"), label: pane.l ? tx("Hide the left panel") : tx("Show the left panel"), run: () => flip("l") },
     { id: "pr", group: tx("View"), label: pane.r ? tx("Hide the right panel") : tx("Show the right panel"), run: () => flip("r") },
     { id: "pb", group: tx("View"), label: tx("Hide / show both side panels"), keys: "Ctrl+\\", run: () => setPane((p) => { const open = !(p.l || p.r); return { ...p, l: open, r: open }; }) },
-    { id: "foco", group: tx("View"), label: foco ? tx("Leave the expanded view") : tx("Expanded view"), keys: "Ctrl+Shift+F", run: flipFoco },
+    { id: "expanded", group: tx("View"), label: expanded ? tx("Leave the expanded view") : tx("Expanded view"), keys: "Ctrl+Shift+F", run: flipExpanded },
     { id: "pt", group: tx("View"), label: pane.tl ? tx("Hide the timeline") : tx("Show the timeline"), keys: "Ctrl+Shift+\\", run: () => flip("tl") },
     { id: "folder", group: tx("Film"), label: tx("Open the film folder"), run: () => tool("reveal", { path: info?.dir }) },
     { id: "lip", group: tx("Film"), label: tx("Make the mouth from the film's sound"), run: lip },
     { id: "claude", group: tx("Film"), label: tx("Introduce the film to Claude"), run: () => copy(tx("claude: open the film \"{0}\" ({1}) in Linnea: look at its state with hub_project and hub_live.", info?.title, id), tx("Copied")) },
   ];
   // ---- workspaces, your own keys, commands made from the history ----
-  const [areaAtual, setAreaAtual0] = useState(lerAreaAtual);
+  const [areaCurrent, setAreaCurrent0] = useState(loadAreaCurrent);
   const [tlKey, setTlKey] = useState(0);
-  const [atalhosOn, setAtalhosOn] = useState(false);
+  const [shortcutsOn, setShortcutsOn] = useState(false);
   const [, setAreasV] = useState(0);
-  const arruma = (a: Area) => {
-    setArranjo(a.arranjo); setPane({ ...a.pane }); setSide(a.side as any); setLeft(a.left as any); setAbaTl(a.abaTl); setMedOn(a.medidor); setCompacto(a.compacto);
+  const tidy = (a: Area) => {
+    setLayout(a.layout); setPane({ ...a.pane }); setSide(a.side as any); setLeft(a.left as any); setTabTl(a.tabTl); setMeterOn(a.meter); setCompact(a.compact);
     try { localStorage.setItem("linnea.tlh", String(a.tlh)); } catch { /* private window */ }
     setTlKey((k) => k + 1);
   };
-  const aplicaArea = (a: Area) => {
-    arruma(a); guardarAreaAtual(a.nome); setAreaAtual0(a.nome); guardarEtapa(""); setEtapa("");
-    say(tx("Workspace: {0}", nomeArea(a.nome)));
+  const applyArea = (a: Area) => {
+    tidy(a); saveAreaCurrent(a.name); setAreaCurrent0(a.name); savePhase(""); setPhase("");
+    say(tx("Workspace: {0}", nameArea(a.name)));
   };
   // the step bar in place of Vertical/Linnea and the workspaces menu (which live on in its "⋯")
-  const [etapa, setEtapa] = useState(lerEtapa);
-  const aplicaEtapa = (e: Etapa) => { arruma(e); guardarEtapa(e.nome); setEtapa(e.nome); guardarAreaAtual(""); setAreaAtual0(""); say(tx("Step: {0}", tx(e.rotulo))); };
-  const maisArrumacao = (): MenuItem[] => [
-    { label: (arranjo === "linnea" ? "✓ " : "") + tx("Linnea arrangement (panels on the sides)"), run: () => setArranjo("linnea") },
-    { label: (arranjo === "vertical" ? "✓ " : "") + tx("Vertical arrangement (frame on the right, full height)"), run: () => setArranjo("vertical") },
+  const [phase, setPhase] = useState(loadPhase);
+  const applyPhase = (e: Phase) => { tidy(e); savePhase(e.name); setPhase(e.name); saveAreaCurrent(""); setAreaCurrent0(""); say(tx("Step: {0}", tx(e.label))); };
+  const moreTidying = (): MenuItem[] => [
+    { label: (layout === "linnea" ? "✓ " : "") + tx("Linnea arrangement (panels on the sides)"), run: () => setLayout("linnea") },
+    { label: (layout === "vertical" ? "✓ " : "") + tx("Vertical arrangement (frame on the right, full height)"), run: () => setLayout("vertical") },
     "-",
     ...areaMenu(),
   ];
-  const capturaArea = (nome: string): Area => ({ nome, arranjo, pane: { ...pane }, side, left, tlh: +(localStorage.getItem("linnea.tlh") || 260), abaTl, medidor: medOn, compacto });
-  const guardaArea = (nome: string) => { guardarAreas([...lerAreas().filter((m) => m.nome !== nome), capturaArea(nome)]); guardarAreaAtual(nome); setAreaAtual0(nome); setAreasV((v) => v + 1); say(tx("Workspace \"{0}\" kept", nomeArea(nome))); };
+  const captureArea = (name: string): Area => ({ name, layout, pane: { ...pane }, side, left, tlh: +(localStorage.getItem("linnea.tlh") || 260), tabTl, meter: meterOn, compact });
+  const saveArea = (name: string) => { saveAreas([...loadAreas().filter((m) => m.name !== name), captureArea(name)]); saveAreaCurrent(name); setAreaCurrent0(name); setAreasV((v) => v + 1); say(tx("Workspace \"{0}\" kept", nameArea(name))); };
   const areaMenu = (): MenuItem[] => {
-    const at = areaAtual;
+    const at = areaCurrent;
     return [
-      ...todasAreas().map((a) => ({ label: (a.nome === at ? "✓ " : "") + nomeArea(a.nome) + (mudouDaFabrica(a.nome) ? " *" : ""), run: () => aplicaArea(a) })),
+      ...allAreas().map((a) => ({ label: (a.name === at ? "✓ " : "") + nameArea(a.name) + (changedOfFactory(a.name) ? " *" : ""), run: () => applyArea(a) })),
       "-",
-      { label: tx("Keep this arrangement as a new workspace…"), run: () => { const n = prompt(tx("Name of the workspace")); if (n && n.trim()) guardaArea(n.trim()); } },
-      { label: at ? tx("Keep the changes in \"{0}\"", nomeArea(at)) : tx("Keep the changes in the workspace"), disabled: !at, run: () => guardaArea(at) },
-      { label: tx("Put \"{0}\" back as it came", nomeArea(at)), disabled: !mudouDaFabrica(at), run: () => { guardarAreas(lerAreas().filter((m) => m.nome !== at)); aplicaArea(FABRICA.find((f) => f.nome === at)!); setAreasV((v) => v + 1); } },
-      { label: tx("Delete the workspace \"{0}\"", nomeArea(at)), danger: true, disabled: !at || ehFabrica(at), run: () => { if (!confirm(tx("Delete the workspace \"{0}\"?", at))) return; guardarAreas(lerAreas().filter((m) => m.nome !== at)); guardarAreaAtual(""); setAreaAtual0(""); setAreasV((v) => v + 1); } },
+      { label: tx("Keep this arrangement as a new workspace…"), run: () => { const n = prompt(tx("Name of the workspace")); if (n && n.trim()) saveArea(n.trim()); } },
+      { label: at ? tx("Keep the changes in \"{0}\"", nameArea(at)) : tx("Keep the changes in the workspace"), disabled: !at, run: () => saveArea(at) },
+      { label: tx("Put \"{0}\" back as it came", nameArea(at)), disabled: !changedOfFactory(at), run: () => { saveAreas(loadAreas().filter((m) => m.name !== at)); applyArea(FACTORY.find((f) => f.name === at)!); setAreasV((v) => v + 1); } },
+      { label: tx("Delete the workspace \"{0}\"", nameArea(at)), danger: true, disabled: !at || isFactory(at), run: () => { if (!confirm(tx("Delete the workspace \"{0}\"?", at))) return; saveAreas(loadAreas().filter((m) => m.name !== at)); saveAreaCurrent(""); setAreaCurrent0(""); setAreasV((v) => v + 1); } },
       "-",
-      { label: tx("Keyboard shortcuts…"), run: () => setAtalhosOn(true) },
+      { label: tx("Keyboard shortcuts…"), run: () => setShortcutsOn(true) },
     ];
   };
-  const [meusCmd, setMeusCmd0] = useState(lerComandos);
-  const setMeusCmd = (c: typeof meusCmd) => { setMeusCmd0(c); guardarComandos(c); };
-  const guardaPassos = (a: number, b: number) => {
-    const all = estados();
-    const nome = prompt(tx("Name of the command (steps {0} to {1})", a, b));
-    if (!nome || !nome.trim()) return;
-    const c = comandoEntre(all[a - 1], all[b], nome.trim());
+  const [myCmd, setMyCmd0] = useState(loadCommands);
+  const setMyCmd = (c: typeof myCmd) => { setMyCmd0(c); saveCommands(c); };
+  const saveSteps = (a: number, b: number) => {
+    const all = snapshots();
+    const name = prompt(tx("Name of the command (steps {0} to {1})", a, b));
+    if (!name || !name.trim()) return;
+    const c = commandBetween(all[a - 1], all[b], name.trim());
     if (!c) { say(tx("Those steps changed no element of the film's code, so there is nothing to repeat")); return; }
-    setMeusCmd([...meusCmd.filter((x) => x.nome !== c.nome), c]);
-    say(c.modo === "um" ? tx("Command \"{0}\" kept: choose an element and run it from Ctrl+K", c.nome) : tx("Command \"{0}\" kept: it changes the same {1} elements again", c.nome, Object.keys(c.fixo || {}).length));
+    setMyCmd([...myCmd.filter((x) => x.name !== c.name), c]);
+    say(c.mode === "one" ? tx("Command \"{0}\" kept: choose an element and run it from Ctrl+K", c.name) : tx("Command \"{0}\" kept: it changes the same {1} elements again", c.name, Object.keys(c.fixed || {}).length));
   };
-  const rodaCmd = (c: (typeof meusCmd)[number]) => {
-    if (c.modo === "um") {
+  const runCmd = (c: (typeof myCmd)[number]) => {
+    if (c.mode === "one") {
       if (!selEl) { say(tx("Choose an element first (click it on the frame or in the timeline)")); return; }
-      E.update({ ...E.edits, [selEl]: aplicaComando(c, E.edits[selEl], tRef.current) });
+      E.update({ ...E.edits, [selEl]: applyCommand(c, E.edits[selEl], tRef.current) });
     } else {
       const n = { ...E.edits };
-      for (const [k, v] of Object.entries(c.fixo || {})) { if (v === null) delete n[k]; else n[k] = v; }
+      for (const [k, v] of Object.entries(c.fixed || {})) { if (v === null) delete n[k]; else n[k] = v; }
       E.update(n);
     }
-    say(tx("Ran \"{0}\"", c.nome));
+    say(tx("Ran \"{0}\"", c.name));
   };
-  const [atalhos, setAtalhos] = useState(lerAtalhos);
-  useEffect(() => { if (!atalhosOn) setAtalhos(lerAtalhos()); }, [atalhosOn]);
+  const [shortcuts, setShortcuts] = useState(loadShortcuts);
+  useEffect(() => { if (!shortcutsOn) setShortcuts(loadShortcuts()); }, [shortcutsOn]);
   const commandsAll: Command[] = [
     ...commands,
-    ...todasAreas().map((a) => ({ id: "area:" + a.nome, group: tx("Workspaces"), label: tx("Workspace: {0}", nomeArea(a.nome)), run: () => aplicaArea(a) })),
-    { id: "atalhos", group: tx("View"), label: tx("Keyboard shortcuts…"), run: () => setAtalhosOn(true) },
-    { id: "passos", group: tx("View"), label: tx("First steps"), run: () => setPassosOn(true) },
-    { id: "fal", group: tx("View"), label: tx("Spoken text: what the film says, word by word; captions as .srt"), run: () => showLeft("fal") },
+    ...allAreas().map((a) => ({ id: "area:" + a.name, group: tx("Workspaces"), label: tx("Workspace: {0}", nameArea(a.name)), run: () => applyArea(a) })),
+    { id: "shortcuts", group: tx("View"), label: tx("Keyboard shortcuts…"), run: () => setShortcutsOn(true) },
+    { id: "steps", group: tx("View"), label: tx("First steps"), run: () => setStepsOn(true) },
+    { id: "spoken", group: tx("View"), label: tx("Spoken text: what the film says, word by word; captions as .srt"), run: () => showLeft("spoken") },
     { id: "bib", group: tx("View"), label: tx("Library: movements, text styles, find and replace"), run: () => showLeft("bib") },
-    ...meusCmd.map((c) => ({ id: "cmd:" + c.nome, group: tx("My commands"), label: c.nome, run: () => rodaCmd(c) })),
-    ...meusCmd.map((c) => ({ id: "cmdx:" + c.nome, group: tx("My commands"), label: tx("Delete the command \"{0}\"", c.nome), run: () => { if (confirm(tx("Delete the command \"{0}\"?", c.nome))) { setMeusCmd(meusCmd.filter((x) => x !== c)); const at = lerAtalhos(); delete at["cmd:" + c.nome]; guardarAtalhos(at); setAtalhos(at); } } })),
-  ].map((c) => (atalhos[c.id] ? { ...c, keys: atalhos[c.id] } : c));
+    ...myCmd.map((c) => ({ id: "cmd:" + c.name, group: tx("My commands"), label: c.name, run: () => runCmd(c) })),
+    ...myCmd.map((c) => ({ id: "cmdx:" + c.name, group: tx("My commands"), label: tx("Delete the command \"{0}\"", c.name), run: () => { if (confirm(tx("Delete the command \"{0}\"?", c.name))) { setMyCmd(myCmd.filter((x) => x !== c)); const at = loadShortcuts(); delete at["cmd:" + c.name]; saveShortcuts(at); setShortcuts(at); } } })),
+  ].map((c) => (shortcuts[c.id] ? { ...c, keys: shortcuts[c.id] } : c));
   const cmdRef = useRef(commandsAll);
   cmdRef.current = commandsAll;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || document.querySelector(".ws-atalhos")) return;
+      if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || document.querySelector(".ws-shortcuts")) return;
       const combo = comboDe(e);
       if (!combo) return;
-      const id = Object.keys(atalhos).find((k) => atalhos[k] === combo);
+      const id = Object.keys(shortcuts).find((k) => shortcuts[k] === combo);
       const c = id && cmdRef.current.find((x) => x.id === id);
       if (!c) return;
       e.preventDefault(); e.stopPropagation();
@@ -1091,17 +1091,17 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     };
     window.addEventListener("keydown", h, true);
     return () => window.removeEventListener("keydown", h, true);
-  }, [atalhos]);
-  usePainelAtivo();
+  }, [shortcuts]);
+  usePanelActive();
   useEffect(() => {
     const p = pendClaude.current;
     if (!p) return;
     if (Date.now() - p.at > 8000) { pendClaude.current = null; return; }
-    const agora = { edits: E.edits, items: L.items };
-    if (JSON.stringify(agora.edits) === JSON.stringify(p.s.edits) && JSON.stringify(agora.items) === JSON.stringify(p.s.items)) return;
+    const now = { edits: E.edits, items: L.items };
+    if (JSON.stringify(now.edits) === JSON.stringify(p.s.edits) && JSON.stringify(now.items) === JSON.stringify(p.s.items)) return;
     pendClaude.current = null;
     remember(p.s);
-    say(tx("Claude changed: {0}", nomeDoPasso(p.s, agora, reg)));
+    say(tx("Claude changed: {0}", nameOfStep(p.s, now, reg)));
     // eslint-disable-next-line
   }, [E.edits, L.items]);
   const editMenu = (): MenuItem[] => [
@@ -1130,8 +1130,8 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     { label: tx("Add a marker"), keys: "M", run: () => { const tt = Math.round(tRef.current * 1000) / 1000; if (!markers.some((m) => Math.abs(m.t - tt) < 0.01)) setMarkers([...markers, { id: "m" + Date.now().toString(36), t: tt, color: "blue" }]); } },
     { label: tx("Next marker"), keys: "Shift+M", disabled: !markers.length, run: () => { const nx = markers.find((m) => m.t > tRef.current + 0.01) || markers[0]; if (nx) seek(nx.t); } },
     { label: tx("Marker before"), keys: "Ctrl+Shift+M", disabled: !markers.length, run: () => { const pv = anterior(markers, tRef.current); if (pv) seek(pv.t); } },
-    { label: tx("Add a range marker (the selected range)"), disabled: !range, run: () => { if (range) setMarkers([...markers, novoMarcador(range[0], { dur: Math.round((range[1] - range[0]) * 1000) / 1000 })]); } },
-    { label: tx("Add a chapter marker"), run: () => setMarkers([...markers, novoMarcador(tRef.current, { tipo: "capitulo", name: tx("Chapter {0}", markers.filter((m) => m.tipo === "capitulo").length + 1) })]) },
+    { label: tx("Add a range marker (the selected range)"), disabled: !range, run: () => { if (range) setMarkers([...markers, newMarker(range[0], { dur: Math.round((range[1] - range[0]) * 1000) / 1000 })]); } },
+    { label: tx("Add a chapter marker"), run: () => setMarkers([...markers, newMarker(tRef.current, { kind: "chapter", name: tx("Chapter {0}", markers.filter((m) => m.kind === "chapter").length + 1) })]) },
     { label: tx("Markers: list, ranges, chapters"), run: () => showLeft("marc") },
     { label: tx("Remove all markers"), disabled: !markers.length, run: () => { if (window.confirm(tx("Remove all {0} markers?", markers.length))) setMarkers([]); } },
     { label: (loop ? "✓ " : "") + tx("Loop"), run: () => setLoop(!loop) },
@@ -1139,7 +1139,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     { label: (pane.l ? "✓ " : "") + tx("Left panel"), run: () => flip("l") },
     { label: (pane.r ? "✓ " : "") + tx("Right panel"), run: () => flip("r") },
     { label: (pane.tl ? "✓ " : "") + tx("Timeline"), keys: "Ctrl+Shift+\\", run: () => flip("tl") },
-    { label: (foco ? "✓ " : "") + tx("Expanded view"), keys: "Ctrl+Shift+F", run: flipFoco },
+    { label: (expanded ? "✓ " : "") + tx("Expanded view"), keys: "Ctrl+Shift+F", run: flipExpanded },
     "-",
     { label: tx("All commands…"), keys: "Ctrl+K", run: () => setPalette(true) },
     { label: tx("Keyboard shortcuts"), keys: "?", run: () => setKeysOpen(true) },
@@ -1187,16 +1187,16 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   };
   const lanes: Lane[] = [
     // one lane per element, grouped by scene (timeline-lanes.tsx)
-    ...lanesDosElementos({ reg, edits: E.edits, scenes: scenes.length ? scenes : info?.scenes || [], dur: DUR, selEl,
+    ...lanesOfElements({ reg, edits: E.edits, scenes: scenes.length ? scenes : info?.scenes || [], dur: DUR, selEl,
       set: E.set, select: (x) => { setSelEl(x); setSel2d(""); setMulti([]); setSide("props"); }, remove: elDelete,
       menu: (x, mx, my) => setMenu({ x: mx, y: my, id: x, kind: "el" }), seek: (x) => { setPlaying(false); seek(x); } }),
     ...[...L.items].reverse().map(laneOf),
     {
       key: "sound", group: "sound", groupLabel: tx("Sound clips"), label: tx("Sound clips"), color: "#7fa7d9", sel: selTrack, stack: true,
       // each sound at its real length; a muted one says so, and selecting one opens it in the Sound tab
-      items: clips.map((c, i) => ({ id: `c:${c.id || i}`, s: c.at, e: c.at + Math.max(0.3, c.dur || 1), locked: !!c.link, color: TIPOS.find(([k]) => k === tipoDe(c))?.[2], label: (c.link ? "▶ " : "") + (c.mute ? tx("(muted) ") : "") + (c.name || c.file) })),
+      items: clips.map((c, i) => ({ id: `c:${c.id || i}`, s: c.at, e: c.at + Math.max(0.3, c.dur || 1), locked: !!c.link, color: KINDS.find(([k]) => k === kindOf(c))?.[2], label: (c.link ? "▶ " : "") + (c.mute ? tx("(muted) ") : "") + (c.name || c.file) })),
       onSelect: (cid) => { setSelTrack(cid); setSide("sound"); },
-      onChange: (cid, s) => { const k = clips.findIndex((x, i) => `c:${x.id || i}` === cid); saveClips(empurra ? empurraDepois(clips, k, s) : clips.map((x, i) => (i === k ? { ...x, at: Math.round(s * 100) / 100 } : x))); },
+      onChange: (cid, s) => { const k = clips.findIndex((x, i) => `c:${x.id || i}` === cid); saveClips(push ? pushAfter(clips, k, s) : clips.map((x, i) => (i === k ? { ...x, at: Math.round(s * 100) / 100 } : x))); },
       onDelete: (cid) => { saveClips(clips.filter((c, i) => `c:${c.id || i}` !== cid)); setSelTrack(""); },
       onMenu: (cid, x, y) => { setSelTrack(cid); setMenu({ x, y, id: cid, kind: "sound" }); },
       // a taller row with the waveform and the volume line of each clip (sound-lanes.tsx)
@@ -1204,7 +1204,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       body: (it, on, w, h) => {
         const k = clips.findIndex((c, i) => `c:${c.id || i}` === it.id);
         const c = clips[k];
-        return c ? <SomNaBarra clip={c} dur={it.e - it.s} w={w} h={h} sx={w / Math.max(0.01, it.e - it.s)} on={on} change={(p) => {
+        return c ? <SoundInBar clip={c} dur={it.e - it.s} w={w} h={h} sx={w / Math.max(0.01, it.e - it.s)} on={on} change={(p) => {
           // a volume key moved by hand: the automatic lowering of that sound stops remaking it
           if (p.vol !== undefined && c.duck?.on) { p = { ...p, duck: { ...c.duck, on: false } }; say(tx("Automatic lowering turned off for this sound: you changed it by hand")); }
           saveClips(clips.map((x, i) => (i === k ? { ...x, ...p } : x)));
@@ -1215,33 +1215,33 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const puppetInfo = (name: string) => win()?.KE_PUPPET?.(name) || null;
   // where one is, above the frame: Film › Scene › parents › the chosen one.
   // A click goes back up a level (Film = nothing chosen; the scene = its start).
-  const caminho: [string, () => void][] = (() => {
+  const motionPath: [string, () => void][] = (() => {
     const c: [string, () => void][] = [[tx("Film"), () => { select([]); setSelEl(""); }]];
     const sc = scenesRef.current, i = sc.findIndex((s: Json) => t >= s.t0 && t < s.t1);
     if (i >= 0) { const n = sc[i].name || tx("Scene"); c.push([/^\s*\d/.test(n) ? n : `${i + 1}. ${n}`, () => { select([]); setSelEl(""); setPlaying(false); seek(sc[i].t0 + 0.01); }]); }
     if (one) {
-      const pais: Json[] = []; let p = (one as Json).parent;
-      while (p && pais.length < 8) { const it = L.items.find((x) => x.id === p); if (!it) break; pais.unshift(it); p = (it as Json).parent; }
-      for (const it of pais) c.push([(it as Json).label || tx(it.kind), () => select([it.id])]);
+      const parents: Json[] = []; let p = (one as Json).parent;
+      while (p && parents.length < 8) { const it = L.items.find((x) => x.id === p); if (!it) break; parents.unshift(it); p = (it as Json).parent; }
+      for (const it of parents) c.push([(it as Json).label || tx(it.kind), () => select([it.id])]);
       c.push([(one as Json).label || (one as Json).text || tx(one.kind), () => {}]);
     } else if (selEl) {
-      const rotulo = (x: string) => (E.edits[x]?.text ?? reg.find((r) => r.id === x)?.label) || x;
-      const pai = E.edits[selEl]?.parent;
-      if (pai) c.push([rotulo(pai), () => setSelEl(pai)]);
-      c.push([rotulo(selEl), () => {}]);
+      const label = (x: string) => (E.edits[x]?.text ?? reg.find((r) => r.id === x)?.label) || x;
+      const parent = E.edits[selEl]?.parent;
+      if (parent) c.push([label(parent), () => setSelEl(parent)]);
+      c.push([label(selEl), () => {}]);
     }
     return c;
   })();
   // the left panels, listed once for the rail (and for the header when there is no rail)
-  const PAINEIS_ESQ = ([
+  const PANELS_ESQ = ([
     ["layers", tx("Layers"), tx("Layers"), LayersIcon, L.items.length],
     ["add", tx("Add"), tx("Add"), Plus, 0],
     ...(!still ? [["bib", tx("Library"), tx("Library: movements, text styles, find and replace"), BookMarked, 0],
-      ["arv", tx("Tree"), tx("Film tree: scenes, the code's elements, layers, sounds and markers in one list"), ListTree, 0],
+      ["tree", tx("Tree"), tx("Film tree: scenes, the code's elements, layers, sounds and markers in one list"), ListTree, 0],
       ["marc", tx("Markers"), tx("Markers: list, ranges, chapters"), Bookmark, markers.length]] : []),
     ["notes", tx("Notes"), tx("Notes"), StickyNote, openNotes.length],
-    ...(!still ? [["fal", tx("Spoken"), tx("Spoken text: what the film says, word by word; captions as .srt"), IcFalado, 0]] : []),
-  ]) as ["layers" | "add" | "notes" | "bib" | "marc" | "fal" | "arv", string, string, any, number][];
+    ...(!still ? [["spoken", tx("Spoken"), tx("Spoken text: what the film says, word by word; captions as .srt"), IcSpoken, 0]] : []),
+  ]) as ["layers" | "add" | "notes" | "bib" | "marc" | "spoken" | "tree", string, string, any, number][];
   const SIDE_TABS = (still
     ? [["props", tx("Properties"), SlidersHorizontal], ["post", tx("Post"), Share2], ["langs", tx("Languages"), LanguagesIcon], ["ai", tx("Assistant"), Bot], ["exports", tx("Exports"), Images]]
     : [["props", tx("Properties"), SlidersHorizontal], ["sound", tx("Sound"), Volume2], ["langs", tx("Languages"), LanguagesIcon], ["ai", tx("Assistant"), Bot], ["versions", tx("Versions"), History]]) as [typeof side, string, any][];
@@ -1250,26 +1250,26 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   if (!info) return <div className="page"><span className="muted">{tx("Loading")}</span></div>;
   // Vertical workspace (FilmCraft dock.rs): the picture takes the whole height on the right, the panels sit
   // side by side on the left and the timeline under them. The picture column is as wide as the frame needs at that height.
-  const vert = arranjo === "vertical" && !foco;
-  const flutL = !vert && !foco && doca.d.esq && pane.l, flutR = !vert && !foco && doca.d.dir && pane.r;
-  const pilha = !vert && !foco && doca.d.pilha && pane.l && pane.r && !flutR;
+  const vert = layout === "vertical" && !expanded;
+  const floatL = !vert && !expanded && dock.d.esq && pane.l, floatR = !vert && !expanded && dock.d.dir && pane.r;
+  const stack = !vert && !expanded && dock.d.stack && pane.l && pane.r && !floatR;
   const vcol = Math.round(Math.max(300, Math.min(window.innerWidth * 0.5, (winH - 44 - 22 - 24 - 64 - 32) * (W / Math.max(1, H)) + 32)));
-  ferrAct.current = (f: Ferramenta) => {
-    if (f === "navalha") {
+  toolAct.current = (f: Tool) => {
+    if (f === "razor") {
       if (one && t > one.t0 && t < one.t1) { const r = split(L.items, one.id, t); if (r.id) { L.update(r.items); select([r.id]); say(tx("Split at {0}", tc(t, FPS))); } }
       else say(tx("Choose a layer that passes the playhead, then split it"));
       return;
     }
-    if (f === "texto" || f === "forma") {
+    if (f === "text" || f === "shape") {
       if (!L.installed) { say(tx("Switch on editing first (Layers)")); return; }
-      const vs = VARIANTES[f]!, v = vs.find((x) => x[0] === ferrVar[f]) || vs[0];
+      const vs = VARIANTS[f]!, v = vs.find((x) => x[0] === toolVar[f]) || vs[0];
       const it = newItem(v[0], t, DUR, W, H);
       L.update([...L.items, it]); select([it.id]); setSide("props"); setPlaying(false);
       say(v[0] === "text" ? tx("Title added at {0}", tc(t, FPS)) : v[0] === "rect" ? tx("Box added at {0}", tc(t, FPS)) : tx("{0} added at {1}", tx(v[1]), tc(t, FPS)));
       return;
     }
-    if (f === "nota") { setPlaying(false); setMode(mode === "note" ? "live" : "note"); return; }
-    setFerr(f);
+    if (f === "note") { setPlaying(false); setMode(mode === "note" ? "live" : "note"); return; }
+    setCurrentTool(f);
   };
   const looseText = () => tx("In the film \"{0}\" ({1}) in Linnea, some drawings are made outside el(), so they show in the preview but not in the Layers panel (at {2} s). Move each into its own el(id, t, {label, x, y, t0, t1}, draw) with an English id and label, keep the existing ids and the user's edits, then hub_live until checks.not_editable is empty.", info.title, id, loose.map((f) => f.t).join(", "));
   const copyLoose = () => copy(looseText(), tx("Message for Claude copied"));
@@ -1281,8 +1281,8 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const askEditable = () => navigator.clipboard.writeText(tx("Make the film \"{0}\" ({1}) in Linnea editable: draw every text and element on screen (title frames, caption boxes, characters, objects) with KE.text / KE.group so I can move and resize each as one piece in the app. Keep the current tweaks.json edits. Then hub_live.", info.title, id)).then(() => say(tx("Message for Claude copied")));
   // the compact arrangement of AniCraft. The play controls live in the
   // timeline bar, the note buttons at its end, zoom and guides in a thin strip on the frame: the frame gets the room.
-  const cpt = compacto && !still;
-  const tpTocar = <>
+  const cpt = compact && !still;
+  const tpPlay = <>
           <div className="tp-g">
             <button className="btn icon sm ghost" onClick={() => seek(0)} title={tx("Start (Home)")}><SkipBack /></button>
             <button className="btn icon sm ghost" onClick={() => seek(t - 1 / FPS)} title={tx("Previous frame (,)")}><ChevronLeft /></button>
@@ -1294,42 +1294,42 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             <span className="tc"><b>{tc(t, FPS)}</b> <span>/ {tc(DUR, FPS)}</span></span>
             <span className="muted num tp-frame" style={{ fontSize: 12 }}>{tx("frame")} {Math.round(t * FPS)}</span>
             <button className={`btn icon sm ${loop ? "" : "ghost"}`} onClick={() => setLoop(!loop)} title={range ? tx("Loop the range") : tx("Loop")}><Repeat /></button>
-            <button className={`btn icon sm ${ouvirOn ? "" : "ghost"}`} style={ouvirOn ? { color: "var(--accent)" } : undefined} onClick={() => { localStorage.setItem("ws.ouvir", ouvirOn ? "0" : "1"); setOuvirOn(!ouvirOn); }} title={ouvirOn ? tx("Hear the sound while dragging the playhead: on") : tx("Hear the sound while dragging the playhead")}><AudioWaveform /></button>
+            <button className={`btn icon sm ${listenOn ? "" : "ghost"}`} style={listenOn ? { color: "var(--accent)" } : undefined} onClick={() => { localStorage.setItem("ws.listen", listenOn ? "0" : "1"); setListenOn(!listenOn); }} title={listenOn ? tx("Hear the sound while dragging the playhead: on") : tx("Hear the sound while dragging the playhead")}><AudioWaveform /></button>
             {hasCam && <button className={`btn icon sm ${camView ? "" : "ghost"}`} style={camView ? { color: "var(--accent)" } : undefined} onClick={() => setCamView(!camView)} title={camView ? tx("Camera view: on. The frame is shown through the camera; press C to edit") : tx("Camera view (C): see the frame through the camera")}><VideoIcon /></button>}
           </div>
   </>;
-  const tpNota = (
+  const tpNote = (
           <div className="tp-g">
             <button className={`btn sm ${mode === "note" ? "primary" : ""}`} onClick={() => { setPlaying(false); setMode(mode === "note" ? "live" : "note"); }} title={tx("Note (N)")}><Pen /><span className="lbl">{tx("Note")}</span> <span className="kbd lbl">N</span></button>
             <button className="btn sm" onClick={sendFrame} title={tx("Capture the frame (or the selected range) for Claude")}><ImageIcon /><span className="lbl">{range ? tx("Range to Claude") : tx("Frame to Claude")}</span></button>
             {range && <button className="btn icon sm ghost" title={tx("Clear range")} onClick={() => setRange(null)}><X /></button>}
           </div>
   );
-  const mudaRes = (v: number) => {
+  const modifyRes = (v: number) => {
     setRes(v); resRef.current = v;
-    try { localStorage.setItem("ws.previa", String(v)); } catch { /* private window */ }
-    if (!resolucaoPrevia(win(), v) && v !== 1) say(tx("This film draws without a 2D canvas: its preview stays at full size"));
+    try { localStorage.setItem("ws.preview", String(v)); } catch { /* private window */ }
+    if (!resolutionPreview(win(), v) && v !== 1) say(tx("This film draws without a 2D canvas: its preview stays at full size"));
     draw(tRef.current);
   };
   // in the compact arrangement the frame keeps a small pill (zoom, safe areas,
   // rulers) and the other view tools go into its "⋯" menu, so the picture gets the room
-  const marca = (on: boolean, l: string) => (on ? "✓ " : "") + l;
-  const vistaMenu = (): MenuItem[] => [
-    ...(!still ? [1, 0.5, 0.25].map((v) => ({ label: marca(res === v, tx("Preview at {0}", v === 1 ? "1/1" : v === 0.5 ? "1/2" : "1/4")), run: () => mudaRes(v) })) : []),
+  const flag = (on: boolean, l: string) => (on ? "✓ " : "") + l;
+  const viewPillMenu = (): MenuItem[] => [
+    ...(!still ? [1, 0.5, 0.25].map((v) => ({ label: flag(res === v, tx("Preview at {0}", v === 1 ? "1/1" : v === 0.5 ? "1/2" : "1/4")), run: () => modifyRes(v) })) : []),
     ...(!still ? ["-" as const] : []),
-    ...(!still ? [{ label: marca(cebolaOn, tx("Onion skin")), run: () => setCebolaOn(!cebolaOn) }] : []),
-    ...(!watch ? [{ label: marca(!!giro, tx("Turn the view 90°")), run: () => setGiro((giro + 90) % 360) },
-      { label: marca(espelho, tx("Mirror the view")), run: () => setEspelho(!espelho) },
-      { label: marca(contornos, tx("Only the outlines")), run: () => setContornos(!contornos) }] : []),
-    ...(!still ? [{ label: marca(confOn, tx("Check the frame (last render, scopes)")), run: () => setConfOn(!confOn) }] : []),
+    ...(!still ? [{ label: flag(onionOn, tx("Onion skin")), run: () => setOnionOn(!onionOn) }] : []),
+    ...(!watch ? [{ label: flag(!!turn, tx("Turn the view 90°")), run: () => setTurn((turn + 90) % 360) },
+      { label: flag(mirror, tx("Mirror the view")), run: () => setMirror(!mirror) },
+      { label: flag(outlines, tx("Only the outlines")), run: () => setOutlines(!outlines) }] : []),
+    ...(!still ? [{ label: flag(checkOn, tx("Check the frame (last render, scopes)")), run: () => setCheckOn(!checkOn) }] : []),
     { label: tx("Save this frame as a picture (PNG)"), run: async () => { try { const r = await tool("hub_frame", { film: id, t: tRef.current }); const f = r.frames?.[0]?.file; if (f) { await tool("reveal", { path: f }); say(tx("Frame saved as a picture: {0}", f)); } } catch (e: any) { say(e.message); } } },
     "-",
-    { label: marca(board, tx("Storyboard")), keys: "B", run: () => setBoard(!board) },
+    { label: flag(board, tx("Storyboard")), keys: "B", run: () => setBoard(!board) },
     { label: tx("Keyboard shortcuts"), keys: "?", run: () => setKeysOpen(true) },
-    { label: marca(passosOn, tx("First steps")), run: () => setPassosOn(!passosOn) },
-    ...(!still ? [{ label: marca(compacto, tx("Compact arrangement")), run: () => setCompacto(!compacto) }] : []),
+    { label: flag(stepsOn, tx("First steps")), run: () => setStepsOn(!stepsOn) },
+    ...(!still ? [{ label: flag(compact, tx("Compact arrangement")), run: () => setCompact(!compact) }] : []),
   ];
-  const tpPilula = (
+  const tpPill = (
           <div className="tp-g">
           {viewLang && <button className="btn sm ghost" title={tx("Back to the original texts")} onClick={() => setViewLang(null)} style={{ color: "var(--accent)" }}>{viewLang.code} <X /></button>}
           <select className="select zoomsel" value={zoom ? String(zoom) : "0"} title={tx("Zoom the frame (Ctrl + wheel; Ctrl+0 fits)")} onChange={(e) => setZoom(+e.target.value)}>
@@ -1338,11 +1338,11 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             {zoom && ![0.25, 0.5, 1, 2, 4].includes(zoom) ? <option value={String(zoom)}>{Math.round(zoom * 100)}%</option> : null}
           </select>
           <button className={`btn icon sm ${guides ? "" : "ghost"}`} onClick={() => setGuides(guides === "" ? "safe" : guides === "safe" ? "thirds" : "")} title={tx("Safe areas / thirds (G)")} style={guides ? { color: "var(--accent)" } : undefined}><Grid3x3 /></button>
-          {!still && <button className={`btn icon sm ${reguasOn ? "" : "ghost"}`} style={reguasOn ? { color: "var(--accent)" } : undefined} title={tx("Rulers and guides: drag out of a ruler for a guide (the magnet pulls to them)")} onClick={() => setReguasOn(!reguasOn)}><Ruler /></button>}
-          <MenuButton label="⋯" items={vistaMenu} />
+          {!still && <button className={`btn icon sm ${rulersOn ? "" : "ghost"}`} style={rulersOn ? { color: "var(--accent)" } : undefined} title={tx("Rulers and guides: drag out of a ruler for a guide (the magnet pulls to them)")} onClick={() => setRulersOn(!rulersOn)}><Ruler /></button>}
+          <MenuButton label="⋯" items={viewPillMenu} />
           </div>
   );
-  const tpVista = (
+  const tpView = (
           <div className="tp-g">
           {viewLang && <button className="btn sm ghost" title={tx("Back to the original texts")} onClick={() => setViewLang(null)} style={{ color: "var(--accent)" }}>{viewLang.code} <X /></button>}
           <select className="select zoomsel" value={zoom ? String(zoom) : "0"} title={tx("Zoom the frame (Ctrl + wheel; Ctrl+0 fits)")} onChange={(e) => setZoom(+e.target.value)}>
@@ -1351,32 +1351,32 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             {zoom && ![0.25, 0.5, 1, 2, 4].includes(zoom) ? <option value={String(zoom)}>{Math.round(zoom * 100)}%</option> : null}
           </select>
           {!still && <select className="select zoomsel ws-res" value={String(res)} title={tx("Preview resolution: less is lighter while playing (renders stay at full size)")} onChange={(e) => {
-            mudaRes(+e.target.value);
+            modifyRes(+e.target.value);
           }}>
             {[1, 0.5, 0.25].map((v) => <option key={v} value={String(v)}>{v === 1 ? "1/1" : v === 0.5 ? "1/2" : "1/4"}</option>)}
           </select>}
-          {!still && <button className={`btn icon sm ${reguasOn ? "" : "ghost"}`} style={reguasOn ? { color: "var(--accent)" } : undefined} title={tx("Rulers and guides: drag out of a ruler for a guide (the magnet pulls to them)")} onClick={() => setReguasOn(!reguasOn)}><Ruler /></button>}
-          {!still && <button className={`btn icon sm ${cebolaOn ? "" : "ghost"}`} style={cebolaOn ? { color: "var(--accent)" } : undefined} title={tx("Onion skin: what moves a few frames before (red) and after (green), while paused")} onClick={() => setCebolaOn(!cebolaOn)}><Blend /></button>}
-          {!watch && <button className={`btn icon sm ${giro ? "" : "ghost"}`} style={giro ? { color: "var(--accent)" } : undefined} title={tx("Turn the view 90° (only to look; editing rests until it is back)")} onClick={() => setGiro((giro + 90) % 360)}><RotateCw /></button>}
-          {!watch && <button className={`btn icon sm ${espelho ? "" : "ghost"}`} style={espelho ? { color: "var(--accent)" } : undefined} title={tx("Mirror the view (only to look: a picture seen mirrored shows what is off balance)")} onClick={() => setEspelho(!espelho)}><FlipHorizontal2 /></button>}
-          {!watch && <button className={`btn icon sm ${contornos ? "" : "ghost"}`} style={contornos ? { color: "var(--accent)" } : undefined} title={tx("Only the outlines: the picture fades and every element and layer shows its box and name")} onClick={() => setContornos(!contornos)}><SquareDashed /></button>}
-          {!still && <button className={`btn icon sm ${confOn ? "" : "ghost"}`} style={confOn ? { color: "var(--accent)" } : undefined} title={tx("Check the frame: the last render at the same second, and the scopes (brightness and colour)")} onClick={() => setConfOn(!confOn)}><IcConferir /></button>}
+          {!still && <button className={`btn icon sm ${rulersOn ? "" : "ghost"}`} style={rulersOn ? { color: "var(--accent)" } : undefined} title={tx("Rulers and guides: drag out of a ruler for a guide (the magnet pulls to them)")} onClick={() => setRulersOn(!rulersOn)}><Ruler /></button>}
+          {!still && <button className={`btn icon sm ${onionOn ? "" : "ghost"}`} style={onionOn ? { color: "var(--accent)" } : undefined} title={tx("Onion skin: what moves a few frames before (red) and after (green), while paused")} onClick={() => setOnionOn(!onionOn)}><Blend /></button>}
+          {!watch && <button className={`btn icon sm ${turn ? "" : "ghost"}`} style={turn ? { color: "var(--accent)" } : undefined} title={tx("Turn the view 90° (only to look; editing rests until it is back)")} onClick={() => setTurn((turn + 90) % 360)}><RotateCw /></button>}
+          {!watch && <button className={`btn icon sm ${mirror ? "" : "ghost"}`} style={mirror ? { color: "var(--accent)" } : undefined} title={tx("Mirror the view (only to look: a picture seen mirrored shows what is off balance)")} onClick={() => setMirror(!mirror)}><FlipHorizontal2 /></button>}
+          {!watch && <button className={`btn icon sm ${outlines ? "" : "ghost"}`} style={outlines ? { color: "var(--accent)" } : undefined} title={tx("Only the outlines: the picture fades and every element and layer shows its box and name")} onClick={() => setOutlines(!outlines)}><SquareDashed /></button>}
+          {!still && <button className={`btn icon sm ${checkOn ? "" : "ghost"}`} style={checkOn ? { color: "var(--accent)" } : undefined} title={tx("Check the frame: the last render at the same second, and the scopes (brightness and colour)")} onClick={() => setCheckOn(!checkOn)}><IcVerify /></button>}
           <button className="btn icon sm ghost" title={tx("Save this frame as a picture (PNG)")} onClick={async () => { try { const r = await tool("hub_frame", { film: id, t: tRef.current }); const f = r.frames?.[0]?.file; if (f) { await tool("reveal", { path: f }); say(tx("Frame saved as a picture: {0}", f)); } } catch (e: any) { say(e.message); } }}><ImageDown /></button>
           <button className={`btn icon sm ${guides ? "" : "ghost"}`} onClick={() => setGuides(guides === "" ? "safe" : guides === "safe" ? "thirds" : "")} title={tx("Safe areas / thirds (G)")} style={guides ? { color: "var(--accent)" } : undefined}><Grid3x3 /></button>
           <button className={`btn icon sm ${board ? "" : "ghost"}`} onClick={() => setBoard(!board)} title={tx("Storyboard (B)")}><LayoutGrid /></button>
           <button className="btn icon sm ghost" onClick={() => setKeysOpen(true)} title={tx("Keyboard shortcuts (?)")}><Keyboard /></button>
-          <button className={`btn icon sm ${passosOn ? "" : "ghost"}`} style={passosOn ? { color: "var(--accent)" } : undefined} onClick={() => setPassosOn(!passosOn)} title={tx("First steps")}><GraduationCap /></button>
-          {!still && <button className={`btn icon sm ${compacto ? "" : "ghost"}`} style={compacto ? { color: "var(--accent)" } : undefined} title={compacto ? tx("Compact arrangement: on. Click to put the play controls back under the frame") : tx("Compact arrangement: play controls in the timeline bar, more room for the frame")} onClick={() => setCompacto(!compacto)}><PanelBottom /></button>}
+          <button className={`btn icon sm ${stepsOn ? "" : "ghost"}`} style={stepsOn ? { color: "var(--accent)" } : undefined} onClick={() => setStepsOn(!stepsOn)} title={tx("First steps")}><GraduationCap /></button>
+          {!still && <button className={`btn icon sm ${compact ? "" : "ghost"}`} style={compact ? { color: "var(--accent)" } : undefined} title={compact ? tx("Compact arrangement: on. Click to put the play controls back under the frame") : tx("Compact arrangement: play controls in the timeline bar, more room for the frame")} onClick={() => setCompact(!compact)}><PanelBottom /></button>}
           </div>
   );
   return (
-    <div className={`ed film-ed${vert ? " ws-vert" : ""}${cpt ? " ws-cpt" : ""}${pilha ? " ws-pilha" : ""}`} style={{ gridTemplateColumns: foco ? "0px minmax(0, 1fr) 0px" : vert ? `minmax(0, 1fr) minmax(0, 1fr) ${vcol}px` : `${flutL || pilha ? 0 : pane.l ? 288 : 0}px minmax(0, 1fr) ${flutR ? 0 : pane.r ? 320 : 44}px` }}>
+    <div className={`ed film-ed${vert ? " ws-vert" : ""}${cpt ? " ws-cpt" : ""}${stack ? " ws-stack" : ""}`} style={{ gridTemplateColumns: expanded ? "0px minmax(0, 1fr) 0px" : vert ? `minmax(0, 1fr) minmax(0, 1fr) ${vcol}px` : `${floatL || stack ? 0 : pane.l ? 288 : 0}px minmax(0, 1fr) ${floatR ? 0 : pane.r ? 320 : 44}px` }}>
       <div className="ed-top">
         <button className="btn icon ghost" onClick={back} title={tx("Films")}><ArrowLeft /></button>
         <span className="title">{info.title}</span>
         <span className="muted num" style={{ fontSize: 12 }}>{still ? `${W}×${H} · ${PAGES > 1 ? tx("{0} pages", PAGES) : tx("1 page")}` : <>{W}×{H} · {FPS} {tx("fps ·")} {dur(DUR)}</>}</span>
         <span className="top-menus">
-          <MenuButton label={lang === "tr" ? "Düzen" : lang === "pt" ? "Editar" : "Edit"} items={editMenu} />
+          <MenuButton label={lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit"} items={editMenu} />
           <MenuButton label={tx("View")} items={viewMenu} />
           <button className="btn sm ghost cmdk" onClick={() => setPalette(true)} title={tx("All commands (Ctrl+K)")}><CmdIcon />{tx("Commands")}<span className="kbd">Ctrl K</span></button>
         </span>
@@ -1388,14 +1388,14 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             <button className="btn icon sm ghost" title={tx("Stop")} onClick={() => act.jobs.filter((j) => j.project === id && j.status === "running").forEach((j) => tool("hub_job", { id: j.id, cancel: true }))}><Square /></button>
           </div>
         )}
-        {!foco && still && <span className="seg ws-arr" title={tx("Workspace")}>{ARRANJOS.map(([k, l]) => <button key={k} className={arranjo === k ? "on" : ""} title={tx(l)} onClick={() => setArranjo(k)}>{k === "vertical" ? tx("Vertical") : "Linnea"}</button>)}</span>}
-        {!foco && !still && <span className="seg ws-etapas" title={tx("Steps of the film")}>{ETAPAS.map((e, i) => <button key={e.nome} className={etapa === e.nome ? "on" : ""} title={tx(e.dica)} onClick={() => aplicaEtapa(e)}><b>{i + 1}</b><span className="ws-et-l">{tx(e.rotulo)}</span></button>)}</span>}
-        {!foco && !still && <span className="ws-etapas-mais" title={tx("Arrangement and workspaces")}><MenuButton label={(areaAtual ? nomeArea(areaAtual) + " " : "") + "⋯"} items={maisArrumacao} /></span>}
-        <button className={`btn sm ${foco ? "primary" : "ghost"}`} title={(foco ? tx("Leave the expanded view") : tx("Expanded view: the picture takes the whole window")) + " (Ctrl+Shift+F)"} onClick={flipFoco}>{foco ? <Minimize2 /> : <Maximize2 />}{foco ? tx("Back") : tx("Expand")}</button>
+        {!expanded && still && <span className="seg ws-arr" title={tx("Workspace")}>{LAYOUTS.map(([k, l]) => <button key={k} className={layout === k ? "on" : ""} title={tx(l)} onClick={() => setLayout(k)}>{k === "vertical" ? tx("Vertical") : "Linnea"}</button>)}</span>}
+        {!expanded && !still && <span className="seg ws-phases" title={tx("Steps of the film")}>{PHASES.map((e, i) => <button key={e.name} className={phase === e.name ? "on" : ""} title={tx(e.hint)} onClick={() => applyPhase(e)}><b>{i + 1}</b><span className="ws-et-l">{tx(e.label)}</span></button>)}</span>}
+        {!expanded && !still && <span className="ws-phases-more" title={tx("Arrangement and workspaces")}><MenuButton label={(areaCurrent ? nameArea(areaCurrent) + " " : "") + "⋯"} items={moreTidying} /></span>}
+        <button className={`btn sm ${expanded ? "primary" : "ghost"}`} title={(expanded ? tx("Leave the expanded view") : tx("Expanded view: the picture takes the whole window")) + " (Ctrl+Shift+F)"} onClick={flipExpanded}>{expanded ? <Minimize2 /> : <Maximize2 />}{expanded ? tx("Back") : tx("Expand")}</button>
         <button className="btn icon sm ghost" title={tx("Undo (Ctrl+Z)")} disabled={!hist.current.past.length} onClick={undo}><Undo2 /></button>
         <button className="btn icon sm ghost" title={tx("Redo (Ctrl+Y)")} disabled={!hist.current.future.length} onClick={redo}><Redo2 /></button>
         <button className={`btn icon sm ws-hist-btn ${histOn ? "" : "ghost"}`} title={tx("History of the changes")} disabled={!hist.current.past.length && !hist.current.future.length} onClick={() => setHistOn(!histOn)}><ListOrdered /></button>
-        {histOn && <PainelHistorico estados={estados()} atual={hist.current.past.length} reg={reg} irPara={irPara} fechar={() => setHistOn(false)} guardar={guardaPassos} />}
+        {histOn && <PanelHistory snapshots={snapshots()} current={hist.current.past.length} reg={reg} irTo={irTo} close={() => setHistOn(false)} save={saveSteps} />}
         <button className="btn ghost icon" title={tx("Film folder")} onClick={() => tool("reveal", { path: info.dir })}><FolderOpen /></button>
         {toCheck.length > 0 && <button className={`btn ${mode === "check" ? "primary" : ""}`} onClick={() => { setMode(mode === "check" ? "live" : "check"); setPlaying(false); }}>{tx("Check the fixes")} {toCheck.length}</button>}
         {openNotes.length > 0 && (
@@ -1412,13 +1412,13 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       </div>
 
       {railEl && createPortal(<>
-        <button className="ws-rail-inicio" title={tx("Back to the start: films, designs, reels and the rest of the app")} onClick={back}>
+        <button className="ws-rail-begin" title={tx("Back to the start: films, designs, reels and the rest of the app")} onClick={back}>
           <span className="ico"><ArrowLeft /></span><span className="lbl">{tx("Start")}</span>
         </button>
         <span className="ws-rail-sep" />
-        {PAINEIS_ESQ.map(([k, curto, l, I, n]) => (
+        {PANELS_ESQ.map(([k, short, l, I, n]) => (
           <button key={k} className={pane.l && left === k ? "on" : ""} title={l} onClick={() => { if (pane.l && left === k && !vert) flip("l"); else { showLeft(k); if (k === "add") setPlaying(false); } }}>
-            <span className="ico"><I />{n ? <i className="count num">{n}</i> : null}</span><span className="lbl">{curto}</span>
+            <span className="ico"><I />{n ? <i className="count num">{n}</i> : null}</span><span className="lbl">{short}</span>
           </button>
         ))}
         {!still && <span className="ws-rail-sep" />}
@@ -1426,17 +1426,17 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
           <span className="ico"><Volume2 /></span><span className="lbl">{tx("Sound")}</span>
         </button>}
       </>, railEl)}
-      <div ref={edL} className={`ed-left${flutL ? " ws-solto" : ""}${pilha ? " ws-pilha-l" : ""}`} style={{ padding: 0, gap: 0, display: pane.l ? undefined : "none", ...(flutL ? doca.estilo("esq") : {}) }}>
-        {flutL && <BarraSolta lado="esq" nome={tx("Left panel")} doca={doca} painel={() => edL.current} />}
-        <div className="tabs ws-pcab">
-          {!railEl && PAINEIS_ESQ.map(([k, , l, I, n]) => <button key={k} className={left === k ? "on" : ""} title={l} onClick={() => { setLeft(k); if (k === "add") setPlaying(false); }}><I size={14} style={{ verticalAlign: -2 }} />{n ? <span className="tab-n">{n}</span> : null}</button>)}
-          {railEl && <span className="ws-pnome">{left === "fal" ? tx("Spoken text") : left === "arv" ? tx("Film tree") : (PAINEIS_ESQ.find((p) => p[0] === left) || PAINEIS_ESQ[0])[1]}</span>}
+      <div ref={edL} className={`ed-left${floatL ? " ws-floating" : ""}${stack ? " ws-stack-l" : ""}`} style={{ padding: 0, gap: 0, display: pane.l ? undefined : "none", ...(floatL ? dock.style("esq") : {}) }}>
+        {floatL && <BarLoose side="esq" name={tx("Left panel")} dock={dock} panel={() => edL.current} />}
+        <div className="tabs ws-phead">
+          {!railEl && PANELS_ESQ.map(([k, , l, I, n]) => <button key={k} className={left === k ? "on" : ""} title={l} onClick={() => { setLeft(k); if (k === "add") setPlaying(false); }}><I size={14} style={{ verticalAlign: -2 }} />{n ? <span className="tab-n">{n}</span> : null}</button>)}
+          {railEl && <span className="ws-pname">{left === "spoken" ? tx("Spoken text") : left === "tree" ? tx("Film tree") : (PANELS_ESQ.find((p) => p[0] === left) || PANELS_ESQ[0])[1]}</span>}
           <span className="tabs-fill" />
-          {!vert && !foco && !flutL && <button className="tabs-x" title={tx("Let this panel float over the editor (the frame gets its room)")} onClick={() => doca.solta("esq")}><PictureInPicture2 /></button>}
+          {!vert && !expanded && !floatL && <button className="tabs-x" title={tx("Let this panel float over the editor (the frame gets its room)")} onClick={() => dock.loose("esq")}><PictureInPicture2 /></button>}
           <button className="tabs-x" title={tx("Hide the left panel (Ctrl+\\ hides both)")} onClick={() => flip("l")}><PanelLeftClose /></button>
         </div>
         <div className="tab-body">
-          {left !== "notes" && left !== "bib" && left !== "marc" && left !== "fal" && !L.installed && (
+          {left !== "notes" && left !== "bib" && left !== "marc" && left !== "spoken" && !L.installed && (
             <div className="card" style={{ padding: 12, marginBottom: 12 }}>
               <p className="sec" style={{ fontSize: 12, marginBottom: 8, lineHeight: "18px" }}>{tx("Editing is not switched on for this film yet. It adds one script line to the page; the film's code stays as it is.")}</p>
               <button className="btn sm primary" onClick={() => L.install().then(() => say(tx("Editing hook added to the film")))}>{tx("Switch on editing")}</button>
@@ -1449,54 +1449,54 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
           {left === "add" && <AddPanel L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => { select(ids); }} addSound={addSound}
             scenes={<SceneGrid film={id} L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => select(ids)} />}
             puppets={(dropRef: any) => <PuppetGrid film={id} L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => select(ids)} dropRef={dropRef} makeFromImage={puppetFromImage} />} />}
-          {left === "fal" && <TextoFalado win={win} info={info} items2d={items2d} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} nome={id}
-            importa={(c) => {
+          {left === "spoken" && <TextSpoken win={win} info={info} items2d={items2d} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} name={id}
+            onImport={(c) => {
               // the .srt becomes caption layers, as "Captions" makes them from the voice (replacing those)
               const had = items2d.some((x) => x.captions);
               if (had && !window.confirm(tx("Replace the captions the film has with the {0} of this file?", c.length))) return;
               const old = items2d.filter((x) => x.captions).map((x) => x.id);
-              const resto = items2d.filter((x) => !old.includes(x.id) && !old.includes(x.parent || ""));
+              const rest = items2d.filter((x) => !old.includes(x.id) && !old.includes(x.parent || ""));
               const m = Math.min(W, H), gid = `cap${Date.now() % 1e9}`;
               const wb = Math.round(W * 0.86), hb = Math.round(m * 0.16), x0 = Math.round((W - wb) / 2), y0 = Math.round(H * (H > W ? 0.72 : 0.8));
-              const grupo = { id: gid, kind: "group", label: "Captions", captions: true, t0: 0, t1: Math.round(DUR * 100) / 100, x: x0, y: y0, w: wb, h: hb, opacity: 1, fade: 0 };
-              const textos = c.map((k, i) => ({ id: `${gid}-${i}`, kind: "text", parent: gid, label: k.texto.slice(0, 40), t0: Math.round(k.t0 * 1000) / 1000, t1: Math.round(k.t1 * 1000) / 1000,
-                x: x0, y: y0, w: wb, h: hb, opacity: 1, fade: 0.12, text: k.texto, size: Math.round(m * 0.06), weight: 800, color: "#ffffff", stroke: "#000000", strokeWidth: Math.max(4, Math.round(m * 0.008)), shadow: "rgba(0,0,0,0.5)", shadowBlur: 12, shadowY: 3 }));
-              L.update([...resto, grupo, ...textos]);
+              const capGroup = { id: gid, kind: "group", label: "Captions", captions: true, t0: 0, t1: Math.round(DUR * 100) / 100, x: x0, y: y0, w: wb, h: hb, opacity: 1, fade: 0 };
+              const texts = c.map((k, i) => ({ id: `${gid}-${i}`, kind: "text", parent: gid, label: k.text.slice(0, 40), t0: Math.round(k.t0 * 1000) / 1000, t1: Math.round(k.t1 * 1000) / 1000,
+                x: x0, y: y0, w: wb, h: hb, opacity: 1, fade: 0.12, text: k.text, size: Math.round(m * 0.06), weight: 800, color: "#ffffff", stroke: "#000000", strokeWidth: Math.max(4, Math.round(m * 0.008)), shadow: "rgba(0,0,0,0.5)", shadowBlur: 12, shadowY: 3 }));
+              L.update([...rest, capGroup, ...texts]);
               select([gid]);
               say(tx("{0} captions brought from the file", c.length));
             }} />}
-          {left === "marc" && <PainelMarcadores markers={markers} setMarkers={setMarkers} t={t} fps={FPS} range={range} dur={DUR} say={say} seek={(x) => { setPlaying(false); seek(x); }} />}
-          {left === "arv" && <ArvoreFilme scenes={scenesRef.current} reg={reg} items={L.items} clips={clips} markers={markers} t={t} selEl={selEl} chosen={chosen} seek={(x) => { setPlaying(false); seek(x); }}
+          {left === "marc" && <PanelMarkers markers={markers} setMarkers={setMarkers} t={t} fps={FPS} range={range} dur={DUR} say={say} seek={(x) => { setPlaying(false); seek(x); }} />}
+          {left === "tree" && <TreeFilm scenes={scenesRef.current} reg={reg} items={L.items} clips={clips} markers={markers} t={t} selEl={selEl} chosen={chosen} seek={(x) => { setPlaying(false); seek(x); }}
             pickEl={(x, t0, t1) => { setSelEl(x); setSel2d(""); setMulti([]); setSide("props"); if (tRef.current < t0 || tRef.current >= t1) { setPlaying(false); seek(t0 + 0.05); } }}
             pickLayer={(x, t0) => { select([x]); setSide("props"); if (tRef.current < t0) { setPlaying(false); seek(t0 + 0.05); } }} />}
-          {left === "bib" && <Biblioteca amostra={amostra} quadro={{ W, H, dur: DUR }} batidas={{ times: beats?.times || [], achar: findBeats }} reg={reg} E={E} L={L} selEl={selEl} chosen={chosen} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} select={(ids) => select(ids)}
+          {left === "bib" && <Library sample={sample} frame={{ W, H, dur: DUR }} beats={{ times: beats?.times || [], find: findBeats }} reg={reg} E={E} L={L} selEl={selEl} chosen={chosen} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} select={(ids) => select(ids)}
             pickEl={(x, t0, t1) => { setSelEl(x); setSel2d(""); setMulti([]); if (tRef.current < t0 || tRef.current >= t1) { setPlaying(false); seek(t0 + 0.05); } }} />}
           {left === "notes" && <NotesList notes={notes} fps={FPS} seek={(n: Json) => { seek(n.t); if (n.t1) setRange([n.t, n.t1]); }} update={async (n: Json, p: Json) => { await tool("hub_note_update", { film: id, id: n.id, ...p }); load(); }} />}
         </div>
       </div>
 
-      {narrar && <GravarNarracao film={id} t={t} toca={(de) => { seek(de); setPlaying(true); }} para={() => setPlaying(false)} clips={clips} saveClips={saveClips} say={say} fechar={() => setNarrar(false)} />}
+      {narrate && <RecordNarration film={id} t={t} play={(from) => { seek(from); setPlaying(true); }} onStop={() => setPlaying(false)} clips={clips} saveClips={saveClips} say={say} close={() => setNarrate(false)} />}
       <div className={`stage${cpt ? " ws-cpt" : ""}${H > W ? " ws-alto" : ""}`} onPointerMove={(ev) => { const el = document.getElementById("ws-xy"), fr = frame.current; if (!el || !fr) return; const r = fr.getBoundingClientRect(); const x = Math.round(((ev.clientX - r.left) / r.width) * W), y = Math.round(((ev.clientY - r.top) / r.height) * H); el.textContent = x >= 0 && y >= 0 && x <= W && y <= H ? `x ${x}  y ${y}` : ""; }} onPointerLeave={() => { const el = document.getElementById("ws-xy"); if (el) el.textContent = ""; }}>
-        {!vert && !foco && !watch && <div className="ws-ferr-palco"><Ferramentas atual={mode === "note" ? "nota" : ferr} pega={(f) => ferrAct.current(f)} vars={ferrVar} pegaVar={(f, k) => { setFerrVar({ ...ferrVar, [f]: k }); setTimeout(() => ferrAct.current(f)); }} /></div>}
-        {!watch && !foco && caminho.length > 1 && <div className="ws-caminho" style={vert ? { left: 8 } : undefined}>{caminho.map(([l, ir], i) => <span key={i} style={{ display: "contents" }}>{i > 0 && <span className="ws-caminho-s">›</span>}<button className={i === caminho.length - 1 ? "on" : ""} title={l} onClick={ir}>{l}</button></span>)}</div>}
-        {torto && <div className="ws-torto">{tx("Turned or mirrored view: only to look")} <button className="btn sm ghost" onClick={() => { setGiro(0); setEspelho(false); }}>{tx("Back to normal")}</button></div>}
-        <Viewer W={W} H={H} zoom={zoom} setZoom={setZoom} onScale={setViewScale} ferr={ferr} giro={giro} espelho={espelho}>
+        {!vert && !expanded && !watch && <div className="ws-currentTool-stage"><Tools current={mode === "note" ? "note" : currentTool} get={(f) => toolAct.current(f)} vars={toolVar} getVar={(f, k) => { setToolVar({ ...toolVar, [f]: k }); setTimeout(() => toolAct.current(f)); }} /></div>}
+        {!watch && !expanded && motionPath.length > 1 && <div className="ws-motionPath" style={vert ? { left: 8 } : undefined}>{motionPath.map(([l, ir], i) => <span key={i} style={{ display: "contents" }}>{i > 0 && <span className="ws-motionPath-s">›</span>}<button className={i === motionPath.length - 1 ? "on" : ""} title={l} onClick={ir}>{l}</button></span>)}</div>}
+        {tilted && <div className="ws-tilted">{tx("Turned or mirrored view: only to look")} <button className="btn sm ghost" onClick={() => { setTurn(0); setMirror(false); }}>{tx("Back to normal")}</button></div>}
+        <Viewer W={W} H={H} zoom={zoom} setZoom={setZoom} onScale={setViewScale} currentTool={currentTool} turn={turn} mirror={mirror}>
           {watch ? (
             <VersionPlayer v={watch} t={t} onTime={(x: number) => setT(x)} close={() => setWatch(null)} note={async (tt: number, text: string) => { await tool("hub_note_add", { film: id, t: tt, text, video: watch.file }); load(); say(tx("Note left on the version")); }} />
           ) : (
             <>
-              <iframe ref={frame} key={rev} src={`${info.url}?r=${rev}`} onLoad={onLoad} style={{ width: W, height: H, border: 0, display: "block", background: "#000", pointerEvents: "none", opacity: contornos ? 0.14 : 1 }} title="film" />
-              {contornos && <Contornos boxes={boxes.filter((b) => !E.edits[b.id]?.deleted && !E.edits[b.id]?.hidden)} items={L.items} t={t} W={W} H={H} />}
-              {passosOn && <Passos close={() => setPassosOn(false)} />}
-              {confOn && !still && <Conferir latest={latest} t={t} canvas={() => { try { return win()?.document.querySelector("canvas") || null; } catch { return null; } }} close={() => setConfOn(false)} />}
-              {cebolaOn && !playing && !still && <CascaCebola url={`${info.url}?r=${rev}`} W={W} H={H} t={t} fps={FPS} edits={E.edits} />}
+              <iframe ref={frame} key={rev} src={`${info.url}?r=${rev}`} onLoad={onLoad} style={{ width: W, height: H, border: 0, display: "block", background: "#000", pointerEvents: "none", opacity: outlines ? 0.14 : 1 }} title="film" />
+              {outlines && <Outlines boxes={boxes.filter((b) => !E.edits[b.id]?.deleted && !E.edits[b.id]?.hidden)} items={L.items} t={t} W={W} H={H} />}
+              {stepsOn && <Steps close={() => setStepsOn(false)} />}
+              {checkOn && !still && <Verify latest={latest} t={t} canvas={() => { try { return win()?.document.querySelector("canvas") || null; } catch { return null; } }} close={() => setCheckOn(false)} />}
+              {onionOn && !playing && !still && <SkinOnion url={`${info.url}?r=${rev}`} W={W} H={H} t={t} fps={FPS} edits={E.edits} />}
               {guides && <FrameGuides W={W} H={H} kind={guides} />}
-              {mode === "live" && <NotasNoQuadro notes={notes} t={t} W={W} H={H} abre={(n) => { setPlaying(false); seek(n.t); showLeft("notes"); }} />}
+              {mode === "live" && <NotesInFrame notes={notes} t={t} W={W} H={H} openIt={(n) => { setPlaying(false); seek(n.t); showLeft("notes"); }} />}
               {editOn && (() => { const f = loose.find((x) => Math.abs(x.t - t) < 0.02); return f ? <LooseBoxes W={W} H={H} boxes={f.loose} /> : null; })()}
               {mode === "note" && <NoteLayer W={W} H={H} t={t} range={range} fps={FPS} cancel={() => setMode("live")} save={async (p: Json) => { setBusy({ label: tx("Saving the note"), p: 0.5 }); try { await tool("hub_note_add", { film: id, ...p }); setMode("live"); setRange(null); load(); } catch (e: any) { say(e.message); } setBusy(null); }} />}
-              {editOn && !torto && <ElementOverlay boxes={boxes.filter((b) => !E.edits[b.id]?.deleted)} E={E} sel={selEl} setSel={(x) => { setSelEl(x); if (x) { setSel2d(""); setMulti([]); setSide("props"); } else select([]); }} t={t} W={W} H={H} L={L} onMenu={(eid, x, y) => setMenu({ x, y, id: eid, kind: "el" })} ima={snapOn} guias={guias} say={say} />}
-              {reguasOn && <Reguas W={W} H={H} escala={viewScale} guias={guias} setGuias={setGuias} />}
-              {editOn && !torto && <LayerOverlay L={L} t={t} sel={sel2d} setSel={(x) => { setSel2d(x); if (x) { setSelEl(""); setSide("props"); } }} multi={chosen} setMulti={setMulti} W={W} H={H} passThrough pathFor={pathFor} snap={snapOn} others={boxes} onMenu={(x, y, lid) => setMenu({ x, y, id: lid })} view={viewScale} />}
+              {editOn && !tilted && <ElementOverlay boxes={boxes.filter((b) => !E.edits[b.id]?.deleted)} E={E} sel={selEl} setSel={(x) => { setSelEl(x); if (x) { setSel2d(""); setMulti([]); setSide("props"); } else select([]); }} t={t} W={W} H={H} L={L} onMenu={(eid, x, y) => setMenu({ x, y, id: eid, kind: "el" })} snap={snapOn} guideLines={guideLines} say={say} />}
+              {rulersOn && <Rulers W={W} H={H} scale={viewScale} guideLines={guideLines} setGuideLines={setGuideLines} />}
+              {editOn && !tilted && <LayerOverlay L={L} t={t} sel={sel2d} setSel={(x) => { setSel2d(x); if (x) { setSelEl(""); setSide("props"); } }} multi={chosen} setMulti={setMulti} W={W} H={H} passThrough pathFor={pathFor} snap={snapOn} others={boxes} onMenu={(x, y, lid) => setMenu({ x, y, id: lid })} view={viewScale} />}
               {mode === "check" && <CheckLayer notes={toCheck} seek={seek} update={async (n: Json, p: Json) => { await tool("hub_note_update", { film: id, id: n.id, ...p }); load(); }} done={() => setMode("live")} />}
             </>
           )}
@@ -1509,9 +1509,9 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         {!ready && !watch && <div className="muted" style={{ fontSize: 12 }}>{pageErr ? <span className="err">{pageErr}</span> : tx("Loading the page")}</div>}
         {ready && pageErr && <div className="err" style={{ fontSize: 12 }}>{pageErr}</div>}
         {still && <PageBar pages={PAGES} page={Math.min(PAGES - 1, Math.floor(t))} go={(i) => { setPlaying(false); seek(i + 0.5); }} design={id} say={say} busy={!!busy} />}
-        {cpt ? <div className="ws-vista">{tpNota}<span className="tl-sep" />{tpPilula}</div> : <div className="transport">{!still && tpTocar}{tpNota}{tpVista}</div>}
+        {cpt ? <div className="ws-view">{tpNote}<span className="tl-sep" />{tpPill}</div> : <div className="transport">{!still && tpPlay}{tpNote}{tpView}</div>}
         {board && !watch && info && <div className={cpt ? "ws-board" : undefined} style={cpt ? undefined : { display: "contents" }}>{cpt && <button className="btn icon sm ghost ws-board-x" title={tx("Close the thumbnails (B)")} onClick={() => setBoard(false)}><X /></button>}<Storyboard url={info.url} rev={rev} lang={viewLang?.code || ""} W={W} H={H} dur={DUR} scenes={scenesRef.current} t={t} seek={(x) => { setPlaying(false); seek(x); }} /></div>}
-        {quadros.fonte}
+        {frames.font}
         {keysOpen && <Shortcuts close={() => setKeysOpen(false)} />}
         {info.audio && <audio ref={audio} src={fileUrl(info.audio, audioV)} preload="auto" />}
       </div>
@@ -1523,11 +1523,11 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
           {SIDE_TABS.map(([k, l, I]) => <button key={k} className={`prail-b ${side === k ? "on" : ""}`} title={l} onClick={() => showSide(k)}><I /></button>)}
         </div>
       )}
-      <div ref={edR} className={`ed-right${flutR ? " ws-solto" : ""}${pilha ? " ws-pilha-r" : ""}`} style={{ padding: 0, gap: 0, overflow: "hidden", display: pane.r ? undefined : "none", ...(flutR ? doca.estilo("dir") : {}) }}>
-        {flutR && <BarraSolta lado="dir" nome={tx("Right panel")} doca={doca} painel={() => edR.current} />}
+      <div ref={edR} className={`ed-right${floatR ? " ws-floating" : ""}${stack ? " ws-stack-r" : ""}`} style={{ padding: 0, gap: 0, overflow: "hidden", display: pane.r ? undefined : "none", ...(floatR ? dock.style("dir") : {}) }}>
+        {floatR && <BarLoose side="dir" name={tx("Right panel")} dock={dock} panel={() => edR.current} />}
         <div className="tabs side-tabs">
-          {!vert && !foco && !flutR && <button className="tabs-x" title={tx("Let this panel float over the editor (the frame gets its room)")} onClick={() => doca.solta("dir")}><PictureInPicture2 /></button>}
-          {!vert && !foco && !flutR && pane.l && <button className={`tabs-x${pilha ? " on" : ""}`} title={pilha ? tx("Put the left panel back on the left") : tx("Stack the panels on the right (the frame gets the left column)")} onClick={doca.pilha}><PanelsRightBottom /></button>}
+          {!vert && !expanded && !floatR && <button className="tabs-x" title={tx("Let this panel float over the editor (the frame gets its room)")} onClick={() => dock.loose("dir")}><PictureInPicture2 /></button>}
+          {!vert && !expanded && !floatR && pane.l && <button className={`tabs-x${stack ? " on" : ""}`} title={stack ? tx("Put the left panel back on the left") : tx("Stack the panels on the right (the frame gets the left column)")} onClick={dock.stack}><PanelsRightBottom /></button>}
           <button className="tabs-x" title={tx("Hide the right panel (Ctrl+\\ hides both)")} onClick={() => flip("r")}><PanelRightClose /></button>
           {SIDE_TABS.map(([k, l, I]) => (
             <button key={k} className={side === k ? "on" : ""} title={l} onClick={() => setSide(k)}><I className="tab-i" /><span className="tab-l">{l}</span></button>
@@ -1538,28 +1538,28 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         {side === "exports" && still && <ExportsPanel design={id} rev={exportRev} say={say} />}
         {side === "langs" && <LangsPanel film={id} reg={reg} scanning={scanning} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} view={viewLang} setView={setViewLang} run={run} copy={copy} />}
         {side === "ai" && <FilmAssistant id={id} dir={info.dir} t={t} fps={FPS} sel={selEl} run={run} busy={!!busy} say={say} />}
-        {side === "sound" && <Misturador clips={clips} sound={somCfg} t={t} tocando={playing} mudaClips={saveClips} dur={DUR} seek={(x) => { setPlaying(false); seek(x); }} set={saveSom} igualar={async () => {
+        {side === "sound" && <Mixer clips={clips} sound={soundCfg} t={t} playing={playing} modifyClips={saveClips} dur={DUR} seek={(x) => { setPlaying(false); seek(x); }} set={saveSound} match={async () => {
           // every sound with a kind to its kind's target
-          const novos = await Promise.all(clips.map(async (c) => { const g = await ganhoIgual(c, somCfg); return g == null || Math.abs(g - (c.gain || 0)) < 0.1 ? c : { ...c, gain: g }; }));
-          const n = novos.filter((c, i) => c !== clips[i]).length;
-          if (n) saveClips(novos);
+          const added = await Promise.all(clips.map(async (c) => { const g = await gainEqual(c, soundCfg); return g == null || Math.abs(g - (c.gain || 0)) < 0.1 ? c : { ...c, gain: g }; }));
+          const n = added.filter((c, i) => c !== clips[i]).length;
+          if (n) saveClips(added);
           say(n ? tx("{0} sounds brought to the target of their kind", n) : tx("All the sounds are already at their target"));
         }} />}
-        {side === "sound" && (() => { const k = clips.findIndex((c, i) => `c:${c.id || i}` === selTrack); return k >= 0 ? <SomEssencial clip={clips[k]} clips={clips} sound={somCfg} change={(p) => saveClips(clips.map((x, i) => (i === k ? { ...x, ...p } : x)))} /> : null; })()}
-        {side === "sound" && (() => { const k = clips.findIndex((c, i) => `c:${c.id || i}` === selTrack); return k >= 0 && tipoDe(clips[k]) === "fala" ? <VozPronta key={clips[k].id || k} clip={clips[k]} k={k} clips={clips} save={saveClips} seek={(x) => { setPlaying(false); seek(x); }} play={() => setPlaying(true)} say={say} /> : null; })()}
-        {side === "sound" && <RelatorioSom film={id} latest={latest} say={say} />}
+        {side === "sound" && (() => { const k = clips.findIndex((c, i) => `c:${c.id || i}` === selTrack); return k >= 0 ? <SoundEssential clip={clips[k]} clips={clips} sound={soundCfg} change={(p) => saveClips(clips.map((x, i) => (i === k ? { ...x, ...p } : x)))} /> : null; })()}
+        {side === "sound" && (() => { const k = clips.findIndex((c, i) => `c:${c.id || i}` === selTrack); return k >= 0 && kindOf(clips[k]) === "voice" ? <VoiceReady key={clips[k].id || k} clip={clips[k]} k={k} clips={clips} save={saveClips} seek={(x) => { setPlaying(false); seek(x); }} play={() => setPlaying(true)} say={say} /> : null; })()}
+        {side === "sound" && <ReportSound film={id} latest={latest} say={say} />}
         {side === "sound" && <SoundPanel film={id} t={t} range={range} say={say} rev={audioV} sel={selTrack.startsWith("c:") ? selTrack.slice(2) : ""} seek={(x) => { setPlaying(false); seek(x); }} onApplied={() => { setAudioV(Date.now()); load(); }} />}
         {side === "props" && chosen.length > 1 && <MultiInspector L={L} ids={chosen} t={t} W={W} H={H} dur={DUR} select={(ids) => select(ids)} />}
         {side === "props" && chosen.length <= 1 && one && <LayerInspector L={L} id={one.id} t={t} W={W} H={H} dur={DUR} seek={(x) => { setPlaying(false); seek(x); }} pathFor={pathFor} setPathFor={setPathFor} puppetInfo={puppetInfo} onLipsync={lip} say={say} select={(ids) => select(ids)} />}
-        {side === "props" && !one && selEl && <ElementPanel id={selEl} box={boxes.find((b) => b.id === selEl)} reg={reg.find((r) => r.id === selEl)} todos={reg.filter((r) => !r.id.includes("~")).map((r) => ({ id: r.id, label: r.label || r.id }))} caixaDe={(i) => boxes.find((b) => b.id === i)} E={E} t={t} W={W} H={H} close={() => setSelEl("")} seek={(x) => { setPlaying(false); seek(x); }} />}
+        {side === "props" && !one && selEl && <ElementPanel id={selEl} box={boxes.find((b) => b.id === selEl)} reg={reg.find((r) => r.id === selEl)} all={reg.filter((r) => !r.id.includes("~")).map((r) => ({ id: r.id, label: r.label || r.id }))} boxOf={(i) => boxes.find((b) => b.id === i)} E={E} t={t} W={W} H={H} close={() => setSelEl("")} seek={(x) => { setPlaying(false); seek(x); }} />}
         {side === "props" && !one && selEl && (() => {
           const b = boxes.find((x) => x.id === selEl);
           if (b?.kind === "puppet") return <PuppetFields info={win()?.KE_PUPPET?.(b.puppet) || null} params={E.edits[selEl]?.params ?? b.params ?? {}} states={E.edits[selEl]?.states ?? b.states ?? []} localT={b.pt ?? 0} onParams={(params) => E.set(selEl, { params })} onStates={(states) => E.set(selEl, { states })} onLipsync={lip} />;
           return <button className="btn sm" onClick={() => navigator.clipboard.writeText(tx("In the film \"{0}\" in Linnea, turn the element \"{1}\" (id {2}) into a puppet: save its drawing code to the library with puppet_save (things that may change, like colour or text, become params; if it animates, make it a rich puppet with states), draw it in the film with KE.puppet, keep the current edits, then hub_live.", id, b?.label || selEl, selEl)).then(() => say(tx("Message for Claude copied")))}>{tx("Have Claude make it a puppet")}</button>;
         })()}
-        {side === "props" && !one && !selEl && !still && <FilmeResumo info={info} W={W} H={H} fps={FPS} duracao={DUR} cenas={scenesRef.current.length} elementos={reg.filter((r) => !r.id.includes("~")).length} camadas={L.items.length}
-          clips={clips} notas={openNotes.length} versao={latest} fundo={() => { try { const c = win()?.document.querySelector("canvas") as HTMLCanvasElement | null; const x = c?.getContext("2d"); if (!x) return ""; const d = x.getImageData(2, 2, 1, 1).data; return "#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase(); } catch { return ""; } }}
-          dicas={<div className="kv tips">
+        {side === "props" && !one && !selEl && !still && <FilmSummary info={info} W={W} H={H} fps={FPS} duration={DUR} scenes={scenesRef.current.length} elements={reg.filter((r) => !r.id.includes("~")).length} layers={L.items.length}
+          clips={clips} notes={openNotes.length} version={latest} background={() => { try { const c = win()?.document.querySelector("canvas") as HTMLCanvasElement | null; const x = c?.getContext("2d"); if (!x) return ""; const d = x.getImageData(2, 2, 1, 1).data; return "#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase(); } catch { return ""; } }}
+          hints={<div className="kv tips">
               <span className="kbd">A</span><span>{tx("Add a title, shape, picture or puppet")}</span>
               <span className="kbd">Shift</span><span>{tx("Click to select several")}</span>
               <span className="kbd">S</span><span>{tx("Split the selected layer at the playhead")}</span>
@@ -1597,39 +1597,39 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         </div>
       </div>
 
-      <div className={`dock${(vert || medOn) && info.audio && pane.tl ? " ws-com-med" : ""}`}>
-        {vert && <Ferramentas atual={mode === "note" ? "nota" : ferr} pega={(f) => ferrAct.current(f)} vars={ferrVar} pegaVar={(f, k) => { setFerrVar({ ...ferrVar, [f]: k }); setTimeout(() => ferrAct.current(f)); }} />}
-        <FilmTimeline key={"tl" + tlKey} beats={beats?.times || []} markers={markers} setMarkers={setMarkers} dur={DUR} fps={FPS} t={t} seek={(x: number) => { setPlaying(false); seek(x); ouvir(x); }} scenes={scenes.length ? scenes : info.scenes || []} notes={notes} range={range} setRange={setRange} changed={latest?.changedRanges || []} trechos={trechos} chunkSec={info.chunk_frames / FPS} lanes={lanes}
-          abas={!still && <span className="seg ws-tl-abas">{([["tl", tx("Timeline")], ["mov", tx("Motion editor")]] as const).map(([k, l]) => <button key={k} className={abaTl === k ? "on" : ""} title={k === "mov" ? tx("Motion editor: the keys of the chosen element as curves") : tx("Timeline")} onClick={() => { setAbaTl(k); if (!pane.tl) flip("tl"); }}>{l}</button>)}</span>}
-          troca={!still && abaTl === "mov" ? (() => {
+      <div className={`dock${(vert || meterOn) && info.audio && pane.tl ? " ws-with-meter" : ""}`}>
+        {vert && <Tools current={mode === "note" ? "note" : currentTool} get={(f) => toolAct.current(f)} vars={toolVar} getVar={(f, k) => { setToolVar({ ...toolVar, [f]: k }); setTimeout(() => toolAct.current(f)); }} />}
+        <FilmTimeline key={"tl" + tlKey} beats={beats?.times || []} markers={markers} setMarkers={setMarkers} dur={DUR} fps={FPS} t={t} seek={(x: number) => { setPlaying(false); seek(x); listen(x); }} scenes={scenes.length ? scenes : info.scenes || []} notes={notes} range={range} setRange={setRange} changed={latest?.changedRanges || []} chunks={chunks} chunkSec={info.chunk_frames / FPS} lanes={lanes}
+          tabs={!still && <span className="seg ws-tl-tabs">{([["tl", tx("Timeline")], ["mov", tx("Motion editor")]] as const).map(([k, l]) => <button key={k} className={tabTl === k ? "on" : ""} title={k === "mov" ? tx("Motion editor: the keys of the chosen element as curves") : tx("Timeline")} onClick={() => { setTabTl(k); if (!pane.tl) flip("tl"); }}>{l}</button>)}</span>}
+          swap={!still && tabTl === "mov" ? (() => {
             // a layer in the motion editor: its x / y are the editor's X / Y (dx / dy), and back
-            const camada = !selEl && chosen.length === 1 ? L.items.find((x: Json) => x.id === chosen[0]) : null;
-            if (camada) {
+            const layer = !selEl && chosen.length === 1 ? L.items.find((x: Json) => x.id === chosen[0]) : null;
+            if (layer) {
               const ida = (k: Json) => { const { x, y, ...o } = k; return { ...o, ...(x !== undefined ? { dx: x } : {}), ...(y !== undefined ? { dy: y } : {}) }; };
-              const volta = (k: Json) => { const { dx, dy, ...o } = k; return { ...o, ...(dx !== undefined ? { x: dx } : {}), ...(dy !== undefined ? { y: dy } : {}) }; };
-              const eL: Json = { dx: camada.x || 0, dy: camada.y || 0, rot: camada.rot, scale: camada.scale, opacity: camada.opacity, keys: camada.keys?.length ? camada.keys.map(ida) : undefined };
+              const goBack = (k: Json) => { const { dx, dy, ...o } = k; return { ...o, ...(dx !== undefined ? { x: dx } : {}), ...(dy !== undefined ? { y: dy } : {}) }; };
+              const eL: Json = { dx: layer.x || 0, dy: layer.y || 0, rot: layer.rot, scale: layer.scale, opacity: layer.opacity, keys: layer.keys?.length ? layer.keys.map(ida) : undefined };
               const comp = (p: Json) => {
-                const q: Json = { ...camada };
+                const q: Json = { ...layer };
                 for (const [k, v] of Object.entries(p)) {
-                  if (k === "keys") { if (v && (v as Json[]).length) q.keys = (v as Json[]).map(volta); else delete q.keys; continue; }
+                  if (k === "keys") { if (v && (v as Json[]).length) q.keys = (v as Json[]).map(goBack); else delete q.keys; continue; }
                   const kk = k === "dx" ? "x" : k === "dy" ? "y" : k;
                   if (v === undefined) { if (kk === "x" || kk === "y") q[kk] = 0; else delete q[kk]; } else q[kk] = v;
                 }
                 return q;
               };
-              return <EditorMovimento id={camada.id} label={camada.label || camada.text || camada.kind} e={eL}
-                set={(p) => L.update(L.items.map((x: Json) => (x.id === camada.id ? comp(p) : x)))}
-                preview={(keys) => L.preview(L.items.map((x: Json) => (x.id === camada.id ? comp({ keys }) : x)))} t={t} seek={(x) => { setPlaying(false); seek(x); }}
-                t0={camada.t0 ?? 0} t1={camada.t1 ?? 0} dur={DUR} fps={FPS} />;
+              return <EditorMotion id={layer.id} label={layer.label || layer.text || layer.kind} e={eL}
+                set={(p) => L.update(L.items.map((x: Json) => (x.id === layer.id ? comp(p) : x)))}
+                preview={(keys) => L.preview(L.items.map((x: Json) => (x.id === layer.id ? comp({ keys }) : x)))} t={t} seek={(x) => { setPlaying(false); seek(x); }}
+                t0={layer.t0 ?? 0} t1={layer.t1 ?? 0} dur={DUR} fps={FPS} />;
             }
             const r = reg.find((x) => x.id === selEl); const e = E.edits[selEl] || {};
-            return <EditorMovimento id={selEl} label={boxes.find((b) => b.id === selEl)?.label || r?.label || selEl} e={e} set={(p) => E.set(selEl, p)}
+            return <EditorMotion id={selEl} label={boxes.find((b) => b.id === selEl)?.label || r?.label || selEl} e={e} set={(p) => E.set(selEl, p)}
               preview={(keys) => { E.preview({ ...E.edits, [selEl]: { ...e, keys } }); }} t={t} seek={(x) => { setPlaying(false); seek(x); }}
               t0={e.t0 ?? r?.t0 ?? 0} t1={e.t1 ?? r?.t1 ?? 0} dur={DUR} fps={FPS} />; })() : null}
           playing={playing} snapOn={snapOn} setSnapOn={setSnapOn} open={pane.tl} setOpen={() => flip("tl")}
-          quadros={still ? null : { shots: quadros.shots, working: quadros.working, modo: modoQ, setModo: setModoQ, W, H }}
+          frames={still ? null : { shots: frames.shots, working: frames.working, mode: modeQ, setMode: setModeQ, W, H }}
           groupActs={{
-            ...acoesDosGrupos(lanes, E.edits, E.update, (ids, hidden) => { if (hidden && !window.confirm(tx("Delete all {0} elements? They leave the picture and the lists; the code is not touched, and Layers › Deleted brings them back.", ids.length))) return; E.update(hideThenDeleteEls(E.edits, ids).edits); }),
+            ...actionsOfGroups(lanes, E.edits, E.update, (ids, hidden) => { if (hidden && !window.confirm(tx("Delete all {0} elements? They leave the picture and the lists; the code is not touched, and Layers › Deleted brings them back.", ids.length))) return; E.update(hideThenDeleteEls(E.edits, ids).edits); }),
             elements: (() => { const ids = reg.filter((r) => !E.edits[r.id]?.deleted).map((r) => r.id); const hidden = ids.length > 0 && ids.every((x) => E.edits[x]?.hidden);
               return { hidden, eye: () => E.update({ ...E.edits, ...Object.fromEntries(ids.map((x) => [x, { ...(E.edits[x] || {}), hidden: !hidden }])) }),
                 trash: () => { if (hidden && !window.confirm(tx("Delete all {0} elements? They leave the picture and the lists; the code is not touched, and Layers › Deleted brings them back.", ids.length))) return; E.update(hideThenDeleteEls(E.edits, ids).edits); } }; })(),
@@ -1638,7 +1638,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
                 trash: () => { if (hidden && !window.confirm(tx("Delete all {0} layers? (Ctrl+Z brings them back)", ids.length))) return; const r = hideThenRemove(L.items, ids); L.update(r.items); if (r.removed) select([]); } }; })(),
           }}
           tools={<>
-            {cpt && <>{tpTocar}<span className="tl-sep" /></>}
+            {cpt && <>{tpPlay}<span className="tl-sep" /></>}
             <button className="btn sm ghost" title={tx("Split the selected layer at the playhead (S)")} disabled={!one || t <= one.t0 || t >= one.t1} onClick={() => { const r = split(L.items, one!.id, t); if (r.id) { L.update(r.items); select([r.id]); } }}><Scissors /><span className="ws-tlb">{tx("Split")}</span></button>
             <button className="btn sm ghost" title={`${tx("Start here")} (Alt+[)`} disabled={!chosen.length} onClick={() => L.update(trim(L.items, chosen, t, "start"))}><ArrowLeftToLine /><span className="ws-tlb">{tx("Start here")}</span></button>
             <button className="btn sm ghost" title={`${tx("End here")} (Alt+])`} disabled={!chosen.length} onClick={() => L.update(trim(L.items, chosen, t, "end"))}><ArrowRightToLine /><span className="ws-tlb">{tx("End here")}</span></button>
@@ -1648,16 +1648,16 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             <span className="tl-sep" />
             <button className="btn sm ghost" title={beats ? tx("{0} BPM: bars snap to the beats. Click to listen again", beats.bpm) : tx("Find the beat of the film's music: the beats show on the ruler, bars snap to them, and layers can be cut on the beat (right-click)")} onClick={findBeats}><MusicIcon /><span className="ws-tlb">{beats ? `${Math.round(beats.bpm)} BPM` : tx("Beats")}</span></button>
             <button className="btn sm ghost" title={tx("Captions from the film's voice, one layer per phrase, word by word")} onClick={captions}><CaptionsIcon /><span className="ws-tlb">{tx("Captions")}</span></button>
-            <button className={`btn sm ${narrar ? "" : "ghost"}`} title={tx("Record the narration from the playhead, with the microphone")} onClick={() => setNarrar(!narrar)}><Mic /><span className="ws-tlb">{tx("Narrate")}</span></button>
-            {!vert && info.audio && <button className={`btn icon sm ${medOn ? "" : "ghost"}`} style={medOn ? { color: "var(--accent)" } : undefined} title={tx("Sound meter (loudness, target {0} LUFS)", -14)} onClick={() => setMedOn(!medOn)}><Gauge /></button>}
+            <button className={`btn sm ${narrate ? "" : "ghost"}`} title={tx("Record the narration from the playhead, with the microphone")} onClick={() => setNarrate(!narrate)}><Mic /><span className="ws-tlb">{tx("Narrate")}</span></button>
+            {!vert && info.audio && <button className={`btn icon sm ${meterOn ? "" : "ghost"}`} style={meterOn ? { color: "var(--accent)" } : undefined} title={tx("Sound meter (loudness, target {0} LUFS)", -14)} onClick={() => setMeterOn(!meterOn)}><Gauge /></button>}
           </>} />
-        {(vert || medOn) && info.audio && pane.tl && <Medidor audio={audio} t={t} playing={playing} />}
+        {(vert || meterOn) && info.audio && pane.tl && <Meter audio={audio} t={t} playing={playing} />}
       </div>
-      <BarraStatus dica={dicaDe({ ferr, mode, escolhido: !!(selEl || chosen.length) })} msg={wsMsg.s ? wsMsg.s + (hist.current.past.length ? " · " + tx("Ctrl+Z undoes") : "") : ""} busy={busy}
+      <BarStatus hint={hintOf({ currentTool, mode, chosen: !!(selEl || chosen.length) })} msg={wsMsg.s ? wsMsg.s + (hist.current.past.length ? " · " + tx("Ctrl+Z undoes") : "") : ""} busy={busy}
         dir={`${tc(t, FPS)} · ${tx("frame")} ${Math.round(t * FPS)} · ${Math.round(viewScale * 100)}% · ${W}×${H}`} info={infoSel()} />
       {menu && <Menu x={menu.x} y={menu.y} items={menu.kind === "el" ? elOps(menu.id) : menu.kind === "sound" ? soundOps(menu.id) : layerOps(chosen.includes(menu.id) ? chosen : [menu.id])} close={() => setMenu(null)} />}
       {palette && <Palette commands={commandsAll} close={() => setPalette(false)} />}
-      {atalhosOn && <EditorAtalhos commands={commandsAll.filter((c) => c.id !== "atalhos")} fechar={() => setAtalhosOn(false)} />}
+      {shortcutsOn && <EditorShortcuts commands={commandsAll.filter((c) => c.id !== "shortcuts")} close={() => setShortcutsOn(false)} />}
     </div>
   );
 }
@@ -1825,19 +1825,19 @@ function FilmAssistant({ id, dir, t, fps, sel, run, busy, say }: Json) {
 
 /** The frame, fitted to the space (zoom 0) or at a set zoom (1 = one frame pixel per screen pixel), scrolling
  *  when it is bigger. Ctrl + wheel zooms around the pointer, the middle button drags it around. */
-function Viewer({ W, H, children, zoom = 0, setZoom, onScale, ferr = "selecao", giro = 0, espelho = false }: { W: number; H: number; children: any; zoom?: number; setZoom?: (z: number) => void; onScale?: (s: number) => void; ferr?: string; giro?: number; espelho?: boolean }) {
+function Viewer({ W, H, children, zoom = 0, setZoom, onScale, currentTool = "selection", turn = 0, mirror = false }: { W: number; H: number; children: any; zoom?: number; setZoom?: (z: number) => void; onScale?: (s: number) => void; currentTool?: string; turn?: number; mirror?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.3);
   // the view can be turned (90° steps) or mirrored, only to look at the picture with fresh eyes
-  const deLado = giro % 180 !== 0;
+  const ofSide = turn % 180 !== 0;
   useEffect(() => {
     const ro = new ResizeObserver((e) => {
       const r = e[0].contentRect;
-      setFit(Math.max(0.05, Math.min(r.width / (deLado ? H : W), r.height / (deLado ? W : H))));
+      setFit(Math.max(0.05, Math.min(r.width / (ofSide ? H : W), r.height / (ofSide ? W : H))));
     });
     if (box.current) ro.observe(box.current);
     return () => ro.disconnect();
-  }, [W, H, deLado]);
+  }, [W, H, ofSide]);
   const s = zoom > 0 ? zoom : fit;
   useEffect(() => onScale?.(s), [s]);
   const anchor = useRef<{ fx: number; fy: number; mx: number; my: number } | null>(null);
@@ -1869,7 +1869,7 @@ function Viewer({ W, H, children, zoom = 0, setZoom, onScale, ferr = "selecao", 
     return () => el.removeEventListener("wheel", wheel);
   });
   const pan = (e: React.PointerEvent) => {
-    if (!(e.button === 1 || (e.button === 0 && ferr === "mao")) || !box.current) return;
+    if (!(e.button === 1 || (e.button === 0 && currentTool === "mao")) || !box.current) return;
     e.preventDefault();
     const el = box.current, x0 = e.clientX, y0 = e.clientY, l0 = el.scrollLeft, t0 = el.scrollTop;
     const mv = (ev: PointerEvent) => { el.scrollLeft = l0 - (ev.clientX - x0); el.scrollTop = t0 - (ev.clientY - y0); };
@@ -1878,14 +1878,14 @@ function Viewer({ W, H, children, zoom = 0, setZoom, onScale, ferr = "selecao", 
     window.addEventListener("pointerup", up);
   };
   return (
-    <div ref={box} className="ws-viewer" onPointerDown={pan} onScroll={onScroll} style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", overflow: zoom > 0 ? "auto" : "hidden", cursor: ferr === "mao" ? "grab" : undefined }}>
-      <div className="ws-giro" style={{ width: (deLado ? H : W) * s, height: (deLado ? W : H) * s, flex: "0 0 auto", margin: "auto", position: "relative" }}>
+    <div ref={box} className="ws-viewer" onPointerDown={pan} onScroll={onScroll} style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", overflow: zoom > 0 ? "auto" : "hidden", cursor: currentTool === "mao" ? "grab" : undefined }}>
+      <div className="ws-turn" style={{ width: (ofSide ? H : W) * s, height: (ofSide ? W : H) * s, flex: "0 0 auto", margin: "auto", position: "relative" }}>
       <div className="monitor" style={{ width: W * s, height: H * s, maxHeight: "none", position: "absolute", left: "50%", top: "50%",
-        transform: `translate(-50%, -50%)${giro ? ` rotate(${giro}deg)` : ""}${espelho ? " scaleX(-1)" : ""}` }}>
+        transform: `translate(-50%, -50%)${turn ? ` rotate(${turn}deg)` : ""}${mirror ? " scaleX(-1)" : ""}` }}>
         <div style={{ width: W, height: H, transform: `scale(${s})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>{children}</div>
         {/* with Hand or Zoom the picture's own clicks rest, so a drag moves the view and a click zooms */}
-        {(ferr === "mao" || ferr === "zoom") && <div className={`ws-ferr-capa ws-ferr-${ferr}`} onPointerDown={(e) => {
-          if (ferr !== "zoom" || e.button !== 0 || !setZoom || !box.current) return;
+        {(currentTool === "mao" || currentTool === "zoom") && <div className={`ws-currentTool-cover ws-currentTool-${currentTool}`} onPointerDown={(e) => {
+          if (currentTool !== "zoom" || e.button !== 0 || !setZoom || !box.current) return;
           e.stopPropagation();
           const el = box.current, r = el.getBoundingClientRect(), m = el.firstElementChild as HTMLElement;
           const mx = e.clientX - r.left, my = e.clientY - r.top;
@@ -1899,17 +1899,17 @@ function Viewer({ W, H, children, zoom = 0, setZoom, onScale, ferr = "selecao", 
 }
 
 /** the notes of this second as numbered pins on the spot they mark; a click opens the list there. */
-function NotasNoQuadro({ notes, t, W, H, abre }: { notes: Json[]; t: number; W: number; H: number; abre: (n: Json) => void }) {
-  const todas = notes.filter((n) => Array.isArray(n.box) && ["open", "claude", "still", "fixed"].includes(n.status)).sort((a, b) => a.t - b.t);
-  const aqui = todas.filter((n) => (n.t1 ? t >= n.t - 0.05 && t <= n.t1 + 0.05 : Math.abs(t - n.t) < 0.6));
-  if (!aqui.length) return null;
+function NotesInFrame({ notes, t, W, H, openIt }: { notes: Json[]; t: number; W: number; H: number; openIt: (n: Json) => void }) {
+  const every = notes.filter((n) => Array.isArray(n.box) && ["open", "claude", "still", "fixed"].includes(n.status)).sort((a, b) => a.t - b.t);
+  const here = every.filter((n) => (n.t1 ? t >= n.t - 0.05 && t <= n.t1 + 0.05 : Math.abs(t - n.t) < 0.6));
+  if (!here.length) return null;
   const ui = Math.max(1, Math.min(W, H) / 540);
-  return <>{aqui.map((n) => {
-    const [x0, y0, x1, y1] = n.box, num = todas.indexOf(n) + 1, cor = n.status === "fixed" ? "#3fcf6a" : "#ff3b30";
+  return <>{here.map((n) => {
+    const [x0, y0, x1, y1] = n.box, num = every.indexOf(n) + 1, color = n.status === "fixed" ? "#3fcf6a" : "#ff3b30";
     return (
-      <div key={n.id} style={{ position: "absolute", left: x0, top: y0, width: Math.max(4, x1 - x0), height: Math.max(4, y1 - y0), border: `${2 * ui}px dashed ${cor}`, borderRadius: 6 * ui, pointerEvents: "none", zIndex: 7 }}>
-        <button className="ws-pino" title={n.text} onPointerDown={(e) => e.stopPropagation()} onClick={() => abre(n)}
-          style={{ position: "absolute", left: -14 * ui, top: -14 * ui, width: 28 * ui, height: 28 * ui, fontSize: 15 * ui, background: cor, pointerEvents: "auto" }}>{num}</button>
+      <div key={n.id} style={{ position: "absolute", left: x0, top: y0, width: Math.max(4, x1 - x0), height: Math.max(4, y1 - y0), border: `${2 * ui}px dashed ${color}`, borderRadius: 6 * ui, pointerEvents: "none", zIndex: 7 }}>
+        <button className="ws-pin" title={n.text} onPointerDown={(e) => e.stopPropagation()} onClick={() => openIt(n)}
+          style={{ position: "absolute", left: -14 * ui, top: -14 * ui, width: 28 * ui, height: 28 * ui, fontSize: 15 * ui, background: color, pointerEvents: "auto" }}>{num}</button>
       </div>
     );
   })}</>;
@@ -2076,25 +2076,25 @@ function NotesList({ notes, fps, seek, update }: Json) {
 function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 1080, H = 1920, win, t = 0, range = null, say = () => {} }: Json) {
   const [open, setOpen] = useState(false);
   // the picture's quality (high, medium, light) and other films in the same queue
-  const [nivel, setNivel] = useState<string>(() => { try { return localStorage.getItem("ws.nivel") || "high"; } catch { return "high"; } });
-  const poeNivel = (v: string) => { setNivel(v); try { localStorage.setItem("ws.nivel", v); } catch { /* private window */ } };
-  const [outros, setOutros] = useState<Json[] | null>(null);
-  const [fila, setFila] = useState<string[]>([]);
-  const abreOutros = () => { if (outros) { setOutros(null); return; } tool("hub_films", {}).then((r: Json) => setOutros((r.films || []).filter((x: Json) => x.id !== film && x.kind !== "design"))).catch(() => setOutros([])); };
-  const gravaFila = async () => {
+  const [level, setLevel] = useState<string>(() => { try { return localStorage.getItem("ws.level") || "high"; } catch { return "high"; } });
+  const poeLevel = (v: string) => { setLevel(v); try { localStorage.setItem("ws.level", v); } catch { /* private window */ } };
+  const [others, setOthers] = useState<Json[] | null>(null);
+  const [queue, setQueue] = useState<string[]>([]);
+  const openOthers = () => { if (others) { setOthers(null); return; } tool("hub_films", {}).then((r: Json) => setOthers((r.films || []).filter((x: Json) => x.id !== film && x.kind !== "design"))).catch(() => setOthers([])); };
+  const recordQueue = async () => {
     setOpen(false);
-    const ids = fila.slice(); setFila([]); setOutros(null);
-    for (const f2 of ids) await run(tx("Whole film: {0}", f2), "hub_render", { film: f2, mode: "full", encoder: enc, level: nivel });
+    const ids = queue.slice(); setQueue([]); setOthers(null);
+    for (const f2 of ids) await run(tx("Whole film: {0}", f2), "hub_render", { film: f2, mode: "full", encoder: enc, level: level });
   };
   // ready outputs (FilmCraft M, N and PhotoCraft's export presets): several sizes one after the other,
   // with the size of each and an estimate of the file
-  const [saidas, setSaidas] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("ws.saidas") || '["reels"]'); } catch { return ["reels"]; } });
-  const marcaSaida = (k: string) => { const n = saidas.includes(k) ? saidas.filter((x) => x !== k) : [...saidas, k]; setSaidas(n); try { localStorage.setItem("ws.saidas", JSON.stringify(n)); } catch { /* private window */ } };
-  const gravaSaidas = async () => {
+  const [outputs, setOutputs] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("ws.outputs") || '["reels"]'); } catch { return ["reels"]; } });
+  const flagOutput = (k: string) => { const n = outputs.includes(k) ? outputs.filter((x) => x !== k) : [...outputs, k]; setOutputs(n); try { localStorage.setItem("ws.outputs", JSON.stringify(n)); } catch { /* private window */ } };
+  const recordOutputs = async () => {
     setOpen(false);
-    for (const k of SAIDAS.filter((x) => saidas.includes(x[0]))) {
-      const [, nome, sc, nv] = k;
-      await run(`${tx(nome)}${lang ? ` (${lang})` : ""}`, "hub_render", { mode: "full", encoder: enc, level: nv, ...(sc !== 1 ? { scale: sc } : {}), ...(lang ? { lang } : {}) });
+    for (const k of OUTPUTS.filter((x) => outputs.includes(x[0]))) {
+      const [, name, sc, nv] = k;
+      await run(`${tx(name)}${lang ? ` (${lang})` : ""}`, "hub_render", { mode: "full", encoder: enc, level: nv, ...(sc !== 1 ? { scale: sc } : {}), ...(lang ? { lang } : {}) });
     }
   };
   const [enc, setEnc] = useState("auto");
@@ -2102,7 +2102,7 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
   const go = (mode: string) => {
     setOpen(false);
     const label = mode === "preview" ? tx("Preview render") : mode === "partial" ? tx("Changed chunks") : tx("Full render");
-    run(lang ? `${label} (${lang})` : label, "hub_render", { mode, encoder: enc, ...(mode === "full" ? { level: nivel } : {}), ...(mode === "full" && scale !== 1 ? { scale } : {}), ...(lang ? { lang } : {}) });
+    run(lang ? `${label} (${lang})` : label, "hub_render", { mode, encoder: enc, ...(mode === "full" ? { level: level } : {}), ...(mode === "full" && scale !== 1 ? { scale } : {}), ...(lang ? { lang } : {}) });
   };
   return (
     <div style={{ position: "relative" }}>
@@ -2116,25 +2116,25 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
           <div className="grid2" style={{ padding: 8 }}>
             <div className="field"><label>{tx("Encoder")}</label><select className="select" value={enc} onChange={(e) => setEnc(e.target.value)}><option value="auto">{tx("Automatic")}</option><option value="nvenc">NVIDIA (NVENC)</option><option value="amf">AMD (AMF)</option><option value="qsv">Intel (QSV)</option><option value="x264">{tx("CPU (x264)")}</option></select></div>
             <div className="field"><label>{tx("Size (whole film)")}</label><select className="select" value={scale} onChange={(e) => setScale(+e.target.value)}><option value={1}>%100</option><option value={0.75}>%75</option><option value={0.5}>%50</option></select></div>
-            <div className="field"><label>{tx("Quality (whole film)")}</label><select className="select" value={nivel} onChange={(e) => poeNivel(e.target.value)}>{NIVEIS.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select></div>
+            <div className="field"><label>{tx("Quality (whole film)")}</label><select className="select" value={level} onChange={(e) => poeLevel(e.target.value)}>{LEVELS.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select></div>
           </div>
-          <div className="ws-saidas">
+          <div className="ws-outputs">
             <b>{tx("Ready outputs")}</b>
-            {SAIDAS.map(([k2, nome, sc, nv]) => (
-              <label key={k2}><input type="checkbox" checked={saidas.includes(k2)} onChange={() => marcaSaida(k2)} />
-                <span className="grow">{tx(nome)}</span><span className="muted num">{Math.round(W * sc)}×{Math.round(H * sc)} · {tx(NIVEL_CURTO[nv])} · ~{Math.max(1, Math.round((dur * 9 * sc * sc * NIVEL_MB[nv]) / 8))} MB</span></label>
+            {OUTPUTS.map(([k2, name, sc, nv]) => (
+              <label key={k2}><input type="checkbox" checked={outputs.includes(k2)} onChange={() => flagOutput(k2)} />
+                <span className="grow">{tx(name)}</span><span className="muted num">{Math.round(W * sc)}×{Math.round(H * sc)} · {tx(LEVEL_SHORT[nv])} · ~{Math.max(1, Math.round((dur * 9 * sc * sc * LEVEL_MB[nv]) / 8))} MB</span></label>
             ))}
-            <button className="btn sm" disabled={!saidas.length} onClick={gravaSaidas}>{tx("Render the chosen ones ({0}), one after the other", saidas.length)}</button>
+            <button className="btn sm" disabled={!outputs.length} onClick={recordOutputs}>{tx("Render the chosen ones ({0}), one after the other", outputs.length)}</button>
           </div>
-          <SaidasLeves film={film} latest={latest} run={run} win={win} t={t} range={range} dur={dur} say={say} fecha={() => setOpen(false)} />
-          <div className="ws-saidas">
-            <button className="btn sm ghost" onClick={abreOutros}>{outros ? tx("Hide the other films") : tx("Other films in the queue…")}</button>
-            {outros && (!outros.length ? <span className="muted">{tx("No other films")}</span> : <>
-              <div className="ws-fila">{outros.map((x) => (
-                <label key={x.id}><input type="checkbox" checked={fila.includes(x.id)} onChange={() => setFila(fila.includes(x.id) ? fila.filter((y) => y !== x.id) : [...fila, x.id])} />
+          <OutputsLight film={film} latest={latest} run={run} win={win} t={t} range={range} dur={dur} say={say} dismiss={() => setOpen(false)} />
+          <div className="ws-outputs">
+            <button className="btn sm ghost" onClick={openOthers}>{others ? tx("Hide the other films") : tx("Other films in the queue…")}</button>
+            {others && (!others.length ? <span className="muted">{tx("No other films")}</span> : <>
+              <div className="ws-queue">{others.map((x) => (
+                <label key={x.id}><input type="checkbox" checked={queue.includes(x.id)} onChange={() => setQueue(queue.includes(x.id) ? queue.filter((y) => y !== x.id) : [...queue, x.id])} />
                   <span className="grow">{x.title || x.id}</span><span className="muted num">{x.dur ? `${Math.round(x.dur)} s` : ""}</span></label>
               ))}</div>
-              <button className="btn sm" disabled={!fila.length} onClick={gravaFila}>{tx("Render these {0} films, whole, one after the other", fila.length)}</button>
+              <button className="btn sm" disabled={!queue.length} onClick={recordQueue}>{tx("Render these {0} films, whole, one after the other", queue.length)}</button>
             </>)}
           </div>
         </div>
@@ -2206,11 +2206,11 @@ function VersionPlayer({ v, onTime, close, note }: Json) {
 }
 
 /** [id, name, scale, quality level (block 1)] */
-const SAIDAS: [string, string, number, string][] = [["reels", "Reels, TikTok and Shorts", 1, "high"], ["youtube", "YouTube (best picture)", 1, "high"], ["whats", "WhatsApp and Status", 0.75, "medium"], ["leve", "Light, for the phone", 0.5, "light"]];
-const NIVEIS: [string, string][] = [["high", "High"], ["medium", "Medium (smaller file)"], ["light", "Light (smallest file)"]];
+const OUTPUTS: [string, string, number, string][] = [["reels", "Reels, TikTok and Shorts", 1, "high"], ["youtube", "YouTube (best picture)", 1, "high"], ["whats", "WhatsApp and Status", 0.75, "medium"], ["light", "Light, for the phone", 0.5, "light"]];
+const LEVELS: [string, string][] = [["high", "High"], ["medium", "Medium (smaller file)"], ["light", "Light (smallest file)"]];
 /** about how much of the high-quality file each level makes */
-const NIVEL_MB: Record<string, number> = { high: 1, medium: 0.6, light: 0.35 };
-const NIVEL_CURTO: Record<string, string> = { high: "High", medium: "Medium", light: "Light file" };
+const LEVEL_MB: Record<string, number> = { high: 1, medium: 0.6, light: 0.35 };
+const LEVEL_SHORT: Record<string, string> = { high: "High", medium: "Medium", light: "Light file" };
 // the names column of the timeline is a state of FilmTimeline now (it can be widened)
 /** The film's timeline: ruler, render chunks, scenes, notes and one lane per layer, grouped and foldable.
  *  Ctrl + wheel zooms around the pointer, Shift + wheel (or a trackpad swipe) scrolls; bars snap. */
@@ -2235,16 +2235,16 @@ function MarkerFlag({ m, X, at, fps, seek, change, remove }: Json) {
   return (
     <>
       {m.dur ? <span className="tl-mark-int" style={{ left: X(m.t), width: Math.max(2, X(m.t + m.dur) - X(m.t)), ["--mc" as any]: MARKER_COLORS[m.color] || MARKER_COLORS.blue }} /> : null}
-      <span className={`tl-mark${m.tipo === "capitulo" ? " cap" : ""}`} style={{ left: X(m.t), ["--mc" as any]: MARKER_COLORS[m.color] || MARKER_COLORS.blue }} title={`${m.tipo === "capitulo" ? tx("Chapter") : tx("Marker")}${m.name ? ": " + m.name : ""} · ${tc(m.t, fps)}${m.dur ? ` → ${tc(m.t + m.dur, fps)}` : ""}${m.nota ? "\n" + m.nota : ""}\n${tx("Drag to move, double-click to name, right-click for more")}`}
+      <span className={`tl-mark${m.kind === "chapter" ? " cap" : ""}`} style={{ left: X(m.t), ["--mc" as any]: MARKER_COLORS[m.color] || MARKER_COLORS.blue }} title={`${m.kind === "chapter" ? tx("Chapter") : tx("Marker")}${m.name ? ": " + m.name : ""} · ${tc(m.t, fps)}${m.dur ? ` → ${tc(m.t + m.dur, fps)}` : ""}${m.note ? "\n" + m.note : ""}\n${tx("Drag to move, double-click to name, right-click for more")}`}
         onMouseDown={down} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); }}>{m.name ? <b>{m.name}</b> : null}</span>
       {menu && <Menu x={menu.x} y={menu.y} close={() => setMenu(null)} items={[
         { label: tx("Name…"), run: () => { const name = window.prompt(tx("Marker name"), m.name || ""); if (name !== null) change({ ...m, name: name.trim() || undefined }); } },
         "-",
         ...Object.keys(MARKER_COLORS).map((c) => ({ label: (m.color === c ? "✓ " : "") + tx(c[0].toUpperCase() + c.slice(1)), run: () => change({ ...m, color: c }) })),
         "-",
-        { label: (m.tipo === "capitulo" ? "✓ " : "") + tx("Chapter"), run: () => change({ ...m, tipo: m.tipo === "capitulo" ? undefined : "capitulo" }) },
+        { label: (m.kind === "chapter" ? "✓ " : "") + tx("Chapter"), run: () => change({ ...m, kind: m.kind === "chapter" ? undefined : "chapter" }) },
         ...(m.dur ? [{ label: tx("Only the point (no range)"), run: () => { const { dur: _d, ...rest } = m; change(rest); } }] : []),
-        { label: tx("Comment…"), run: () => { const n = window.prompt(tx("A comment on this marker"), m.nota || ""); if (n !== null) change({ ...m, nota: n.trim() || undefined }); } },
+        { label: tx("Comment…"), run: () => { const n = window.prompt(tx("A comment on this marker"), m.note || ""); if (n !== null) change({ ...m, note: n.trim() || undefined }); } },
         "-",
         { label: tx("Remove the marker"), run: remove },
       ]} />}
@@ -2252,9 +2252,9 @@ function MarkerFlag({ m, X, at, fps, seek, change, remove }: Json) {
   );
 }
 
-function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, seek, scenes, notes, range, setRange, changed, trechos = [], chunkSec, lanes, playing, snapOn, setSnapOn, tools, open = true, setOpen, groupActs, abas, troca, quadros }: Json) {
+function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, seek, scenes, notes, range, setRange, changed, chunks = [], chunkSec, lanes, playing, snapOn, setSnapOn, tools, open = true, setOpen, groupActs, tabs, swap, frames }: Json) {
   // with pictures on, the Scenes row grows and everything under it moves down by QH
-  const QH = quadros?.modo ? ALTURA_Q : 0;
+  const QH = frames?.mode ? HEIGHT_Q : 0;
   const box = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
@@ -2264,8 +2264,8 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
   const [hover, setHover] = useState<number | null>(null);
   // the timeline's height: drag its top edge
   // on a short screen the timeline starts lower, so the frame gets the room (drag the edge to change it)
-  const tlPadrao = Math.round(Math.max(170, Math.min(260, window.innerHeight * 0.25)));
-  const [tlH, setTlH] = useState(() => { try { return +(localStorage.getItem("linnea.tlh") || 0) || tlPadrao; } catch { return tlPadrao; } });
+  const tlDefault = Math.round(Math.max(170, Math.min(260, window.innerHeight * 0.25)));
+  const [tlH, setTlH] = useState(() => { try { return +(localStorage.getItem("linnea.tlh") || 0) || tlDefault; } catch { return tlDefault; } });
   useEffect(() => { try { localStorage.setItem("linnea.tlh", String(Math.round(tlH))); } catch { /* private window */ } }, [tlH]);
   const resize = (e: React.PointerEvent) => {
     const y0 = e.clientY, h0 = tlH;
@@ -2278,14 +2278,14 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
   const [shut, setShut] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("linnea.tlshut") || "{}"); } catch { return {}; } });
   // the names column widens by dragging its edge (kept on this computer), and an
   // element opens with its arrow to show, under it, each value that has keys (X, Y, Scale, Angle, Opacity)
-  const cabeca = (v: number) => Math.max(120, Math.min(420, Math.round(v)));
-  const [HEAD, setHEAD] = useState(() => { try { return cabeca(+(localStorage.getItem("ws.tlhead") || 0) || 176); } catch { return 176; } });
-  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
-  const puxaCabeca = (e: any) => {
+  const head = (v: number) => Math.max(120, Math.min(420, Math.round(v)));
+  const [HEAD, setHEAD] = useState(() => { try { return head(+(localStorage.getItem("ws.tlhead") || 0) || 176); } catch { return 176; } });
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const pullHead = (e: any) => {
     e.preventDefault(); e.stopPropagation();
     const x0 = e.clientX, h0 = HEAD;
-    const mv = (ev: PointerEvent) => setHEAD(cabeca(h0 + ev.clientX - x0));
-    const up = (ev: PointerEvent) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); try { localStorage.setItem("ws.tlhead", String(cabeca(h0 + ev.clientX - x0))); } catch { /* private window */ } };
+    const mv = (ev: PointerEvent) => setHEAD(head(h0 + ev.clientX - x0));
+    const up = (ev: PointerEvent) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); try { localStorage.setItem("ws.tlhead", String(head(h0 + ev.clientX - x0))); } catch { /* private window */ } };
     window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
   };
   useEffect(() => { try { localStorage.setItem("linnea.tlshut", JSON.stringify(shut)); } catch { /* private window */ } }, [shut]);
@@ -2354,11 +2354,11 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
     const n = ls.reduce((a, ln) => a + ln.items.length, 0);
     rows.push({ kind: "group", key: g, label: (ls[0] as Json).groupLabel || ls[0].label, y, h: GH, n, color: ls[0].color });
     y += GH;
-    if (shut[g] ?? fechadoPadrao(g)) continue;
+    if (shut[g] ?? closedDefault(g)) continue;
     for (const ln of ls) {
       const h = laneH(ln); rows.push({ kind: "lane", key: ln.key, label: ln.label, y, h, lane: ln }); y += h;
       const pr = (ln as Json).props as { label: string; ts: number[] }[] | undefined;
-      if (pr?.length && abertos[ln.key]) for (const q of pr) { rows.push({ kind: "sub", key: `${ln.key}:${q.label}`, label: q.label, y, h: 18, ts: q.ts }); y += 18; }
+      if (pr?.length && opened[ln.key]) for (const q of pr) { rows.push({ kind: "sub", key: `${ln.key}:${q.label}`, label: q.label, y, h: 18, ts: q.ts }); y += 18; }
     }
   }
   const height = y + 6;
@@ -2368,11 +2368,11 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
       {open && <div className="tl-resize" onPointerDown={resize} title={tx("Drag to make the timeline taller or shorter")} />}
       <div className="tl-bar">
         {setOpen && <button className="btn icon sm ghost" title={open ? tx("Hide the timeline (Ctrl+Shift+\\)") : tx("Show the timeline (Ctrl+Shift+\\)")} onClick={setOpen}>{open ? <ChevronDown /> : <ChevronUp />}</button>}
-        {abas}
+        {tabs}
         {tools}
         <span className="tl-sep" />
         <button className={`btn icon sm ${snapOn ? "" : "ghost"}`} style={snapOn ? { color: "var(--accent)" } : undefined} title={tx("Snapping (bars stick to the playhead, cuts and each other; hold Alt to drag freely)")} onClick={() => setSnapOn(!snapOn)}><Magnet /></button>
-        {quadros && <SeletorQuadros modo={quadros.modo} set={quadros.setModo} working={quadros.working} />}
+        {frames && <SelectorFrames mode={frames.mode} set={frames.setMode} working={frames.working} />}
         <span className="grow" />
         {hover !== null && <span className="num muted" style={{ fontSize: 11 }}>{tc(hover, fps)}</span>}
         <button className="btn icon sm ghost" title={tx("Zoom out (Ctrl + wheel)")} onClick={() => zoomAt(zoom / 1.5, t)}><ZoomOut /></button>
@@ -2380,22 +2380,22 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
         <button className="btn icon sm ghost" title={tx("Zoom in (Ctrl + wheel)")} onClick={() => zoomAt(zoom * 1.5, t)}><ZoomIn /></button>
         <button className="btn sm ghost" title={tx("Show the whole film")} onClick={() => { setZoom(1); setOff(0); }}>{tx("Fit")}</button>
       </div>
-      {open && D > 0 && <div className="ws-visao" style={{ marginLeft: HEAD }} title={tx("The whole film: click to go there; drag the window to move the view")} onPointerDown={(e) => {
+      {open && D > 0 && <div className="ws-viewMode" style={{ marginLeft: HEAD }} title={tx("The whole film: click to go there; drag the window to move the view")} onPointerDown={(e) => {
         // the whole film always in sight, to jump between scenes without zooming
         const r = e.currentTarget.getBoundingClientRect(), fr = (x: number) => Math.max(0, Math.min(1, (x - r.left) / r.width)) * D;
-        const x0 = fr(e.clientX), dentro = zoom > 1 && x0 >= offC && x0 <= offC + vis;
-        if (!dentro) { seek(x0); if (zoom > 1) setOff(Math.max(0, x0 - vis / 2)); return; }
+        const x0 = fr(e.clientX), inside = zoom > 1 && x0 >= offC && x0 <= offC + vis;
+        if (!inside) { seek(x0); if (zoom > 1) setOff(Math.max(0, x0 - vis / 2)); return; }
         const o0 = offC;
         const mv = (ev: PointerEvent) => setOff(Math.max(0, Math.min(D - vis, o0 + fr(ev.clientX) - x0)));
         const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
         window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
       }}>
-        {scenes.map((s: Json, i: number) => <span key={i} className="ws-visao-c" style={{ left: `${(s.t0 / D) * 100}%`, width: `${((s.t1 - s.t0) / D) * 100}%` }} title={s.name} />)}
-        {zoom > 1 && <span className="ws-visao-j" style={{ left: `${(offC / D) * 100}%`, width: `${Math.min(1, vis / D) * 100}%` }} />}
-        <span className="ws-visao-a" style={{ left: `${(t / D) * 100}%` }} />
+        {scenes.map((s: Json, i: number) => <span key={i} className="ws-viewMode-c" style={{ left: `${(s.t0 / D) * 100}%`, width: `${((s.t1 - s.t0) / D) * 100}%` }} title={s.name} />)}
+        {zoom > 1 && <span className="ws-viewMode-j" style={{ left: `${(offC / D) * 100}%`, width: `${Math.min(1, vis / D) * 100}%` }} />}
+        <span className="ws-viewMode-a" style={{ left: `${(t / D) * 100}%` }} />
       </div>}
-      {troca && open && <div className="ws-mov-wrap" style={{ height: tlH }}>{troca}</div>}
-      <div className="tl-wrap" ref={wrap} style={{ height: tlH, maxHeight: "none", display: open && !troca ? undefined : "none" }}>
+      {swap && open && <div className="ws-mov-wrap" style={{ height: tlH }}>{swap}</div>}
+      <div className="tl-wrap" ref={wrap} style={{ height: tlH, maxHeight: "none", display: open && !swap ? undefined : "none" }}>
         <div className="tl" ref={box} onMouseDown={down} onMouseMove={(e) => { const r = box.current!.getBoundingClientRect(); setHover(e.clientX - r.left > HEAD ? at(e) : null); }} onMouseLeave={() => setHover(null)} style={{ height }}>
           {rows.filter((r) => r.kind === "sub").map((r) => <div key={r.key} className="ws-sub" style={{ top: r.y, height: r.h, left: HEAD }}>{r.ts!.map((x, i) => <span key={i} className="ws-sub-k" style={{ left: X(x) - HEAD }} title={`${r.label} · ${tc(x, fps)}`} onMouseDown={(e) => { e.stopPropagation(); seek(x); }} />)}</div>)}
           {rows.filter((r) => r.kind === "lane").map((r) => <TrackLane key={r.key} lane={r.lane!} top={r.y} sx={sx} pad={HEAD - offC * sx} total={D} snaps={snaps} onSnap={setSnapLine} />)}
@@ -2403,12 +2403,12 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
             <span key={x} className="num" style={{ position: "absolute", left: X(x), top: 0, fontSize: 10, color: "var(--text-3)", borderLeft: "1px solid var(--line-2)", paddingLeft: 4, height: 14, lineHeight: "12px" }}>{label(x)}</span>
           ))}
           {Array.from({ length: Math.ceil(D / chunkSec) }, (_, i) => (
-            <span key={`c${i}`} style={{ position: "absolute", left: X(i * chunkSec), top: 20, height: 4, width: Math.max(1, chunkSec * sx - 1), background: trechos[i] === "ok" ? "#3fcf6a" : trechos[i] === "velho" ? "#e9a23f" : "var(--line)", boxShadow: changed.some((r: number[]) => r[0] <= i * chunkSec + 1e-3 && r[1] >= (i + 1) * chunkSec - 1e-3 - 1 / fps) ? "0 -2px 0 var(--accent)" : undefined }}
-              title={trechos[i] === "ok" ? tx("Piece {0}: recorded", i + 1) : trechos[i] === "velho" ? tx("Piece {0}: recorded before the last change (record again)", i + 1) : tx("Piece {0}: not recorded yet", i + 1)} />
+            <span key={`c${i}`} style={{ position: "absolute", left: X(i * chunkSec), top: 20, height: 4, width: Math.max(1, chunkSec * sx - 1), background: chunks[i] === "ok" ? "#3fcf6a" : chunks[i] === "stale" ? "#e9a23f" : "var(--line)", boxShadow: changed.some((r: number[]) => r[0] <= i * chunkSec + 1e-3 && r[1] >= (i + 1) * chunkSec - 1e-3 - 1 / fps) ? "0 -2px 0 var(--accent)" : undefined }}
+              title={chunks[i] === "ok" ? tx("Piece {0}: recorded", i + 1) : chunks[i] === "stale" ? tx("Piece {0}: recorded before the last change (record again)", i + 1) : tx("Piece {0}: not recorded yet", i + 1)} />
           ))}
           {scenes.map((s: Json, i: number) => (
             <span key={i} onMouseDown={(e) => { if (e.detail === 2) { e.stopPropagation(); setRange([s.t0, s.t1]); } }} title={tx("{0} · double-click: select this scene", s.name)} style={{ position: "absolute", left: X(s.t0), width: Math.max(2, (s.t1 - s.t0) * sx - 2), top: 30, height: 32 + QH, borderRadius: 6, background: "var(--take)", border: "1px solid var(--line)", fontSize: 11, lineHeight: "30px", padding: "0 8px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", color: "var(--text-2)" }}>
-              {QH ? <><QuadrosCena s={s} left={X(s.t0)} width={Math.max(2, (s.t1 - s.t0) * sx - 2)} top={0} h={30 + QH} shots={quadros.shots} modo={quadros.modo} W={quadros.W} H={quadros.H} sx={sx} offC={offC} /><b className="ws-q-nome">{s.name}</b></> : s.name}</span>
+              {QH ? <><FramesScene s={s} left={X(s.t0)} width={Math.max(2, (s.t1 - s.t0) * sx - 2)} top={0} h={30 + QH} shots={frames.shots} mode={frames.mode} W={frames.W} H={frames.H} sx={sx} offC={offC} /><b className="ws-q-name">{s.name}</b></> : s.name}</span>
           ))}
           {range && <span style={{ position: "absolute", left: X(range[0]), width: Math.max(2, (range[1] - range[0]) * sx), top: 26, bottom: 4, background: "color-mix(in srgb, var(--accent) 12%, transparent)", border: "1px solid var(--accent)", borderRadius: 4, pointerEvents: "none" }} />}
           {notes.filter((n: Json) => n.status !== "done" && n.status !== "wontfix").map((n: Json) => (
@@ -2421,12 +2421,12 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
           <div className="tl-head" style={{ width: HEAD, height }}>
             <span className="muted" style={{ position: "absolute", left: 10, top: 34, fontSize: 11 }}>{tx("Scenes")}</span>
             <span className="muted" style={{ position: "absolute", left: 10, top: 72 + QH, fontSize: 11 }}>{tx("Notes")}</span>
-            <span className="ws-cabeca-puxa" title={tx("Drag to widen the names column")} onPointerDown={puxaCabeca} onMouseDown={(e) => e.stopPropagation()} />
+            <span className="ws-head-pull" title={tx("Drag to widen the names column")} onPointerDown={pullHead} onMouseDown={(e) => e.stopPropagation()} />
             {rows.map((r) => r.kind === "sub" ? (
               <div key={"s" + r.key} className="tl-l ws-sub-l" style={{ top: r.y, height: r.h }} onMouseDown={(e) => e.stopPropagation()}>{r.label}<span className="muted num">{r.ts!.length}</span></div>
             ) : r.kind === "group" ? (
-              <button key={"g" + r.key} className="tl-g" style={{ top: r.y, height: r.h }} onMouseDown={(e) => e.stopPropagation()} onClick={() => setShut({ ...shut, [r.key]: !(shut[r.key] ?? fechadoPadrao(r.key)) })}>
-                <ChevronRight size={12} style={{ transform: (shut[r.key] ?? fechadoPadrao(r.key)) ? undefined : "rotate(90deg)", transition: "transform .12s", flex: "none" }} /><i style={{ background: r.color }} /><span>{r.label}</span><span className="muted">{r.n}</span>
+              <button key={"g" + r.key} className="tl-g" style={{ top: r.y, height: r.h }} onMouseDown={(e) => e.stopPropagation()} onClick={() => setShut({ ...shut, [r.key]: !(shut[r.key] ?? closedDefault(r.key)) })}>
+                <ChevronRight size={12} style={{ transform: (shut[r.key] ?? closedDefault(r.key)) ? undefined : "rotate(90deg)", transition: "transform .12s", flex: "none" }} /><i style={{ background: r.color }} /><span>{r.label}</span><span className="muted">{r.n}</span>
                 {groupActs?.[r.key] && r.n ? (
                   <span className="tl-g-b" onClick={(e) => e.stopPropagation()}>
                     <span role="button" title={groupActs[r.key].hidden ? tx("Show them all") : tx("Hide them all")} onClick={groupActs[r.key].eye}>{groupActs[r.key].hidden ? <EyeOff size={12} /> : <Eye size={12} />}</span>
@@ -2435,7 +2435,7 @@ function FilmTimeline({ beats = [], markers = [], setMarkers, dur: D, fps, t, se
                 ) : null}
               </button>
             ) : (
-              <div key={"h" + r.key} className={`tl-l ${r.lane!.items.some((i) => i.id === r.lane!.sel || r.lane!.selSet?.includes(i.id)) ? "on" : ""}`} style={{ top: r.y, height: r.h }} onMouseDown={(e) => { e.stopPropagation(); const it = r.lane!.items[0]; if (it && r.lane!.items.length === 1) r.lane!.onSelect?.(it.id, e); }} title={r.label}><span className="ws-col">{(r.lane as Json).props?.length ? <span role="button" className="ws-abre" title={abertos[r.key] ? tx("Close the values") : tx("Open the values with keys")} onMouseDown={(e) => { e.stopPropagation(); setAbertos({ ...abertos, [r.key]: !abertos[r.key] }); }}><ChevronRight size={11} style={{ transform: abertos[r.key] ? "rotate(90deg)" : undefined }} /></span> : null}</span><span className="ws-col">{(r.lane as Json).eye && <span role="button" className={`tl-eye ${(r.lane as Json).eye.hidden ? "off" : ""}`} title={(r.lane as Json).eye.hidden ? tx("Show") : tx("Hide")} onMouseDown={(e) => { e.stopPropagation(); (r.lane as Json).eye.flip(); }}>{(r.lane as Json).eye.hidden ? <EyeOff size={12} /> : <Eye size={12} />}</span>}</span>{r.label}</div>
+              <div key={"h" + r.key} className={`tl-l ${r.lane!.items.some((i) => i.id === r.lane!.sel || r.lane!.selSet?.includes(i.id)) ? "on" : ""}`} style={{ top: r.y, height: r.h }} onMouseDown={(e) => { e.stopPropagation(); const it = r.lane!.items[0]; if (it && r.lane!.items.length === 1) r.lane!.onSelect?.(it.id, e); }} title={r.label}><span className="ws-col">{(r.lane as Json).props?.length ? <span role="button" className="ws-openIt" title={opened[r.key] ? tx("Close the values") : tx("Open the values with keys")} onMouseDown={(e) => { e.stopPropagation(); setOpened({ ...opened, [r.key]: !opened[r.key] }); }}><ChevronRight size={11} style={{ transform: opened[r.key] ? "rotate(90deg)" : undefined }} /></span> : null}</span><span className="ws-col">{(r.lane as Json).eye && <span role="button" className={`tl-eye ${(r.lane as Json).eye.hidden ? "off" : ""}`} title={(r.lane as Json).eye.hidden ? tx("Show") : tx("Hide")} onMouseDown={(e) => { e.stopPropagation(); (r.lane as Json).eye.flip(); }}>{(r.lane as Json).eye.hidden ? <EyeOff size={12} /> : <Eye size={12} />}</span>}</span>{r.label}</div>
             ))}
           </div>
         </div>

@@ -78,7 +78,8 @@ fn read_config() -> serde_json::Value {
     std::fs::read_to_string(config_path()).ok().and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok()).filter(|v: &serde_json::Value| v.is_object()).unwrap_or_else(|| serde_json::json!({}))
 }
 
-/// Pick the language: `--lang=en|tr` or the settings for a silent run, a question otherwise. Saved as ui.lang.
+/// Pick the language: `--lang=en|tr|pt` or the settings for a silent run, a question otherwise. Saved as ui.lang.
+/// The installer's own messages are in English or Turkish; Portuguese is for the app.
 fn choose_language() {
     let mut cfg = read_config();
     let saved = cfg["ui"]["lang"].as_str().map(|s| s.to_string());
@@ -90,17 +91,23 @@ fn choose_language() {
     } else {
         let r = MessageDialog::new()
             .set_title("Linnea")
-            .set_description("Choose the language of Linnea.\nLinnea Kesit'in dilini seçin.\n\nYou can change it later in Settings. / Daha sonra Ayarlar'dan değiştirebilirsiniz.")
-            .set_buttons(MessageButtons::OkCancelCustom("English".into(), "Türkçe".into()))
+            .set_description("Choose the language of Linnea.\nLinnea Kesit'in dilini seçin.\nEscolha o idioma do Linnea.\n\nYou can change it later in Settings. / Daha sonra Ayarlar'dan değiştirebilirsiniz. / Você pode mudar depois nas Configurações.")
+            .set_buttons(MessageButtons::YesNoCancelCustom("English".into(), "Türkçe".into(), "Português".into()))
             .set_level(MessageLevel::Info)
             .show();
         match r {
             MessageDialogResult::Custom(s) if s == "Türkçe" => "tr".into(),
-            MessageDialogResult::Cancel => "tr".into(),
-            _ => "en".into(),
+            MessageDialogResult::Custom(s) if s == "Português" => "pt".into(),
+            MessageDialogResult::Custom(_) => "en".into(),
+            // the window was closed: keep the language from before
+            _ => saved.unwrap_or_else(|| "en".into()),
         }
     };
-    let lang = if lang == "tr" { "tr" } else { "en" };
+    let lang = match lang.as_str() {
+        "tr" => "tr",
+        "pt" => "pt",
+        _ => "en",
+    };
     TURKISH.store(lang == "tr", std::sync::atomic::Ordering::Relaxed);
     if !cfg["ui"].is_object() {
         cfg["ui"] = serde_json::json!({});

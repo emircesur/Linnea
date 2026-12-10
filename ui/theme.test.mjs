@@ -12,7 +12,7 @@ if (!rules) throw new Error("the rules marker is missing");
 
 // the token blocks, each with the attributes it needs
 const blocks = [];
-for (const m of tokens.matchAll(/:root\[data-theme="oficina"\]((?:\[[^\]]+\])*)\s*\{([^}]*)\}/g)) {
+for (const m of tokens.matchAll(/:root\[data-theme="workshop"\]((?:\[[^\]]+\])*)\s*\{([^}]*)\}/g)) {
   const need = Object.fromEntries([...m[1].matchAll(/\[data-(\w+)="(\w+)"\]/g)].map((x) => [x[1], x[2]]));
   const vars = Object.fromEntries([...m[2].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((x) => [x[1], x[2].trim()]));
   blocks.push({ need, vars });
@@ -45,18 +45,18 @@ const pairs = [
 ];
 
 let bad = 0, n = 0;
-for (const brilho of ["grafite", "medio", "claro", "contraste", "marinho"]) {
-  for (const destaque of ["azul", "dourado"]) {
-    const on = { brilho, destaque };
+for (const shade of ["graphite", "medium", "light", "contrast", "navy"]) {
+  for (const accent of ["blue", "gold"]) {
+    const on = { shade, accent };
     const vars = {};
     // later and more specific blocks win, as in the browser (the file lists them in that order)
     for (const b of blocks) if (Object.entries(b.need).every(([k, v]) => on[k] === v)) Object.assign(vars, b.vars);
     for (const [fg, bg, min] of pairs) {
       const a = resolve(vars, vars[fg]), b = resolve(vars, vars[bg]);
       n++;
-      if (!/^#[0-9a-f]{6}$/i.test(a || "") || !/^#[0-9a-f]{6}$/i.test(b || "")) { console.log(`MISSING ${brilho}/${destaque}: ${fg} on ${bg} (${a}, ${b})`); bad++; continue; }
+      if (!/^#[0-9a-f]{6}$/i.test(a || "") || !/^#[0-9a-f]{6}$/i.test(b || "")) { console.log(`MISSING ${shade}/${accent}: ${fg} on ${bg} (${a}, ${b})`); bad++; continue; }
       const r = ratio(a, b);
-      if (r < min) { console.log(`LOW ${brilho}/${destaque}: ${fg} ${a} on ${bg} ${b} = ${r.toFixed(2)} (needs ${min})`); bad++; }
+      if (r < min) { console.log(`LOW ${shade}/${accent}: ${fg} ${a} on ${bg} ${b} = ${r.toFixed(2)} (needs ${min})`); bad++; }
     }
   }
 }

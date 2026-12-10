@@ -1,63 +1,63 @@
 // learning (FilmCraft Y "learn" panel + FigCraft/VectorCraft first steps).
 // A small window with a numbered list: the first steps in the editor (each with its key and a "Show me" that makes
 // the place on the screen blink). Each step can be
-// ticked; the ticks stay on this computer (ws.passos). Nothing in the film changes.
+// ticked; the ticks stay on this computer (ws.steps). Nothing in the film changes.
 import { tx } from "./i18n";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Eye, X } from "lucide-react";
 
-type Passo = { id: string; titulo: string; texto: string; tecla?: string; onde?: string };
-export const PRIMEIROS: Passo[] = [
-  { id: "p1", titulo: "Choose something", texto: "Click a text or a drawing on the frame, or its line in the timeline.", tecla: "Click", onde: ".stage" },
-  { id: "p2", titulo: "Play and stop", texto: "Space plays and stops; the arrows at the playhead go frame by frame.", tecla: "Space", onde: ".ws-vista, .transport" },
-  { id: "p3", titulo: "Move it", texto: "Drag it on the frame, or use the arrow keys. The magnet pulls it to the edges and the guides.", tecla: "← → ↑ ↓", onde: ".stage" },
-  { id: "p4", titulo: "Put a key", texto: "◆ in the element's panel keeps the value at this second; between two keys it moves by itself.", tecla: "◆", onde: ".ed-right, .side-body" },
-  { id: "p5", titulo: "Smooth the movement", texto: "In the Motion editor, choose keys and press F9 for a soft start and stop.", tecla: "F9", onde: ".tl" },
-  { id: "p6", titulo: "Leave a note", texto: "N leaves a note at this second for whoever fixes the film (you or an agent).", tecla: "N", onde: ".stage" },
-  { id: "p7", titulo: "Find any command", texto: "Ctrl+K finds any command by its name.", tecla: "Ctrl+K", onde: ".ed-top" },
-  { id: "p8", titulo: "Undo", texto: "Ctrl+Z undoes, also what an agent changed; the history lists every step.", tecla: "Ctrl+Z", onde: ".ed-top" },
-  { id: "p9", titulo: "Ask what a panel does", texto: "Point at a panel and press F1.", tecla: "F1", onde: ".ed-left" },
+type Step = { id: string; title: string; text: string; key?: string; where?: string };
+export const FIRST: Step[] = [
+  { id: "p1", title: "Choose something", text: "Click a text or a drawing on the frame, or its line in the timeline.", key: "Click", where: ".stage" },
+  { id: "p2", title: "Play and stop", text: "Space plays and stops; the arrows at the playhead go frame by frame.", key: "Space", where: ".ws-view, .transport" },
+  { id: "p3", title: "Move it", text: "Drag it on the frame, or use the arrow keys. The magnet pulls it to the edges and the guides.", key: "← → ↑ ↓", where: ".stage" },
+  { id: "p4", title: "Put a key", text: "◆ in the element's panel keeps the value at this second; between two keys it moves by itself.", key: "◆", where: ".ed-right, .side-body" },
+  { id: "p5", title: "Smooth the movement", text: "In the Motion editor, choose keys and press F9 for a soft start and stop.", key: "F9", where: ".tl" },
+  { id: "p6", title: "Leave a note", text: "N leaves a note at this second for whoever fixes the film (you or an agent).", key: "N", where: ".stage" },
+  { id: "p7", title: "Find any command", text: "Ctrl+K finds any command by its name.", key: "Ctrl+K", where: ".ed-top" },
+  { id: "p8", title: "Undo", text: "Ctrl+Z undoes, also what an agent changed; the history lists every step.", key: "Ctrl+Z", where: ".ed-top" },
+  { id: "p9", title: "Ask what a panel does", text: "Point at a panel and press F1.", key: "F1", where: ".ed-left" },
 ];
 
-const ler = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem("ws.passos") || "{}"); } catch { return {}; } };
+const load = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem("ws.steps") || "{}"); } catch { return {}; } };
 
 /** Makes a place on the screen blink for a moment. */
-export function mostra(sel?: string) {
+export function show(sel?: string) {
   if (!sel) return;
   const el = sel.split(",").map((s) => document.querySelector(s.trim()) as HTMLElement | null).find(Boolean);
   if (!el) return;
-  el.classList.remove("ws-pisca"); void el.offsetWidth; el.classList.add("ws-pisca");
-  setTimeout(() => el.classList.remove("ws-pisca"), 2600);
+  el.classList.remove("ws-blink"); void el.offsetWidth; el.classList.add("ws-blink");
+  setTimeout(() => el.classList.remove("ws-blink"), 2600);
 }
 
-export function Passos({ close }: { close: () => void }) {
-  const [feito, setFeito0] = useState(ler);
-  const setFeito = (id: string, v: boolean) => { const o = { ...feito, [id]: v }; setFeito0(o); try { localStorage.setItem("ws.passos", JSON.stringify(o)); } catch { /* private window */ } };
-  const lista = PRIMEIROS;
-  const n = lista.filter((p) => feito[p.id]).length;
+export function Steps({ close }: { close: () => void }) {
+  const [done, setDone0] = useState(load);
+  const setDone = (id: string, v: boolean) => { const o = { ...done, [id]: v }; setDone0(o); try { localStorage.setItem("ws.steps", JSON.stringify(o)); } catch { /* private window */ } };
+  const list = FIRST;
+  const n = list.filter((p) => done[p.id]).length;
   return createPortal(
-    <div className="ws-passos" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="ws-passos-h">
+    <div className="ws-steps" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="ws-steps-h">
         <b>{tx("First steps")}</b>
         <span className="grow" />
         <button className="btn icon sm ghost" title={tx("Close")} onClick={close}><X /></button>
       </div>
-      <div className="ws-passos-b"><div style={{ width: `${(n / lista.length) * 100}%` }} /></div>
-      <div className="muted ws-passos-n">{tx("{0} of {1} done", n, lista.length)}</div>
-      <ol className="ws-passos-l">
-        {lista.map((p, i) => (
-          <li key={p.id} className={feito[p.id] ? "ok" : ""}>
-            <button className="ws-passos-c" title={feito[p.id] ? tx("Mark as not done") : tx("Mark as done")} onClick={() => setFeito(p.id, !feito[p.id])}>{feito[p.id] ? <Check size={13} /> : i + 1}</button>
-            <div className="ws-passos-t">
-              <div className="ws-passos-tt">{tx(p.titulo)}{p.tecla && <kbd>{tx(p.tecla)}</kbd>}</div>
-              <div className="muted">{tx(p.texto)}</div>
+      <div className="ws-steps-b"><div style={{ width: `${(n / list.length) * 100}%` }} /></div>
+      <div className="muted ws-steps-n">{tx("{0} of {1} done", n, list.length)}</div>
+      <ol className="ws-steps-l">
+        {list.map((p, i) => (
+          <li key={p.id} className={done[p.id] ? "ok" : ""}>
+            <button className="ws-steps-c" title={done[p.id] ? tx("Mark as not done") : tx("Mark as done")} onClick={() => setDone(p.id, !done[p.id])}>{done[p.id] ? <Check size={13} /> : i + 1}</button>
+            <div className="ws-steps-t">
+              <div className="ws-steps-tt">{tx(p.title)}{p.key && <kbd>{tx(p.key)}</kbd>}</div>
+              <div className="muted">{tx(p.text)}</div>
             </div>
-            {p.onde && <button className="btn icon sm ghost" title={tx("Show me where")} onClick={() => mostra(p.onde)}><Eye /></button>}
+            {p.where && <button className="btn icon sm ghost" title={tx("Show me where")} onClick={() => show(p.where)}><Eye /></button>}
           </li>
         ))}
       </ol>
-      {n === lista.length && <div className="ws-passos-fim">{tx("All done. The ticks stay on this computer; untick to see them again.")}</div>}
+      {n === list.length && <div className="ws-steps-end">{tx("All done. The ticks stay on this computer; untick to see them again.")}</div>}
     </div>,
     document.body,
   );

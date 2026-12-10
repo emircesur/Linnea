@@ -79,28 +79,28 @@ const KEYS: [string, [string, string][]][] = [
 ];
 
 // the keys that do something alone, drawn on a keyboard
-const FERR_KEYS: [string, string][] = [["V", "Selection tool"], ["H", "Hand tool"], ["Z", "Zoom tool"], ["T", "Type: adds a title"], ["R", "Rectangle: adds a box"], ["A", "Add a title, shape, picture or puppet"]];
-function Teclado() {
-  const mapa: Record<string, string[]> = {};
-  const poe = (k: string, d: string) => { (mapa[k] ||= []).includes(d) || mapa[k].push(d); };
+const TOOL_KEYS: [string, string][] = [["V", "Selection tool"], ["H", "Hand tool"], ["Z", "Zoom tool"], ["T", "Type: adds a title"], ["R", "Rectangle: adds a box"], ["A", "Add a title, shape, picture or puppet"]];
+function Keyboard() {
+  const map: Record<string, string[]> = {};
+  const poe = (k: string, d: string) => { (map[k] ||= []).includes(d) || map[k].push(d); };
   for (const [, list] of KEYS) for (const [col, d] of list) {
     const m = col.match(/^(\d)\s*[–-]\s*(\d)$/);
     if (m) { for (let i = +m[1]; i <= +m[2]; i++) poe(String(i), tx(d)); continue; }
     // each "a / b" part on its own: the parts with Ctrl, Alt, Shift or the mouse are not single keys
-    for (const parte of col.split(" / ")) {
-      if (/Ctrl|Alt|Shift|wheel|drag|click/i.test(parte)) continue;
-      if (/^Space/.test(parte)) poe("␣", tx(d));
-      for (const tok of parte.split(/\s+/)) if (tok.length === 1) poe(tok.toUpperCase(), tx(d));
+    for (const part of col.split(" / ")) {
+      if (/Ctrl|Alt|Shift|wheel|drag|click/i.test(part)) continue;
+      if (/^Space/.test(part)) poe("␣", tx(d));
+      for (const tok of part.split(/\s+/)) if (tok.length === 1) poe(tok.toUpperCase(), tx(d));
     }
   }
-  for (const [k, d] of FERR_KEYS) poe(k, tx(d));
-  const [dica, setDica] = useState("");
-  const linhas = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM,."];
+  for (const [k, d] of TOOL_KEYS) poe(k, tx(d));
+  const [hint, setHint] = useState("");
+  const lines = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM,."];
   return (
-    <div className="ws-teclado" onMouseLeave={() => setDica("")}>
-      {linhas.map((l, i) => <div key={l} className="ws-tec-l" style={{ paddingLeft: i * 14 }}>{[...l].map((k) => <span key={k} className={`ws-tec${mapa[k] ? " on" : ""}`} onMouseEnter={() => setDica(mapa[k] ? `${k}: ${mapa[k].join(" · ")}` : "")}>{k}</span>)}</div>)}
-      <div className="ws-tec-l" style={{ paddingLeft: 90 }}><span className={`ws-tec ws-tec-espaco${mapa["␣"] ? " on" : ""}`} onMouseEnter={() => setDica(mapa["␣"] ? `${tx("Space")}: ${mapa["␣"].join(" · ")}` : "")}>{tx("Space")}</span></div>
-      <div className="ws-tec-dica">{dica || tx("Point at a key to see what it does")}</div>
+    <div className="ws-keyboard" onMouseLeave={() => setHint("")}>
+      {lines.map((l, i) => <div key={l} className="ws-key-l" style={{ paddingLeft: i * 14 }}>{[...l].map((k) => <span key={k} className={`ws-key${map[k] ? " on" : ""}`} onMouseEnter={() => setHint(map[k] ? `${k}: ${map[k].join(" · ")}` : "")}>{k}</span>)}</div>)}
+      <div className="ws-key-l" style={{ paddingLeft: 90 }}><span className={`ws-key ws-key-space${map["␣"] ? " on" : ""}`} onMouseEnter={() => setHint(map["␣"] ? `${tx("Space")}: ${map["␣"].join(" · ")}` : "")}>{tx("Space")}</span></div>
+      <div className="ws-key-hint">{hint || tx("Point at a key to see what it does")}</div>
     </div>
   );
 }
@@ -115,7 +115,7 @@ export function Shortcuts({ close }: { close: () => void }) {
     <div onClick={close} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", zIndex: 400, display: "grid", placeItems: "center" }}>
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ padding: 20, width: 860, maxWidth: "calc(100vw - 32px)", maxHeight: "86vh", overflow: "auto" }}>
         <h2 style={{ marginBottom: 12 }}>{tx("Keyboard shortcuts")}</h2>
-        <Teclado />
+        <Keyboard />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 24 }}>
           {KEYS.map(([g, list]) => (
             <div key={g}>

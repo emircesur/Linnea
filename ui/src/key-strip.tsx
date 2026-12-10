@@ -8,7 +8,7 @@ import { tx } from "./i18n";
 import { useRef, useState } from "react";
 import { Json } from "./api";
 
-const LINHAS: [string, string, string][] = [
+const LINES: [string, string, string][] = [
   ["", "All", "var(--text)"],
   ["dx", "X", "#4cb8f5"],
   ["dy", "Y", "#3fcf8e"],
@@ -18,61 +18,61 @@ const LINHAS: [string, string, string][] = [
 ];
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export function MiniChaves({ e, t, a, b, fps = 30, seek, setKeys, novaEm }: {
+export function MiniKeyList({ e, t, a, b, fps = 30, seek, setKeys, novaEm }: {
   e: Json; t: number; a: number; b: number; fps?: number;
   seek?: (t: number) => void; setKeys: (keys: Json[] | undefined) => void; novaEm: (t: number) => Json[];
 }) {
-  const chaves: Json[] = (e.keys || []).slice().sort((x: Json, y: Json) => x.t - y.t);
-  const ini = Math.min(a, chaves[0]?.t ?? a), fim = Math.max(b, chaves[chaves.length - 1]?.t ?? b, ini + 0.5);
-  const larg = fim - ini;
+  const keyList: Json[] = (e.keys || []).slice().sort((x: Json, y: Json) => x.t - y.t);
+  const start = Math.min(a, keyList[0]?.t ?? a), end = Math.max(b, keyList[keyList.length - 1]?.t ?? b, start + 0.5);
+  const width = end - start;
   const [arr, setArr] = useState<{ i: number; t: number } | null>(null);
-  const trilho = useRef<HTMLDivElement>(null);
-  const pct = (x: number) => `${((x - ini) / larg) * 100}%`;
-  const tempoDe = (clientX: number) => {
-    const r = trilho.current!.getBoundingClientRect();
-    return ini + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * larg;
+  const rail = useRef<HTMLDivElement>(null);
+  const pct = (x: number) => `${((x - start) / width) * 100}%`;
+  const timeOf = (clientX: number) => {
+    const r = rail.current!.getBoundingClientRect();
+    return start + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * width;
   };
-  const quadro = (x: number) => r2(Math.round(x * fps) / fps);
-  const pega = (i: number, ev: React.PointerEvent) => {
+  const frame = (x: number) => r2(Math.round(x * fps) / fps);
+  const get = (i: number, ev: React.PointerEvent) => {
     ev.stopPropagation();
-    if (ev.altKey) { const resto = chaves.filter((_, j) => j !== i); setKeys(resto.length ? resto : undefined); return; }
+    if (ev.altKey) { const rest = keyList.filter((_, j) => j !== i); setKeys(rest.length ? rest : undefined); return; }
     const x0 = ev.clientX;
-    let mexeu = false, tt = chaves[i].t;
-    const lo = i > 0 ? chaves[i - 1].t + 1 / fps : -Infinity, hi = i < chaves.length - 1 ? chaves[i + 1].t - 1 / fps : Infinity;
+    let moved = false, tt = keyList[i].t;
+    const lo = i > 0 ? keyList[i - 1].t + 1 / fps : -Infinity, hi = i < keyList.length - 1 ? keyList[i + 1].t - 1 / fps : Infinity;
     const mv = (m: PointerEvent) => {
-      if (!mexeu && Math.abs(m.clientX - x0) < 3) return;
-      mexeu = true;
-      tt = quadro(Math.max(lo, Math.min(hi, Math.max(0, tempoDe(m.clientX)))));
+      if (!moved && Math.abs(m.clientX - x0) < 3) return;
+      moved = true;
+      tt = frame(Math.max(lo, Math.min(hi, Math.max(0, timeOf(m.clientX)))));
       setArr({ i, t: tt });
     };
     const up = () => {
       window.removeEventListener("pointermove", mv);
       window.removeEventListener("pointerup", up);
       setArr(null);
-      if (mexeu) { if (Math.abs(tt - chaves[i].t) > 1e-4) setKeys(chaves.map((k, j) => (j === i ? { ...k, t: tt } : k))); }
-      else seek?.(chaves[i].t);
+      if (moved) { if (Math.abs(tt - keyList[i].t) > 1e-4) setKeys(keyList.map((k, j) => (j === i ? { ...k, t: tt } : k))); }
+      else seek?.(keyList[i].t);
     };
     window.addEventListener("pointermove", mv);
     window.addEventListener("pointerup", up);
   };
   return (
     <div className="ws-mc" title={tx("Click a key to go to it, drag it to change its time, Alt+click to take it away; double-click a row to add a key there")}>
-      {LINHAS.map(([k, l, cor]) => (
-        <div key={k || "tudo"} className={`ws-mc-l${k ? "" : " tudo"}`}>
-          <span className="ws-mc-n" style={{ color: k ? cor : undefined }}>{tx(l)}</span>
-          <div className="ws-mc-t" ref={k ? undefined : trilho}
-            onPointerDown={(ev) => { if (ev.button === 0 && seek && trilho.current) seek(quadro(tempoDe(ev.clientX))); }}
-            onDoubleClick={(ev) => { if (trilho.current) setKeys(novaEm(quadro(tempoDe(ev.clientX)))); }}>
-            {a < b && <div className="ws-mc-vida" style={{ left: pct(a), width: `${((b - a) / larg) * 100}%` }} />}
-            {chaves.map((c, i) => (k === "" || c[k] !== undefined) && (
-              <span key={i} className={`ws-mc-k${Math.abs(c.t - t) <= 0.02 ? " aqui" : ""}${arr?.i === i ? " arr" : ""}`}
-                style={{ left: pct(arr?.i === i ? arr.t : c.t), background: k ? cor : undefined }} onPointerDown={(ev) => pega(i, ev)} />
+      {LINES.map(([k, l, color]) => (
+        <div key={k || "everything"} className={`ws-mc-l${k ? "" : " everything"}`}>
+          <span className="ws-mc-n" style={{ color: k ? color : undefined }}>{tx(l)}</span>
+          <div className="ws-mc-t" ref={k ? undefined : rail}
+            onPointerDown={(ev) => { if (ev.button === 0 && seek && rail.current) seek(frame(timeOf(ev.clientX))); }}
+            onDoubleClick={(ev) => { if (rail.current) setKeys(novaEm(frame(timeOf(ev.clientX)))); }}>
+            {a < b && <div className="ws-mc-life" style={{ left: pct(a), width: `${((b - a) / width) * 100}%` }} />}
+            {keyList.map((c, i) => (k === "" || c[k] !== undefined) && (
+              <span key={i} className={`ws-mc-k${Math.abs(c.t - t) <= 0.02 ? " here" : ""}${arr?.i === i ? " arr" : ""}`}
+                style={{ left: pct(arr?.i === i ? arr.t : c.t), background: k ? color : undefined }} onPointerDown={(ev) => get(i, ev)} />
             ))}
             <div className="ws-mc-ag" style={{ left: pct(arr ? arr.t : t) }} />
           </div>
         </div>
       ))}
-      <div className="ws-mc-r num"><span>{r2(ini)} s</span><span>{arr ? `${arr.t} s` : ""}</span><span>{r2(fim)} s</span></div>
+      <div className="ws-mc-r num"><span>{r2(start)} s</span><span>{arr ? `${arr.t} s` : ""}</span><span>{r2(end)} s</span></div>
     </div>
   );
 }

@@ -6,7 +6,7 @@
    Rules below this block read only these variables: theme.test.mjs fails on a raw colour or size there. */
 
 /* ---------- the scale (sizes) ---------- */
-:root[data-theme="oficina"] {
+:root[data-theme="workshop"] {
   --ws-gap: 4px;            /* between panels (FilmCraft) */
   --ws-pad: 10px;           /* inside a panel */
   --ws-h-sm: 24px;          /* toolbars, rows of a list, buttons on a layer row */
@@ -33,7 +33,7 @@
 }
 
 /* ---------- colours: Graphite (the default brightness) ---------- */
-:root[data-theme="oficina"] {
+:root[data-theme="workshop"] {
   --bg: #0b0b0d;            /* the gap between panels (FilmCraft app_bg, near black) */
   --ws-chrome: #131316;     /* header, status bar */
   --surface: #1b1b1f;       /* panel */
@@ -71,7 +71,7 @@
 }
 
 /* ---------- middle grey (FilmCraft Medium, with text steps that pass the contrast test) ---------- */
-:root[data-theme="oficina"][data-brilho="medio"] {
+:root[data-theme="workshop"][data-shade="medium"] {
   --bg: #141414;
   --ws-chrome: #262626;
   --surface: #323232;
@@ -96,7 +96,7 @@
 }
 
 /* ---------- light (AniCraft Light) ---------- */
-:root[data-theme="oficina"][data-brilho="claro"] {
+:root[data-theme="workshop"][data-shade="light"] {
   --bg: #c8c8cf;
   --ws-chrome: #e1e1e6;
   --surface: #f0f0f3;
@@ -132,7 +132,7 @@
 }
 
 /* ---------- high contrast (AniCraft High contrast) ---------- */
-:root[data-theme="oficina"][data-brilho="contraste"] {
+:root[data-theme="workshop"][data-shade="contrast"] {
   --bg: #000000;
   --ws-chrome: #000000;
   --surface: #000000;
@@ -165,21 +165,21 @@
 }
 
 /* ---------- the Gold as the accent (dark brightness levels; light has its own darker gold) ---------- */
-:root[data-theme="oficina"][data-destaque="dourado"] {
+:root[data-theme="workshop"][data-accent="gold"] {
   --accent: #c9962b;
   --accent-ink: #e0b04a;
   --on-accent: #17130a;
   --ws-accent-dim: #4a3810;
   --ws-focus-panel: #d9a63a;
 }
-:root[data-theme="oficina"][data-destaque="dourado"][data-brilho="claro"] {
+:root[data-theme="workshop"][data-accent="gold"][data-shade="light"] {
   --accent: #8a6414;
   --accent-ink: #7a5810;
   --on-accent: #ffffff;
   --ws-accent-dim: #f1e2bd;
   --ws-focus-panel: #8a6414;
 }
-:root[data-theme="oficina"][data-destaque="dourado"][data-brilho="contraste"] {
+:root[data-theme="workshop"][data-accent="gold"][data-shade="contrast"] {
   --accent: #ffd81a;
   --accent-ink: #ffd81a;
   --on-accent: #000000;
@@ -189,9 +189,9 @@
 
 /* ---------- Navy (block 2, 08/12/2026): the brand's own colours, navy #14213D, cream #F7F5EF, gold #C9962B;
    the accent is always the gold (the blue one would not show on navy) ---------- */
-:root[data-theme="oficina"][data-brilho="marinho"],
-:root[data-theme="oficina"][data-brilho="marinho"][data-destaque="azul"],
-:root[data-theme="oficina"][data-brilho="marinho"][data-destaque="dourado"] {
+:root[data-theme="workshop"][data-shade="navy"],
+:root[data-theme="workshop"][data-shade="navy"][data-accent="blue"],
+:root[data-theme="workshop"][data-shade="navy"][data-accent="gold"] {
   --bg: #080f1d;
   --ws-chrome: #0d1729;
   --surface: #14213d;
@@ -220,86 +220,86 @@
 
 /* =================== rules: only variables from here on =================== */
 /* prose in the sans face, data in the mono face */
-:root[data-theme="oficina"] body { font: 400 var(--ws-fs)/var(--ws-lh) var(--font); }
-:root[data-theme="oficina"] h2 { font-size: var(--ws-fs-head); line-height: var(--ws-lh); font-weight: 600; }
-:root[data-theme="oficina"] .num,
-:root[data-theme="oficina"] .tc,
-:root[data-theme="oficina"] .nf input,
-:root[data-theme="oficina"] input[type="number"] { font-family: var(--mono); font-size: var(--ws-fs-data); font-variant-numeric: tabular-nums; }
-:root[data-theme="oficina"] .muted { color: var(--text-3); }
+:root[data-theme="workshop"] body { font: 400 var(--ws-fs)/var(--ws-lh) var(--font); }
+:root[data-theme="workshop"] h2 { font-size: var(--ws-fs-head); line-height: var(--ws-lh); font-weight: 600; }
+:root[data-theme="workshop"] .num,
+:root[data-theme="workshop"] .tc,
+:root[data-theme="workshop"] .nf input,
+:root[data-theme="workshop"] input[type="number"] { font-family: var(--mono); font-size: var(--ws-fs-data); font-variant-numeric: tabular-nums; }
+:root[data-theme="workshop"] .muted { color: var(--text-3); }
 
 /* the frame: square panels on a dark gap, borders only between regions, the active panel outlined */
-:root[data-theme="oficina"] .ed { gap: var(--ws-gap); }
-:root[data-theme="oficina"] .ed-left,
-:root[data-theme="oficina"] .ed-right,
-:root[data-theme="oficina"] .stage,
-:root[data-theme="oficina"] .dock,
-:root[data-theme="oficina"] .page { border-radius: var(--r-panel); box-shadow: none; outline: 1px solid transparent; outline-offset: -1px; transition: outline-color var(--fast) var(--ease); }
-:root[data-theme="oficina"] .ed-left:focus-within,
-:root[data-theme="oficina"] .ed-right:focus-within,
-:root[data-theme="oficina"] .stage:focus-within,
-:root[data-theme="oficina"] .dock:focus-within { outline-color: var(--ws-focus-panel); }
-:root[data-theme="oficina"] .stage { background: var(--ws-stage); }
-:root[data-theme="oficina"] .ed-right,
-:root[data-theme="oficina"] .side-body { padding: var(--ws-pad); gap: calc(var(--ws-pad) + 2px); }
-:root[data-theme="oficina"] .tabs { padding: 0 var(--ws-gap); background: var(--surface); border-bottom: 1px solid var(--line); }
-:root[data-theme="oficina"] .tabs button { height: var(--ws-tab); padding: 0 var(--ws-pad); }
+:root[data-theme="workshop"] .ed { gap: var(--ws-gap); }
+:root[data-theme="workshop"] .ed-left,
+:root[data-theme="workshop"] .ed-right,
+:root[data-theme="workshop"] .stage,
+:root[data-theme="workshop"] .dock,
+:root[data-theme="workshop"] .page { border-radius: var(--r-panel); box-shadow: none; outline: 1px solid transparent; outline-offset: -1px; transition: outline-color var(--fast) var(--ease); }
+:root[data-theme="workshop"] .ed-left:focus-within,
+:root[data-theme="workshop"] .ed-right:focus-within,
+:root[data-theme="workshop"] .stage:focus-within,
+:root[data-theme="workshop"] .dock:focus-within { outline-color: var(--ws-focus-panel); }
+:root[data-theme="workshop"] .stage { background: var(--ws-stage); }
+:root[data-theme="workshop"] .ed-right,
+:root[data-theme="workshop"] .side-body { padding: var(--ws-pad); gap: calc(var(--ws-pad) + 2px); }
+:root[data-theme="workshop"] .tabs { padding: 0 var(--ws-gap); background: var(--surface); border-bottom: 1px solid var(--line); }
+:root[data-theme="workshop"] .tabs button { height: var(--ws-tab); padding: 0 var(--ws-pad); }
 
 /* controls: flat fills, no resting border, the pointer lightens; one height scale */
-:root[data-theme="oficina"] .btn { height: var(--ws-h); padding: 0 var(--ws-pad); gap: 6px; border-color: transparent; border-radius: var(--ws-r-ctl); }
-:root[data-theme="oficina"] .btn:hover { background: var(--hover); border-color: transparent; }
-:root[data-theme="oficina"] .btn:active { transform: none; background: var(--ws-active); }
-:root[data-theme="oficina"] .btn svg { width: var(--ws-icon); height: var(--ws-icon); }
-:root[data-theme="oficina"] .btn.sm { height: var(--ws-h-sm); padding: 0 8px; font-size: var(--ws-fs-label); border-radius: var(--ws-r-ctl); }
-:root[data-theme="oficina"] .btn.sm svg { width: var(--ws-icon-sm); height: var(--ws-icon-sm); }
-:root[data-theme="oficina"] .btn.icon { width: var(--ws-h); padding: 0; }
-:root[data-theme="oficina"] .btn.icon.sm { width: var(--ws-h-sm); padding: 0; }
-:root[data-theme="oficina"] .btn.primary { font-weight: 600; }
-:root[data-theme="oficina"] .btn.primary:hover { background: color-mix(in srgb, var(--primary-bg) 86%, var(--text)); }
-:root[data-theme="oficina"] .btn.ghost:hover { background: var(--hover); }
-:root[data-theme="oficina"] .input,
-:root[data-theme="oficina"] .select { height: var(--ws-h); padding: 0 8px; border-radius: var(--ws-r-ctl); border-color: var(--line); }
-:root[data-theme="oficina"] textarea.input { height: auto; padding: 6px 8px; }
-:root[data-theme="oficina"] .input:hover,
-:root[data-theme="oficina"] .select:hover { border-color: var(--line-2); }
-:root[data-theme="oficina"] .input:focus,
-:root[data-theme="oficina"] .select:focus,
-:root[data-theme="oficina"] textarea.input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-:root[data-theme="oficina"] .nf { height: var(--ws-h); border-radius: var(--ws-r-ctl); }
-:root[data-theme="oficina"] .nf:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-:root[data-theme="oficina"] .seg { border-radius: var(--ws-r-ctl); }
-:root[data-theme="oficina"] .seg button { height: var(--ws-h-sm); border-radius: var(--ws-r-ctl); }
-:root[data-theme="oficina"] .seg button.on { background: var(--ws-accent-dim); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
-:root[data-theme="oficina"] :focus-visible { outline: var(--ws-ring) solid var(--accent); outline-offset: 1px; }
+:root[data-theme="workshop"] .btn { height: var(--ws-h); padding: 0 var(--ws-pad); gap: 6px; border-color: transparent; border-radius: var(--ws-r-ctl); }
+:root[data-theme="workshop"] .btn:hover { background: var(--hover); border-color: transparent; }
+:root[data-theme="workshop"] .btn:active { transform: none; background: var(--ws-active); }
+:root[data-theme="workshop"] .btn svg { width: var(--ws-icon); height: var(--ws-icon); }
+:root[data-theme="workshop"] .btn.sm { height: var(--ws-h-sm); padding: 0 8px; font-size: var(--ws-fs-label); border-radius: var(--ws-r-ctl); }
+:root[data-theme="workshop"] .btn.sm svg { width: var(--ws-icon-sm); height: var(--ws-icon-sm); }
+:root[data-theme="workshop"] .btn.icon { width: var(--ws-h); padding: 0; }
+:root[data-theme="workshop"] .btn.icon.sm { width: var(--ws-h-sm); padding: 0; }
+:root[data-theme="workshop"] .btn.primary { font-weight: 600; }
+:root[data-theme="workshop"] .btn.primary:hover { background: color-mix(in srgb, var(--primary-bg) 86%, var(--text)); }
+:root[data-theme="workshop"] .btn.ghost:hover { background: var(--hover); }
+:root[data-theme="workshop"] .input,
+:root[data-theme="workshop"] .select { height: var(--ws-h); padding: 0 8px; border-radius: var(--ws-r-ctl); border-color: var(--line); }
+:root[data-theme="workshop"] textarea.input { height: auto; padding: 6px 8px; }
+:root[data-theme="workshop"] .input:hover,
+:root[data-theme="workshop"] .select:hover { border-color: var(--line-2); }
+:root[data-theme="workshop"] .input:focus,
+:root[data-theme="workshop"] .select:focus,
+:root[data-theme="workshop"] textarea.input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+:root[data-theme="workshop"] .nf { height: var(--ws-h); border-radius: var(--ws-r-ctl); }
+:root[data-theme="workshop"] .nf:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+:root[data-theme="workshop"] .seg { border-radius: var(--ws-r-ctl); }
+:root[data-theme="workshop"] .seg button { height: var(--ws-h-sm); border-radius: var(--ws-r-ctl); }
+:root[data-theme="workshop"] .seg button.on { background: var(--ws-accent-dim); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+:root[data-theme="workshop"] :focus-visible { outline: var(--ws-ring) solid var(--accent); outline-offset: 1px; }
 
 /* sections: full-width header with a rule across the row (AniCraft theme::section) */
-:root[data-theme="oficina"] .sec2-h { height: var(--ws-h-sm); font-size: var(--ws-fs-head); font-weight: 600; color: var(--text); }
-:root[data-theme="oficina"] .sec2-h::after { content: ""; flex: 1; height: 1px; background: var(--ws-sep); margin-left: 8px; order: 9; }
-:root[data-theme="oficina"] .sec2-b { gap: 6px; padding: 4px 0 6px; }
-:root[data-theme="oficina"] .g2,
-:root[data-theme="oficina"] .g3 { gap: 6px; }
-:root[data-theme="oficina"] .tag { border-radius: var(--ws-r-ctl); background: var(--ws-accent-dim); color: var(--text); font-size: var(--ws-fs-cap); }
+:root[data-theme="workshop"] .sec2-h { height: var(--ws-h-sm); font-size: var(--ws-fs-head); font-weight: 600; color: var(--text); }
+:root[data-theme="workshop"] .sec2-h::after { content: ""; flex: 1; height: 1px; background: var(--ws-sep); margin-left: 8px; order: 9; }
+:root[data-theme="workshop"] .sec2-b { gap: 6px; padding: 4px 0 6px; }
+:root[data-theme="workshop"] .g2,
+:root[data-theme="workshop"] .g3 { gap: 6px; }
+:root[data-theme="workshop"] .tag { border-radius: var(--ws-r-ctl); background: var(--ws-accent-dim); color: var(--text); font-size: var(--ws-fs-cap); }
 
 /* the editor's header and the menus */
-:root[data-theme="oficina"] .ed { grid-template-rows: var(--ws-top-h) minmax(0, 1fr) auto; background: var(--bg); }
-:root[data-theme="oficina"] .menu,
-:root[data-theme="oficina"] .ctx { border-radius: var(--ws-r-menu); }
+:root[data-theme="workshop"] .ed { grid-template-rows: var(--ws-top-h) minmax(0, 1fr) auto; background: var(--bg); }
+:root[data-theme="workshop"] .menu,
+:root[data-theme="workshop"] .ctx { border-radius: var(--ws-r-menu); }
 
 /* selected rows: accent-dim fill with an accent edge bar */
-:root[data-theme="oficina"] .lrow.on { background: var(--ws-accent-dim); box-shadow: inset 2px 0 0 var(--accent); }
+:root[data-theme="workshop"] .lrow.on { background: var(--ws-accent-dim); box-shadow: inset 2px 0 0 var(--accent); }
 /* a timeline lane can be tall (many rows): only the edge bar and the name in the text colour */
-:root[data-theme="oficina"] .tl-l.on { background: var(--ws-panel-alt); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+:root[data-theme="workshop"] .tl-l.on { background: var(--ws-panel-alt); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
 
 /* the timeline's playhead in the playhead colour */
-:root[data-theme="oficina"] .playhead { background: var(--ws-playhead); }
+:root[data-theme="workshop"] .playhead { background: var(--ws-playhead); }
 
 /* the app's left rail */
-:root[data-theme="oficina"] .shell { gap: var(--ws-gap); background: var(--bg); }
-:root[data-theme="oficina"] .rail-nav button,
-:root[data-theme="oficina"] .rail-foot { border-radius: var(--ws-r-ctl); }
-:root[data-theme="oficina"] .rail-nav button.on { background: var(--ws-accent-dim); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
-:root[data-theme="oficina"] .prail-b { border-radius: var(--ws-r-ctl); }
-:root[data-theme="oficina"] .prail-b.on { background: var(--ws-accent-dim); color: var(--text); }
+:root[data-theme="workshop"] .shell { gap: var(--ws-gap); background: var(--bg); }
+:root[data-theme="workshop"] .rail-nav button,
+:root[data-theme="workshop"] .rail-foot { border-radius: var(--ws-r-ctl); }
+:root[data-theme="workshop"] .rail-nav button.on { background: var(--ws-accent-dim); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+:root[data-theme="workshop"] .prail-b { border-radius: var(--ws-r-ctl); }
+:root[data-theme="workshop"] .prail-b.on { background: var(--ws-accent-dim); color: var(--text); }
 
 /* the brightness and accent choices in Settings */
-.ws-cor { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.45em; vertical-align: -0.05em; }
+.ws-color { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.45em; vertical-align: -0.05em; }

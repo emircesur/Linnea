@@ -7,100 +7,100 @@ import { useRef, useState } from "react";
 import { Menu } from "./LayerPanels";
 import { HelpCircle, MousePointer2, Hand, Scissors, Search, Square, StickyNote, Type, X } from "lucide-react";
 
-const ler = (k: string, d: string) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
-const por = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
+const load = (k: string, d: string) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 
 // ---------- the Workshop theme: three brightness levels (as FilmCraft) and the accent ----------
-export const BRILHOS = ["grafite", "medio", "claro", "contraste", "marinho"] as const;
-export const DESTAQUES = ["azul", "dourado"] as const;
-export function aplicaAparencia() {
+export const SHADES = ["graphite", "medium", "light", "contrast", "navy"] as const;
+export const ACCENTS = ["blue", "gold"] as const;
+export function applyLook() {
   const r = document.documentElement;
-  r.dataset.brilho = ler("ws.brilho3", "grafite");
-  r.dataset.destaque = ler("ws.destaque2", "azul");
+  r.dataset.shade = load("ws.shade3", "graphite");
+  r.dataset.accent = load("ws.accent2", "blue");
 }
-export function AparenciaCampos() {
-  const nomeB: Record<string, string> = { grafite: tx("Graphite"), medio: tx("Middle grey"), claro: tx("Light"), contraste: tx("High contrast"), marinho: tx("Navy") };
-  const nomeD: Record<string, string> = { azul: tx("Blue"), dourado: tx("Gold") };
-  const corD: Record<string, string> = { azul: "#2e66f0", dourado: "#c9962b" };
-  const [, refaz] = useState(0);
-  const b = ler("ws.brilho3", "grafite"), d = ler("ws.destaque2", "azul");
-  const muda = (k: string, v: string) => { por(k, v); aplicaAparencia(); refaz((n) => n + 1); };
+export function LookCampos() {
+  const nameB: Record<string, string> = { graphite: tx("Graphite"), medium: tx("Middle grey"), light: tx("Light"), contrast: tx("High contrast"), navy: tx("Navy") };
+  const nameD: Record<string, string> = { blue: tx("Blue"), gold: tx("Gold") };
+  const colorD: Record<string, string> = { blue: "#2e66f0", gold: "#c9962b" };
+  const [, redo] = useState(0);
+  const b = load("ws.shade3", "graphite"), d = load("ws.accent2", "blue");
+  const modify = (k: string, v: string) => { store(k, v); applyLook(); redo((n) => n + 1); };
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="field"><label>{tx("Brightness")}</label>
-        <div className="seg">{BRILHOS.map((x) => <button key={x} className={b === x ? "on" : ""} onClick={() => muda("ws.brilho3", x)}>{nomeB[x]}</button>)}</div>
+        <div className="seg">{SHADES.map((x) => <button key={x} className={b === x ? "on" : ""} onClick={() => modify("ws.shade3", x)}>{nameB[x]}</button>)}</div>
       </div>
       <div className="field"><label>{tx("Accent colour")}</label>
-        <div className="seg">{DESTAQUES.map((x) => <button key={x} className={d === x ? "on" : ""} onClick={() => muda("ws.destaque2", x)}><span className="ws-cor" style={{ background: corD[x] }} />{nomeD[x]}</button>)}</div>
+        <div className="seg">{ACCENTS.map((x) => <button key={x} className={d === x ? "on" : ""} onClick={() => modify("ws.accent2", x)}><span className="ws-color" style={{ background: colorD[x] }} />{nameD[x]}</button>)}</div>
       </div>
     </div>
   );
 }
 
 // ---------- tools ----------
-export type Ferramenta = "selecao" | "navalha" | "mao" | "zoom" | "texto" | "forma" | "nota";
-export const FERRAMENTAS: [Ferramenta, any, string, string][] = [
-  ["selecao", MousePointer2, "Selection", "V"],
-  ["navalha", Scissors, "Razor: split the selected layer at the playhead", "S"],
+export type Tool = "selection" | "razor" | "mao" | "zoom" | "text" | "shape" | "note";
+export const TOOLS: [Tool, any, string, string][] = [
+  ["selection", MousePointer2, "Selection", "V"],
+  ["razor", Scissors, "Razor: split the selected layer at the playhead", "S"],
   ["mao", Hand, "Hand: drag the picture", "H"],
   ["zoom", Search, "Zoom: click to zoom in, Alt+click to zoom out", "Z"],
-  ["texto", Type, "Type: adds a title at the playhead", "T"],
-  ["forma", Square, "Rectangle: adds a box at the playhead", "R"],
-  ["nota", StickyNote, "Note on the frame", "N"],
+  ["text", Type, "Type: adds a title at the playhead", "T"],
+  ["shape", Square, "Rectangle: adds a box at the playhead", "R"],
+  ["note", StickyNote, "Note on the frame", "N"],
 ];
 /** The status bar's sentence for the tool in use, as FilmCraft's hint_text. */
-export function dicaDe(o: { ferr: Ferramenta; mode: string; escolhido: boolean }): string {
+export function hintOf(o: { currentTool: Tool; mode: string; chosen: boolean }): string {
   if (o.mode === "note") return tx("Draw on the frame to mark what to fix, write the note and save. Esc cancels.");
   if (o.mode === "check") return tx("Click a fix to check it: accept it or send it back with a new note.");
-  switch (o.ferr) {
+  switch (o.currentTool) {
     case "mao": return tx("Drag the picture to move the view. Ctrl+wheel zooms.");
     case "zoom": return tx("Click the picture to zoom in; Alt+click to zoom out. Ctrl+0 fits.");
-    default: return o.escolhido
+    default: return o.chosen
       ? tx("Drag to move, drag the corner to resize, double-click a text to edit it. S splits, Delete hides, Ctrl+C and Ctrl+V copy.")
       : tx("Click to select, Shift+click to select several. Space plays, N leaves a note, A adds, Ctrl+K finds any command.");
   }
 }
 // holding the click (or the right button) on Type or Rectangle shows
-// the kinds it can add; the one chosen stays as that button's kind (ws.ferrvar)
-export const VARIANTES: Partial<Record<Ferramenta, [string, string][]>> = {
-  texto: [["text", "Title"], ["subtitle", "Subtitle"], ["lower", "Lower third"], ["caption", "Caption box"], ["typing", "Typewriter"]],
-  forma: [["rect", "Box"], ["ellipse", "Circle"], ["arrow", "Arrow"], ["marker", "Handwriting"]],
+// the kinds it can add; the one chosen stays as that button's kind (ws.toolvar)
+export const VARIANTS: Partial<Record<Tool, [string, string][]>> = {
+  text: [["text", "Title"], ["subtitle", "Subtitle"], ["lower", "Lower third"], ["caption", "Caption box"], ["typing", "Typewriter"]],
+  shape: [["rect", "Box"], ["ellipse", "Circle"], ["arrow", "Arrow"], ["marker", "Handwriting"]],
 };
-export const lerVariantes = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem("ws.ferrvar") || "{}"); } catch { return {}; } };
-export const guardarVariantes = (v: Record<string, string>) => { try { localStorage.setItem("ws.ferrvar", JSON.stringify(v)); } catch { /* private window */ } };
-export function Ferramentas({ atual, pega, vars = {}, pegaVar }: { atual: Ferramenta; pega: (f: Ferramenta) => void; vars?: Record<string, string>; pegaVar?: (f: Ferramenta, kind: string) => void }) {
-  const [menu, setMenu] = useState<{ f: Ferramenta; x: number; y: number } | null>(null);
-  const segura = useRef<{ k: number; aberto: boolean }>({ k: 0, aberto: false });
-  const abre = (f: Ferramenta, el: HTMLElement) => { const r = el.getBoundingClientRect(); segura.current.aberto = true; setMenu({ f, x: r.right + 4, y: r.top }); };
+export const loadVariants = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem("ws.toolvar") || "{}"); } catch { return {}; } };
+export const saveVariants = (v: Record<string, string>) => { try { localStorage.setItem("ws.toolvar", JSON.stringify(v)); } catch { /* private window */ } };
+export function Tools({ current, get, vars = {}, getVar }: { current: Tool; get: (f: Tool) => void; vars?: Record<string, string>; getVar?: (f: Tool, kind: string) => void }) {
+  const [menu, setMenu] = useState<{ f: Tool; x: number; y: number } | null>(null);
+  const hold = useRef<{ k: number; open: boolean }>({ k: 0, open: false });
+  const openIt = (f: Tool, el: HTMLElement) => { const r = el.getBoundingClientRect(); hold.current.open = true; setMenu({ f, x: r.right + 4, y: r.top }); };
   return (
-    <div className="ws-ferr" role="toolbar" aria-label={tx("Tools")}>
-      {FERRAMENTAS.map(([k, I, l, kk], i) => {
-        const vs = pegaVar ? VARIANTES[k] : undefined;
+    <div className="ws-currentTool" role="toolbar" aria-label={tx("Tools")}>
+      {TOOLS.map(([k, I, l, kk], i) => {
+        const vs = getVar ? VARIANTS[k] : undefined;
         const v = vs ? vs.find((x) => x[0] === vars[k]) || vs[0] : null;
         return (
           <span key={k} style={{ display: "contents" }}>
-            {(i === 4 || i === 6) && <span className="ws-ferr-sep" />}
-            <button className={`ws-ferr-b ${atual === k ? "on" : ""}${vs ? " ws-ferr-varios" : ""}`} data-ferr={k}
+            {(i === 4 || i === 6) && <span className="ws-currentTool-sep" />}
+            <button className={`ws-currentTool-b ${current === k ? "on" : ""}${vs ? " ws-currentTool-several" : ""}`} data-currentTool={k}
               title={(v ? `${tx(l)} · ${tx(v[1])}` : tx(l)) + (kk ? ` (${kk})` : "") + (vs ? " · " + tx("hold for more") : "")}
-              onPointerDown={(e) => { if (!vs || e.button !== 0) return; const el = e.currentTarget; segura.current.aberto = false; segura.current.k = window.setTimeout(() => abre(k, el), 380); }}
-              onPointerUp={() => clearTimeout(segura.current.k)} onPointerLeave={() => clearTimeout(segura.current.k)}
-              onContextMenu={(e) => { if (!vs) return; e.preventDefault(); abre(k, e.currentTarget); }}
-              onClick={() => { if (segura.current.aberto) { segura.current.aberto = false; return; } pega(k); }}><I /></button>
+              onPointerDown={(e) => { if (!vs || e.button !== 0) return; const el = e.currentTarget; hold.current.open = false; hold.current.k = window.setTimeout(() => openIt(k, el), 380); }}
+              onPointerUp={() => clearTimeout(hold.current.k)} onPointerLeave={() => clearTimeout(hold.current.k)}
+              onContextMenu={(e) => { if (!vs) return; e.preventDefault(); openIt(k, e.currentTarget); }}
+              onClick={() => { if (hold.current.open) { hold.current.open = false; return; } get(k); }}><I /></button>
           </span>
         );
       })}
-      {menu && pegaVar && <Menu x={menu.x} y={menu.y} close={() => setMenu(null)}
-        items={(VARIANTES[menu.f] || []).map(([kind, l]) => ({ label: ((vars[menu.f] || VARIANTES[menu.f]![0][0]) === kind ? "✓ " : "") + tx(l), run: () => pegaVar(menu.f, kind) }))} />}
+      {menu && getVar && <Menu x={menu.x} y={menu.y} close={() => setMenu(null)}
+        items={(VARIANTS[menu.f] || []).map(([kind, l]) => ({ label: ((vars[menu.f] || VARIANTS[menu.f]![0][0]) === kind ? "✓ " : "") + tx(l), run: () => getVar(menu.f, kind) }))} />}
     </div>
   );
 }
 
 // ---------- the status bar ----------
-export function BarraStatus({ dica, msg, busy, parar, dir, info }: { dica: string; msg: string; busy: { label: string; p: number } | null; parar?: () => void; dir?: string; info?: string }) {
+export function BarStatus({ hint, msg, busy, stop, dir, info }: { hint: string; msg: string; busy: { label: string; p: number } | null; stop?: () => void; dir?: string; info?: string }) {
   return (
     <div className="ws-status">
-      <span className="ws-dica" title={dica}>{dica}</span>
-      {busy && <span className="ws-prog"><span>{busy.label}</span><i><b style={{ width: `${Math.round(busy.p * 100)}%` }} /></i>{parar && <button title={tx("Cancel")} onClick={parar}><X /></button>}</span>}
+      <span className="ws-hint" title={hint}>{hint}</span>
+      {busy && <span className="ws-prog"><span>{busy.label}</span><i><b style={{ width: `${Math.round(busy.p * 100)}%` }} /></i>{stop && <button title={tx("Cancel")} onClick={stop}><X /></button>}</span>}
       {msg && <span className="ws-msg" title={msg}>{msg}</span>}
       {info && <span className="ws-dir num ws-info" title={info}>{info}</span>}
       <span id="ws-xy" className="ws-dir num ws-xy" />
@@ -111,8 +111,8 @@ export function BarraStatus({ dica, msg, busy, parar, dir, info }: { dica: strin
 }
 
 // ---------- workspaces ----------
-export type Arranjo = "linnea" | "vertical";
-export const ARRANJOS: [Arranjo, string][] = [["vertical", "Vertical (9:16 films)"], ["linnea", "Linnea (two side panels)"]];
-export const lerArranjo = (): Arranjo => (ler("ws.arranjo", "linnea") === "vertical" ? "vertical" : "linnea");
-export const guardarArranjo = (a: Arranjo) => por("ws.arranjo", a);
+export type Layout = "linnea" | "vertical";
+export const LAYOUTS: [Layout, string][] = [["vertical", "Vertical (9:16 films)"], ["linnea", "Linnea (two side panels)"]];
+export const loadLayout = (): Layout => (load("ws.layout", "linnea") === "vertical" ? "vertical" : "linnea");
+export const saveLayout = (a: Layout) => store("ws.layout", a);
 export { HelpCircle };

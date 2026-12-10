@@ -59,7 +59,7 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
   const [cw, setCw] = useState(1080);
   const [ch, setCh] = useState(1080);
   const [pages, setPages] = useState(1);
-  const [novo, setNovo] = useState(false);   // the "new design" box stays closed so the list is at the top of the page
+  const [fresh, setNew] = useState(false);   // the "new design" box stays closed so the list is at the top of the page
   const [resizing, setResizing] = useState<Json | null>(null);
   const stars = useStars("designs");
   const [q, setQ] = useState("");
@@ -81,9 +81,9 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
       <div className="wrap">
         <div className="page-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <h1>{tx("Designs")}</h1>
-          {all.length > 0 && <button className={`btn ${novo ? "" : "primary"}`} onClick={() => setNovo(!novo)}>{novo ? <X /> : <Plus />}{novo ? tx("Close") : tx("New design")}</button>}
+          {all.length > 0 && <button className={`btn ${fresh ? "" : "primary"}`} onClick={() => setNew(!fresh)}>{fresh ? <X /> : <Plus />}{fresh ? tx("Close") : tx("New design")}</button>}
         </div>
-        {(novo || (!all.length && !designs.loading)) && <>
+        {(fresh || (!all.length && !designs.loading)) && <>
         <div className="card" style={{ padding: 16, marginBottom: 24, display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 12, alignItems: "end" }}>
             <div className="field"><label>{tx("New design")}</label><input className="input" placeholder={tx("Title")} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && make()} /></div>

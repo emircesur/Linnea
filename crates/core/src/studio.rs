@@ -113,7 +113,7 @@ fn t_sound(c: &Ctx, a: &Value) -> Result<Value> {
         let id = jsd(one, "id", "");
         let mut list = ja(&tw["audio"], "clips").to_vec();
         let Some(c) = list.iter_mut().find(|c| jsd(c, "id", "") == id) else { bail!("no sound clip with id {id}; hub_sound lists them") };
-        for k in ["gain", "mute", "at", "name", "from", "len", "speed", "fadeIn", "fadeOut", "vol", "tipo", "fadeInCurva", "fadeOutCurva", "pan", "voz"] {
+        for k in ["gain", "mute", "at", "name", "from", "len", "speed", "fadeIn", "fadeOut", "vol", "kind", "fadeInCurve", "fadeOutCurve", "pan", "voice"] {
             if let Some(v) = one.get(k).filter(|v| !v.is_null()) {
                 c[k] = v.clone();
             }
@@ -200,40 +200,40 @@ pub fn vol_keys_filter(keys: &[Value]) -> String {
 /// How many ramps one volume filter holds (FFmpeg rejects expressions of about 90 terms and more).
 const VOL_RAMPS_PER_FILTER: usize = 32;
 
-/// "ready voice" on a speech clip (voz: {eq, porta, comp, deesser}, each on unless false): low cut and a
+/// "ready voice" on a speech clip (voice: {eq, gate, comp, deesser}, each on unless false): low cut and a
 /// little presence, a gate for the room noise between words, a gentle compressor and a de-esser, in that order.
-fn voz_pronta(cl: &Value) -> String {
-    let v = &cl["voz"];
+fn voice_ready(cl: &Value) -> String {
+    let v = &cl["voice"];
     if !v.is_object() || jb(v, "on") == Some(false) {
         return String::new();
     }
-    let liga = |k: &str| jb(v, k) != Some(false);
+    let enable = |k: &str| jb(v, k) != Some(false);
     let mut o = String::new();
-    if liga("eq") {
+    if enable("eq") {
         o.push_str(",highpass=f=80,equalizer=f=250:t=q:w=1.2:g=-2,equalizer=f=3500:t=q:w=1:g=2.5");
     }
-    if liga("porta") {
+    if enable("gate") {
         o.push_str(",agate=threshold=0.015:ratio=3:attack=3:release=150:range=0.1");
     }
-    if liga("comp") {
+    if enable("comp") {
         o.push_str(",acompressor=threshold=0.1:ratio=3:attack=8:release=120:makeup=1.6");
     }
-    if liga("deesser") {
+    if enable("deesser") {
         o.push_str(",deesser=i=0.4:m=0.5:f=0.5");
     }
     o
 }
 
-/// the shape of a fade (reta, potencia, s, exp, log) as ffmpeg's afade curve; nothing for the straight one.
+/// the shape of a fade (linear, power, s, exp, log) as ffmpeg's afade curve; nothing for the straight one.
 fn fade_curve(cl: &Value, k: &str) -> &'static str {
-    match jsd(cl, k, "") { "potencia" => ":curve=qsin", "s" => ":curve=hsin", "exp" => ":curve=exp", "log" => ":curve=log", _ => "" }
+    match jsd(cl, k, "") { "power" => ":curve=qsin", "s" => ":curve=hsin", "exp" => ":curve=exp", "log" => ":curve=log", _ => "" }
 }
 
 pub fn clip_envelope(cfg: &Config, file: &std::path::Path, cl: &Value) -> String {
     let mut out = vol_keys_filter(&ja(cl, "vol"));
     let fi = jfd(cl, "fadeIn", 0.0);
     if fi > 0.005 {
-        out.push_str(&format!(",afade=t=in:d={fi:.3}{}", fade_curve(cl, "fadeInCurva")));
+        out.push_str(&format!(",afade=t=in:d={fi:.3}{}", fade_curve(cl, "fadeInCurve")));
     }
     let fo = jfd(cl, "fadeOut", 0.0);
     if fo > 0.005 {
@@ -246,16 +246,16 @@ pub fn clip_envelope(cfg: &Config, file: &std::path::Path, cl: &Value) -> String
         };
         if let Some(l) = len {
             let d = l / sp;
-            out.push_str(&format!(",afade=t=out:st={:.3}:d={:.3}{}", (d - fo).max(0.0), fo.min(d), fade_curve(cl, "fadeOutCurva")));
+            out.push_str(&format!(",afade=t=out:st={:.3}:d={:.3}{}", (d - fo).max(0.0), fo.min(d), fade_curve(cl, "fadeOutCurve")));
         }
     }
     out
 }
 
-/// the kind of a sound clip (fala, musica, efeito, ambiente): its `tipo`, or what its name and file suggest
+/// the kind of a sound clip (voice, music, sfx, ambience): its `kind`, or what its name and file suggest
 /// (the same guess as the editor's Essential sound panel).
-pub fn grupo_do_clip(cl: &Value) -> String {
-    if let Some(t) = js(cl, "tipo").filter(|t| !t.is_empty()) {
+pub fn group_of_clip(cl: &Value) -> String {
+    if let Some(t) = js(cl, "kind").filter(|t| !t.is_empty()) {
         return t.to_string();
     }
     let n = format!("{} {}", jsd(cl, "name", ""), jsd(cl, "file", "")).to_lowercase();
@@ -263,26 +263,27 @@ pub fn grupo_do_clip(cl: &Value) -> String {
         let b = x.trim_end_matches(".mp3").trim_end_matches(".wav");
         b.len() > 1 && b.len() < x.len() && b.starts_with('f') && b[1..].chars().all(|c| c.is_ascii_digit())
     });
-    let tem = |ks: &[&str]| ks.iter().any(|k| n.contains(k));
-    if fnum || tem(&["frase", "voz", "narra", "fala", "dialog", "voice"]) {
-        "fala".into()
-    } else if tem(&["trilha", "musica", "música", "music", "song"]) {
-        "musica".into()
-    } else if tem(&["ambien", "room", "chuva", "rain"]) {
-        "ambiente".into()
-    } else if tem(&["sfx", "whoosh", "pop", "ding", "click", "carimbo", "impact", "batida", "efeito"]) {
-        "efeito".into()
+    let has = |ks: &[&str]| ks.iter().any(|k| n.contains(k));
+    // the words are matched in file and clip names, in English and in Portuguese
+    if fnum || has(&["voice", "narra", "dialog", "speech", "voz", "fala", "frase"]) {
+        "voice".into()
+    } else if has(&["music", "song", "soundtrack", "musica", "música", "trilha"]) {
+        "music".into()
+    } else if has(&["ambien", "room", "rain", "chuva"]) {
+        "ambience".into()
+    } else if has(&["sfx", "whoosh", "pop", "ding", "click", "impact", "stamp", "carimbo", "batida", "efeito"]) {
+        "sfx".into()
     } else {
         String::new()
     }
 }
 
-/// Track mixer: (is it heard, its group's level in dB) for a sound of group g; sound.grupos = {g: {db, mute, solo}}.
-fn grupo_nivel(s: &Value, g: &str) -> (bool, f64) {
-    let gs = &s["grupos"];
-    let algum_solo = gs.as_object().map(|o| o.values().any(|v| jb(v, "solo") == Some(true))).unwrap_or(false);
+/// Track mixer: (is it heard, its group's level in dB) for a sound of group g; sound.groups = {g: {db, mute, solo}}.
+fn group_level(s: &Value, g: &str) -> (bool, f64) {
+    let gs = &s["groups"];
+    let any_solo = gs.as_object().map(|o| o.values().any(|v| jb(v, "solo") == Some(true))).unwrap_or(false);
     let me = &gs[g];
-    if jb(me, "mute") == Some(true) || (algum_solo && jb(me, "solo") != Some(true)) {
+    if jb(me, "mute") == Some(true) || (any_solo && jb(me, "solo") != Some(true)) {
         return (false, 0.0);
     }
     (true, jfd(me, "db", 0.0))
@@ -290,7 +291,7 @@ fn grupo_nivel(s: &Value, g: &str) -> (bool, f64) {
 
 /// left-right balance of a group strip plus the clip's own (-1 left .. 1 right) as a filter; nothing at 0.
 fn pan_filter(s: &Value, g: &str, own: f64) -> String {
-    let p = (jfd(&s["grupos"][g], "pan", 0.0) + own).clamp(-1.0, 1.0);
+    let p = (jfd(&s["groups"][g], "pan", 0.0) + own).clamp(-1.0, 1.0);
     if p.abs() < 0.005 { String::new() } else { format!(",stereotools=balance_out={p:.3}") }
 }
 
@@ -302,7 +303,7 @@ pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
     mix_to(cfg, c, f, None, None)
 }
 
-/// The mix as apply_sound makes it; with `only` a group (fala, musica, efeito, ambiente) only that
+/// The mix as apply_sound makes it; with `only` a group (voice, music, sfx, ambience) only that
 /// group's sounds go in, and with `out` it is written there (the film's mix.wav is not touched).
 fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path>) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
@@ -333,9 +334,9 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
         if muted.iter().any(|m| m == id) || (!solo.is_empty() && solo != id) || (kind == "music" && jb(s, "removeMusic") == Some(true)) {
             continue;
         }
-        // Track mixer: stems follow their group (voice = fala, music = musica, sfx = efeito); the mix only the master
-        let gk = match kind { "voice" => "fala", "music" => "musica", "sfx" => "efeito", _ => "" };
-        let gl = if gk.is_empty() { (true, 0.0) } else { grupo_nivel(s, gk) };
+        // Track mixer: stems follow their group (voice, music, sfx); the mix only the master
+        let gk = if matches!(kind, "voice" | "music" | "sfx") { kind } else { "" };
+        let gl = if gk.is_empty() { (true, 0.0) } else { group_level(s, gk) };
         if only.is_some_and(|o| o != gk) {
             continue;
         }
@@ -359,8 +360,8 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
         if !p.is_file() || jb(cl, "mute") == Some(true) || (!solo.is_empty() && solo != jsd(cl, "id", "")) {
             continue;
         }
-        let gl = grupo_nivel(s, &grupo_do_clip(cl));
-        if only.is_some_and(|o| o != grupo_do_clip(cl)) {
+        let gl = group_level(s, &group_of_clip(cl));
+        if only.is_some_and(|o| o != group_of_clip(cl)) {
             continue;
         }
         if !gl.0 {
@@ -391,9 +392,9 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
         }
         // the clip's own volume line (vol: [{t: s from the clip start, db}]) and fades (fadeIn, fadeOut: s)
         let env = clip_envelope(cfg, &p, cl);
-        let voz = voz_pronta(cl);
-        let pan = pan_filter(s, &grupo_do_clip(cl), jfd(cl, "pan", 0.0));
-        g.push(format!("[{n}:a]{pre}aformat=sample_rates=48000:channel_layouts=stereo{voz},volume={:.4}{env}{pan},adelay={}:all=1[l{n}]", db_lin(jfd(cl, "gain", 0.0) + gl.1), (jfd(cl, "at", 0.0) * 1000.0).round() as i64));
+        let voice = voice_ready(cl);
+        let pan = pan_filter(s, &group_of_clip(cl), jfd(cl, "pan", 0.0));
+        g.push(format!("[{n}:a]{pre}aformat=sample_rates=48000:channel_layouts=stereo{voice},volume={:.4}{env}{pan},adelay={}:all=1[l{n}]", db_lin(jfd(cl, "gain", 0.0) + gl.1), (jfd(cl, "at", 0.0) * 1000.0).round() as i64));
         labels.push(format!("[l{n}]"));
         n += 1;
     }
@@ -402,7 +403,7 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
         g.push(format!("[{n}:a]anull[l{n}]"));
         labels.push(format!("[l{n}]"));
     }
-    g.push(format!("{}amix=inputs={}:normalize=0:duration=longest:dropout_transition=0,volume={:.4}{},alimiter=limit=0.95,apad[out]", labels.concat(), labels.len(), db_lin(jfd(s, "geral", 0.0)), vol_keys_filter(&ja(s, "geralVol"))));
+    g.push(format!("{}amix=inputs={}:normalize=0:duration=longest:dropout_transition=0,volume={:.4}{},alimiter=limit=0.95,apad[out]", labels.concat(), labels.len(), db_lin(jfd(s, "master", 0.0)), vol_keys_filter(&ja(s, "masterVol"))));
     let mix = out.map(|o| o.to_path_buf()).unwrap_or(mix);
     std::fs::create_dir_all(mix.parent().unwrap())?;
     let tmp = mix.with_extension("tmp.wav");
@@ -417,17 +418,17 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
 }
 
 /// loudness of a sound file: integrated LUFS, true peak, sample peak, range (ffmpeg loudnorm + volumedetect).
-fn mede_som(cfg: &Config, file: &Path) -> Result<Value> {
+fn measure_sound(cfg: &Config, file: &Path) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
     // two passes: volumedetect only takes 16-bit samples, so in front of loudnorm it would clip a float file's peaks
     // before they are measured; the sample peak comes from astats, which reads the samples as they are
     let err = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "loudnorm=print_format=json".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "loudness")?;
-    let picos = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "astats=measure_perchannel=none:measure_overall=Peak_level".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "peak")?;
+    let peaks = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "astats=measure_perchannel=none:measure_overall=Peak_level".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "peak")?;
     let j = err.rfind('{').and_then(|i| err[i..].find('}').map(|e| &err[i..=i + e])).ok_or_else(|| anyhow!("no loudness report"))?;
     let v: Value = serde_json::from_str(j)?;
     let num = |k: &str| v[k].as_str().and_then(|x| x.parse::<f64>().ok()).filter(|x| x.is_finite());
-    let pico = peak_level(&picos);
-    Ok(json!({"file": fwd(file), "lufs": num("input_i"), "true_peak": num("input_tp"), "lra": num("input_lra"), "peak": pico}))
+    let peak = peak_level(&peaks);
+    Ok(json!({"file": fwd(file), "lufs": num("input_i"), "true_peak": num("input_tp"), "lra": num("input_lra"), "peak": peak}))
 }
 
 /// The overall sample peak in dBFS from astats' log ("Peak level dB: 5.936"); above 0 for a float file that clips.
@@ -437,21 +438,21 @@ fn peak_level(log: &str) -> Option<f64> {
 
 fn t_sound_report(c: &Ctx, a: &Value) -> Result<Value> {
     let f = film_of(c, a)?;
-    let alvo = jf(a, "target").unwrap_or(-14.0);
+    let target = jf(a, "target").unwrap_or(-14.0);
     let file = js(a, "file").map(|p| { let p = Path::new(p); if p.is_absolute() { p.to_path_buf() } else { f.dir.join(p) } }).unwrap_or_else(|| f.dir.join("audio").join("mix.wav"));
     if !file.is_file() {
         bail!("no sound file to measure: {}", fwd(&file));
     }
-    let main = mede_som(&c.cfg, &file)?;
-    let mut avisos: Vec<String> = vec![];
+    let main = measure_sound(&c.cfg, &file)?;
+    let mut warnings: Vec<String> = vec![];
     if let Some(l) = jf(&main, "lufs") {
-        if (l - alvo).abs() > 1.0 {
-            avisos.push(format!("loudness {l:.1} LUFS, target {alvo:.0}"));
+        if (l - target).abs() > 1.0 {
+            warnings.push(format!("loudness {l:.1} LUFS, target {target:.0}"));
         }
     }
     if let Some(tp) = jf(&main, "true_peak") {
         if tp > -1.0 {
-            avisos.push(format!("true peak {tp:.1} dBTP, above -1"));
+            warnings.push(format!("true peak {tp:.1} dBTP, above -1"));
         }
     }
     let mut stems = json!({});
@@ -459,15 +460,15 @@ fn t_sound_report(c: &Ctx, a: &Value) -> Result<Value> {
         let tw = tweaks(&f);
         // a kind gets a stem when a timeline clip or a sound layer of the film is of that kind
         let (ls, _) = layers(c, &f);
-        let de_camada = |g: &str| ls.iter().any(|l| matches!((jsd(l, "kind", ""), g), ("voice", "fala") | ("music", "musica") | ("sfx", "efeito")));
-        let grupos: Vec<String> = ["fala", "musica", "efeito", "ambiente"].iter().map(|g| g.to_string()).filter(|g| de_camada(g) || ja(&tw["audio"], "clips").iter().any(|cl| &grupo_do_clip(cl) == g)).collect();
-        for g in grupos {
+        let of_layer = |g: &str| matches!(g, "voice" | "music" | "sfx") && ls.iter().any(|l| jsd(l, "kind", "") == g);
+        let groups: Vec<String> = ["voice", "music", "sfx", "ambience"].iter().map(|g| g.to_string()).filter(|g| of_layer(g) || ja(&tw["audio"], "clips").iter().any(|cl| &group_of_clip(cl) == g)).collect();
+        for g in groups {
             let out = f.dir.join("audio").join("stems").join(format!("{g}.wav"));
             mix_to(&c.cfg, c, &f, Some(&g), Some(&out))?;
-            stems[g.as_str()] = mede_som(&c.cfg, &out)?;
+            stems[g.as_str()] = measure_sound(&c.cfg, &out)?;
         }
     }
-    Ok(json!({"mix": main, "target": alvo, "warnings": avisos, "stems": stems}))
+    Ok(json!({"mix": main, "target": target, "warnings": warnings, "stems": stems}))
 }
 
 fn t_sound_apply(c: &Ctx, a: &Value) -> Result<Value> {
@@ -573,16 +574,16 @@ fn clean_markers(m: &Value) -> Value {
         if !name.is_empty() {
             v["name"] = json!(name);
         }
-        // a range marker (dur, seconds), a chapter marker (tipo "capitulo") and a comment (nota)
+        // a range marker (dur, seconds), a chapter marker (kind "chapter") and a comment (note)
         if let Some(d) = jf(x, "dur").filter(|d| d.is_finite() && *d > 0.0 && *d <= 86400.0) {
             v["dur"] = json!((d * 1000.0).round() / 1000.0);
         }
-        if js(x, "tipo") == Some("capitulo") {
-            v["tipo"] = json!("capitulo");
+        if js(x, "kind") == Some("chapter") {
+            v["kind"] = json!("chapter");
         }
-        let nota: String = jsd(x, "nota", "").trim().chars().take(500).collect();
-        if !nota.is_empty() {
-            v["nota"] = json!(nota);
+        let note: String = jsd(x, "note", "").trim().chars().take(500).collect();
+        if !note.is_empty() {
+            v["note"] = json!(note);
         }
         out.push(v);
         if out.len() >= 1000 {
@@ -815,8 +816,8 @@ const FO: (&str, &str, &str) = ("film", "string", "Film id; without it the share
 const FR: (&str, &str, &str) = ("film!", "string", "Film id");
 
 pub const TOOLS: &[Tool] = &[
-    Tool { name: "hub_sound", desc: "The film's sound: its layers (stems: voice, music, sfx, stems/*.wav; else its mix), the mixer settings and the sound clips on its timeline (each with id, file, at, gain dB, mute, name, dur), from tweaks.json. `set` merges mixer settings {levels: {layer: dB}, mute: [layer], solo: layer or clip id, removeMusic, duck: [{from, to, db}], grupos: {fala|musica|efeito|ambiente: {db, mute, solo, pan}}, geral: dB, geralVol: [{t, db}]}; `clip` changes one clip by id {id, gain, mute, at, name, tipo, vol: [{t, db}], fadeIn, fadeOut, fadeInCurva, fadeOutCurva (reta|potencia|s|exp|log), pan, voz: {on, eq, porta, comp, deesser}}; `clips` replaces the list. apply=true rebuilds the mix right after.", params: &[FR, ("set", "object", "Mixer settings to merge"), ("clip", "object", "One clip's changes: {id, gain, mute, at, name, tipo, vol, fades, pan, voz}"), ("clips", "array", "[{id, file, at, gain, mute, name}]"), ("apply", "boolean", "Rebuild the mix after the change")], long: false, app_only: false, run: t_sound },
-    Tool { name: "hub_sound_report", desc: "Loudness report of the film's sound (or of `file`, such as a render): integrated LUFS, true peak, sample peak, loudness range, with warnings against the target (-14 LUFS, true peak -1). stems=true also writes each kind of sound (fala, musica, efeito, ambiente) as audio/stems/<kind>.wav, measured too.", params: &[FR, ("file", "string", "A sound or video file (default audio/mix.wav)"), ("stems", "boolean", "Also write and measure the stems"), ("target", "number", "Target LUFS (default -14)")], long: false, app_only: false, run: t_sound_report },
+    Tool { name: "hub_sound", desc: "The film's sound: its layers (stems: voice, music, sfx, stems/*.wav; else its mix), the mixer settings and the sound clips on its timeline (each with id, file, at, gain dB, mute, name, dur), from tweaks.json. `set` merges mixer settings {levels: {layer: dB}, mute: [layer], solo: layer or clip id, removeMusic, duck: [{from, to, db}], groups: {voice|music|sfx|ambience: {db, mute, solo, pan}}, master: dB, masterVol: [{t, db}]}; `clip` changes one clip by id {id, gain, mute, at, name, kind, vol: [{t, db}], fadeIn, fadeOut, fadeInCurve, fadeOutCurve (linear|power|s|exp|log), pan, voice: {on, eq, gate, comp, deesser}}; `clips` replaces the list. apply=true rebuilds the mix right after.", params: &[FR, ("set", "object", "Mixer settings to merge"), ("clip", "object", "One clip's changes: {id, gain, mute, at, name, kind, vol, fades, pan, voice}"), ("clips", "array", "[{id, file, at, gain, mute, name}]"), ("apply", "boolean", "Rebuild the mix after the change")], long: false, app_only: false, run: t_sound },
+    Tool { name: "hub_sound_report", desc: "Loudness report of the film's sound (or of `file`, such as a render): integrated LUFS, true peak, sample peak, loudness range, with warnings against the target (-14 LUFS, true peak -1). stems=true also writes each kind of sound (voice, music, sfx, ambience) as audio/stems/<kind>.wav, measured too.", params: &[FR, ("file", "string", "A sound or video file (default audio/mix.wav)"), ("stems", "boolean", "Also write and measure the stems"), ("target", "number", "Target LUFS (default -14)")], long: false, app_only: false, run: t_sound_report },
     Tool { name: "hub_sound_apply", desc: "Rebuild audio/mix.wav from the sound layers, levels, mutes, ducking and clips (the original is kept once as <mix>.vhorig.wav). The preview and renders use the new mix.", params: &[FR], long: false, app_only: false, run: t_sound_apply },
     Tool { name: "hub_sound_clip", desc: "Put one sound on the film's timeline as its own clip, so the user can turn it up, down or off by itself in the app: sound=<library id> (whoosh, pop, ding... `library` lists them), or file= a file in the film folder (stays there) or anywhere (copied into vhaudio/). Add every effect, sting and music piece this way instead of mixing it into audio/mix.wav yourself. apply=true rebuilds the mix at once (else hub_sound_apply).", params: &[FR, ("sound", "string", "Library sound id"), ("file", "string", "Sound file (film folder or full path)"), ("at!", "number", "Second it starts"), ("gain", "number", "dB, 0 = as it is"), ("name", "string", "Label"), ("apply", "boolean", "Rebuild the mix now")], long: false, app_only: false, run: t_clip_add },
     Tool { name: "hub_2d", desc: "2D layers over the film (tweaks.json items2d): titles, labels, pictures, boxes, counters, arrows, lower thirds and library puppets, each with a time range, keyframes and an optional parent. The linnea2d.js hook draws them in the preview and in renders; install=true adds the hook to the page. `items` replaces the list; add_image copies a picture into vh2d/.", params: &[FR, ("items", "array", "The layers"), ("install", "boolean", "Add the hook to the page"), ("add_image", "string", "Picture to copy into vh2d/"), ("edits", "object", "The user's edits of elements the film draws through KE (or of plain text): {id: {dx, dy, scale, rot, opacity, hidden, t0, t1, text, color, size, keys}}"), ("markers", "array", "Replace the timeline markers: [{id, t (s), name, color: blue|green|yellow|orange|red|purple}]; the user sets them with M to point at moments")], long: false, app_only: false, run: t_2d },
@@ -848,9 +849,9 @@ mod mix_tests {
     fn many_volume_keys_stay_in_small_filters() {
         let keys: Vec<Value> = (0..300).map(|i| json!({"t": i as f64 * 0.1, "db": if i % 2 == 0 { 0.0 } else { -6.0 }})).collect();
         let f = vol_keys_filter(&keys);
-        let filtros: Vec<&str> = f.split(",volume=").skip(1).collect();
-        assert_eq!(filtros.len(), (299 + VOL_RAMPS_PER_FILTER - 1) / VOL_RAMPS_PER_FILTER);
-        for v in &filtros {
+        let filters: Vec<&str> = f.split(",volume=").skip(1).collect();
+        assert_eq!(filters.len(), (299 + VOL_RAMPS_PER_FILTER - 1) / VOL_RAMPS_PER_FILTER);
+        for v in &filters {
             assert!(v.matches("clip(").count() <= VOL_RAMPS_PER_FILTER, "{v}");
             assert!(!v.contains("if("), "{v}");
         }
@@ -881,43 +882,43 @@ mod mix_tests {
 
     #[test]
     fn fade_curves_map_to_afade() {
-        assert_eq!(fade_curve(&json!({}), "fadeInCurva"), "");
-        assert_eq!(fade_curve(&json!({"fadeInCurva": "potencia"}), "fadeInCurva"), ":curve=qsin");
-        assert_eq!(fade_curve(&json!({"fadeOutCurva": "s"}), "fadeOutCurva"), ":curve=hsin");
-        assert_eq!(fade_curve(&json!({"fadeOutCurva": "nonsense"}), "fadeOutCurva"), "");
+        assert_eq!(fade_curve(&json!({}), "fadeInCurve"), "");
+        assert_eq!(fade_curve(&json!({"fadeInCurve": "power"}), "fadeInCurve"), ":curve=qsin");
+        assert_eq!(fade_curve(&json!({"fadeOutCurve": "s"}), "fadeOutCurve"), ":curve=hsin");
+        assert_eq!(fade_curve(&json!({"fadeOutCurve": "nonsense"}), "fadeOutCurve"), "");
     }
 
     #[test]
     fn clips_fall_into_kinds() {
-        assert_eq!(grupo_do_clip(&json!({"file": "vhaudio/f3.mp3"})), "fala");
-        assert_eq!(grupo_do_clip(&json!({"file": "vhaudio/trilha.wav", "name": "Music and beats"})), "musica");
-        assert_eq!(grupo_do_clip(&json!({"file": "vhaudio/trilha.wav", "tipo": "efeito"})), "efeito");
+        assert_eq!(group_of_clip(&json!({"file": "vhaudio/f3.mp3"})), "voice");
+        assert_eq!(group_of_clip(&json!({"file": "vhaudio/track.wav", "name": "Music and beats"})), "music");
+        assert_eq!(group_of_clip(&json!({"file": "vhaudio/track.wav", "kind": "sfx"})), "sfx");
     }
 
     #[test]
     fn group_mute_solo_and_pan() {
-        let s = json!({"grupos": {"musica": {"db": -3.0, "pan": -1.0}, "fala": {"mute": true}}});
-        assert_eq!(grupo_nivel(&s, "musica"), (true, -3.0));
-        assert!(!grupo_nivel(&s, "fala").0);
-        let solo = json!({"grupos": {"efeito": {"solo": true}}});
-        assert!(!grupo_nivel(&solo, "musica").0);
-        assert!(grupo_nivel(&solo, "efeito").0);
-        assert_eq!(pan_filter(&s, "fala", 0.0), "");
-        assert_eq!(pan_filter(&s, "musica", 0.0), ",stereotools=balance_out=-1.000");
+        let s = json!({"groups": {"music": {"db": -3.0, "pan": -1.0}, "voice": {"mute": true}}});
+        assert_eq!(group_level(&s, "music"), (true, -3.0));
+        assert!(!group_level(&s, "voice").0);
+        let solo = json!({"groups": {"sfx": {"solo": true}}});
+        assert!(!group_level(&solo, "music").0);
+        assert!(group_level(&solo, "sfx").0);
+        assert_eq!(pan_filter(&s, "voice", 0.0), "");
+        assert_eq!(pan_filter(&s, "music", 0.0), ",stereotools=balance_out=-1.000");
         // the clip's own pan adds to its group's, held inside -1..1
-        assert_eq!(pan_filter(&s, "musica", -0.5), ",stereotools=balance_out=-1.000");
-        assert_eq!(pan_filter(&s, "musica", 1.5), ",stereotools=balance_out=0.500");
+        assert_eq!(pan_filter(&s, "music", -0.5), ",stereotools=balance_out=-1.000");
+        assert_eq!(pan_filter(&s, "music", 1.5), ",stereotools=balance_out=0.500");
     }
 
     #[test]
     fn voice_chain_parts_turn_off() {
-        assert_eq!(voz_pronta(&json!({})), "");
-        assert_eq!(voz_pronta(&json!({"voz": {"on": false}})), "");
-        let all = voz_pronta(&json!({"voz": {"on": true}}));
+        assert_eq!(voice_ready(&json!({})), "");
+        assert_eq!(voice_ready(&json!({"voice": {"on": false}})), "");
+        let all = voice_ready(&json!({"voice": {"on": true}}));
         for f in ["highpass", "agate", "acompressor", "deesser"] {
             assert!(all.contains(f), "{f} missing in {all}");
         }
-        let no_gate = voz_pronta(&json!({"voz": {"on": true, "porta": false}}));
+        let no_gate = voice_ready(&json!({"voice": {"on": true, "gate": false}}));
         assert!(!no_gate.contains("agate") && no_gate.contains("deesser"), "{no_gate}");
     }
 }

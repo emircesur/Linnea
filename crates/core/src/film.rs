@@ -1133,28 +1133,28 @@ fn t_anim(c: &Ctx, a: &Value) -> Result<Value> {
     let ff = need_tool(&c.cfg, "ffmpeg")?;
     let dir = f.dir.join("exports");
     std::fs::create_dir_all(&dir)?;
-    let nome = format!("{}_{}-{}s", base_name(&f), (from * 10.0).round() / 10.0, (to * 10.0).round() / 10.0).replace('.', ",");
+    let name = format!("{}_{}-{}s", base_name(&f), (from * 10.0).round() / 10.0, (to * 10.0).round() / 10.0).replace('.', ",");
     let vf = format!("fps={fps},scale={w}:-2:flags=lanczos");
     let mut args: Vec<String> = vec!["-ss".into(), format!("{from:.3}"), "-t".into(), format!("{:.3}", to - from), "-i".into(), fwd(&src), "-an".into()];
     let out = match fmt.as_str() {
         "gif" => {
             args.extend(["-vf".into(), format!("{vf},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"), "-loop".into(), "0".into()]);
-            dir.join(format!("{nome}.gif"))
+            dir.join(format!("{name}.gif"))
         }
         "webp" => {
             args.extend(["-vf".into(), vf, "-c:v".into(), "libwebp".into(), "-quality".into(), format!("{}", jfd(a, "quality", 75.0) as u32), "-loop".into(), "0".into()]);
-            dir.join(format!("{nome}.webp"))
+            dir.join(format!("{name}.webp"))
         }
         "apng" | "png" => {
             args.extend(["-vf".into(), vf, "-plays".into(), "0".into(), "-f".into(), "apng".into()]);
-            dir.join(format!("{nome}.png"))
+            dir.join(format!("{name}.png"))
         }
         "png-seq" | "seq" => {
-            let d = dir.join(&nome);
+            let d = dir.join(&name);
             let _ = std::fs::remove_dir_all(&d);
             std::fs::create_dir_all(&d)?;
             args.extend(["-vf".into(), vf]);
-            d.join("quadro_%04d.png")
+            d.join("frame_%04d.png")
         }
         o => bail!("format is gif, webp, apng or png-seq (got {o})"),
     };
@@ -1190,15 +1190,15 @@ fn t_versions(c: &Ctx, a: &Value) -> Result<Value> {
     let fps = jfd(&inf, "fps", 30.0);
     let ch = jfd(&inf, "chunk_frames", 60.0);
     let n = (jfd(&inf, "chunks", 1.0) as usize).max(1);
-    let mudou = rev(&f).max(ms(&f.dir.join("tweaks.json"))).max(js(&inf, "audio").map(|p| ms(Path::new(p))).unwrap_or(0));
+    let changed = rev(&f).max(ms(&f.dir.join("tweaks.json"))).max(js(&inf, "audio").map(|p| ms(Path::new(p))).unwrap_or(0));
     let cdir = f.dir.join("render").join("chunks");
     // a version made after the last change was put together from the pieces as they are: all of them still count
-    let feito = versions(&f).iter().filter(|v| v["lang"].is_null() && jsd(v, "mode", "") != "preview").filter_map(|v| v["created"].as_u64()).max().unwrap_or(0);
-    let trechos: Vec<Value> = (0..n).map(|i| {
+    let done = versions(&f).iter().filter(|v| v["lang"].is_null() && jsd(v, "mode", "") != "preview").filter_map(|v| v["created"].as_u64()).max().unwrap_or(0);
+    let chunks: Vec<Value> = (0..n).map(|i| {
         let t = ms(&cdir.join(format!("c_{i:03}.mp4")));
-        json!(if t == 0 { "" } else if t >= mudou || feito >= mudou { "ok" } else { "velho" })
+        json!(if t == 0 { "" } else if t >= changed || done >= changed { "ok" } else { "stale" })
     }).collect();
-    Ok(json!({"versions": versions(&f), "trechos": trechos, "trecho_s": ch / fps, "mudou": mudou}))
+    Ok(json!({"versions": versions(&f), "chunks": chunks, "chunk_s": ch / fps, "changed": changed}))
 }
 
 fn t_cleanup(c: &Ctx, a: &Value) -> Result<Value> {

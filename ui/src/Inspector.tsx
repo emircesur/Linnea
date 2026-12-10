@@ -2,9 +2,9 @@
 // keyframe diamond), look, effects, motion presets, keyframes, motion path and rig. Numbers can be typed,
 // nudged with the arrow keys or scrubbed by dragging their label (Shift: ×10, Alt: ×0.1).
 import { tx } from "./i18n";
-import { EstiloCamada } from "./layer-styles";
-import { CampoEtiqueta } from "./auto-label";
-import { PapeisTexto, PontosCor } from "./roles";
+import { StyleLayer } from "./layer-styles";
+import { FieldLabel } from "./auto-label";
+import { RolesText, PointsColor } from "./roles";
 import { useRef, useState } from "react";
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical,
@@ -84,7 +84,7 @@ export function ColorField({ label, value, onChange, fallback = "#ffffff", keySt
       <span className="nf-l">{label}</span>
       <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} />
       <input className="num" key={value} defaultValue={value || ""} placeholder={tx("none")} onBlur={(e) => e.target.value !== (value || "") && onChange(e.target.value || undefined)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
-      <PontosCor value={value} onChange={onChange} />
+      <PointsColor value={value} onChange={onChange} />
       {value && !keyState && <button className="nf-k" title={tx("None")} onClick={() => onChange(undefined)}><Trash2 /></button>}
       {onKey && <button className={`nf-k ${keyState}`} title={keyState === "on" ? tx("Remove the key at this second") : tx("Key this colour at this second: it changes smoothly between keys")} onClick={onKey}><Diamond /></button>}
     </div>
@@ -283,8 +283,8 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
           {it.kind === "arrow" && <div className="g2">{col("color", tx("Colour"), "#e9b84a")}{num("width", tx("Line px"), 1, { min: 1 })}</div>}
           {it.kind === "progress" && <>{col("color", tx("Fill"), "#e9b84a")}{col("bg", tx("Track"), "#333333")}</>}
           {it.kind === "phone" && <>{col("frame", tx("Frame"), "#0d0d0d")}{col("screen", tx("Screen"), "#f2f2f2")}</>}
-          {it.kind === "text" && <PapeisTexto W={W} H={H} set={set} />}
-          {it.kind === "text" && <CampoEtiqueta it={it} set={set} />}
+          {it.kind === "text" && <RolesText W={W} H={H} set={set} />}
+          {it.kind === "text" && <FieldLabel it={it} set={set} />}
           {it.kind === "text" && (
             <div className="looks">
               {LOOKS.map(([k2, l, p]) => <button key={k2} className="btn sm" onClick={() => set(p)}>{l}</button>)}
@@ -375,7 +375,7 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
       </Section>
       {/* ---- effects ---- */}
       {it.kind !== "group" && <Section name="effects" title={tx("Effects")} open={false}>
-        <EstiloCamada L={L} it={it} say={say} />
+        <StyleLayer L={L} it={it} say={say} />
         <div className="g2">{col("shadow", tx("Shadow"), "#000000")}{it.shadow ? num("shadowBlur", tx("Softness"), 1, { min: 0 }) : <span />}</div>
         {it.shadow && <div className="g2">{num("shadowX", tx("Shadow X"))}{num("shadowY", tx("Shadow Y"))}</div>}
         <div className="g2">

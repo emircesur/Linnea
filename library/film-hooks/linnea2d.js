@@ -93,17 +93,17 @@
   const curve = b => (Array.isArray(b.bez) && b.bez.length === 4 ? bezier(b.bez) : EASE[b.ease || 'inOut'] || EASE.inOut);
   // one value of a key may have its own curve: easeP: {rot: {ease: 'hold'}, dx: {bez: [...]}}
   const curveP = (b, p) => (b.easeP && b.easeP[p] ? curve(b.easeP[p]) : curve(b));
-  // a curved path. A key with `curva: [x, y]` bends the way into it: the position follows a quadratic
+  // a curved path. A key with `curve: [x, y]` bends the way into it: the position follows a quadratic
   // curve from the key before, through that control point (in the same units as the two values), timed by the ease
   // of the first value. Only between keys that have both values.
-  function curvaCaminho(keys, px, py, t, out) {
+  function curveMotionPath(keys, px, py, t, out) {
     const ks = keys.filter(k => k[px] !== undefined && k[py] !== undefined);
     for (let i = 0; i < ks.length - 1; i++) {
       const a = ks[i], b = ks[i + 1];
-      if (t > a.t && t < b.t && Array.isArray(b.curva) && b.curva.length === 2) {
+      if (t > a.t && t < b.t && Array.isArray(b.curve) && b.curve.length === 2) {
         const u = curveP(b, px)((t - a.t) / Math.max(1e-6, b.t - a.t)), v = 1 - u;
-        out[px] = v * v * a[px] + 2 * v * u * b.curva[0] + u * u * b[px];
-        out[py] = v * v * a[py] + 2 * v * u * b.curva[1] + u * u * b[py];
+        out[px] = v * v * a[px] + 2 * v * u * b.curve[0] + u * u * b[px];
+        out[py] = v * v * a[py] + 2 * v * u * b.curve[1] + u * u * b[py];
         return;
       }
     }
@@ -190,7 +190,7 @@
         }
       }
     }
-    curvaCaminho(keys, 'x', 'y', t, s);
+    curveMotionPath(keys, 'x', 'y', t, s);
     // a motion path: the layer's centre travels along it from t0 to t1
     if (Array.isArray(it.path) && it.path.length >= 2) {
       const span = Math.max(0.01, (it.t1 ?? t) - (it.t0 ?? 0));
@@ -497,14 +497,14 @@
     }
     return { cam, st, z, cx, cy };
   }
-  // depth (parallax). An element with `prof` (percent: 100 = moves with the picture, less = farther
+  // depth (parallax). An element with `depth` (percent: 100 = moves with the picture, less = farther
   // away, more = nearer) is pushed along with the camera's travel, so under a moving camera it seems to move less
   // (or more). Only the camera's travel counts, not its zoom or turn.
-  function profShift(e, W, H) {
-    if (!e || e.prof === undefined || e.prof === null || +e.prof === 100) return null;
+  function depthShift(e, W, H) {
+    if (!e || e.depth === undefined || e.depth === null || +e.depth === 100) return null;
     const c = camAt(curT, W, H);
     if (!c) return null;
-    const k = 1 - (+e.prof) / 100;
+    const k = 1 - (+e.depth) / 100;
     return [(c.cx - W / 2) * k, (c.cy - H / 2) * k];
   }
   function camera(g, cv, t) {
@@ -919,8 +919,8 @@ void main() {
   let quietText = 0;
   const NUM = ['dx', 'dy', 'scale', 'rot', 'opacity', 'num', 'prog'];
   // a number that counts (keys with `num`): it takes the place of the first number in the text,
-  // written the same way (comma or point, as many decimals as the text has, or `casas`)
-  function numTexto(e, orig) {
+  // written the same way (comma or point, as many decimals as the text has, or `places`)
+  function numText(e, orig) {
     const s = String(orig ?? '');
     // `prog` (0..1): every number of the text counts up together ("170 x 110 x 100 cm" from 0 x 0 x 0)
     if (e.prog !== undefined && e.num === undefined) return s.replace(/\d+(?:[.,]\d+)?/g, (n) => {
@@ -929,8 +929,8 @@ void main() {
     });
     const m = s.match(/\d+(?:[.,]\d+)?/);
     const dec = m && /[.,]/.test(m[0]) ? m[0].split(/[.,]/)[1].length : 0;
-    const casas = e.casas ?? dec, sep = m && m[0].includes('.') ? '.' : ',';
-    const v = (Math.round(e.num * 10 ** casas) / 10 ** casas).toFixed(casas).replace('.', sep);
+    const places = e.places ?? dec, sep = m && m[0].includes('.') ? '.' : ',';
+    const v = (Math.round(e.num * 10 ** places) / 10 ** places).toFixed(places).replace('.', sep);
     return m ? s.slice(0, m.index) + v + s.slice(m.index + m[0].length) : v;
   }
   function editsAt(id, t, depth) {
@@ -946,7 +946,7 @@ void main() {
         if (t >= a.t && t <= b.t) { const k = curveP(b, p)((t - a.t) / Math.max(1e-6, b.t - a.t)); e[p] = a[p] + (b[p] - a[p]) * k; break; }
       }
     }
-    curvaCaminho(keys, 'dx', 'dy', t, e);
+    curveMotionPath(keys, 'dx', 'dy', t, e);
     // a key with `text` changes the words from its second on (a table of texts)
     for (const k of keys) if (k.text !== undefined && k.t <= t) e.text = k.text;
     // an element with `parent` (another element's id) moves with it, fades with it and
@@ -1038,13 +1038,13 @@ void main() {
       if (t < t0 || t >= t1) return;
       const tt = (def.t0 !== undefined && e.t0 !== undefined) ? t - e.t0 + def.t0 : t;
       const p = Object.assign({}, def, e);
-      if ((e.num !== undefined || e.prog !== undefined) && p.text !== undefined) p.text = numTexto(e, p.text);
+      if ((e.num !== undefined || e.prog !== undefined) && p.text !== undefined) p.text = numText(e, p.text);
       const ox = def.ox ?? def.x ?? 0, oy = def.oy ?? def.y ?? 0;
       // anchor point: the element turns and grows about its pivot moved by (ax, ay)
       const qx = ox + (e.ax || 0), qy = oy + (e.ay || 0);
       PIVOT[id] = [qx, qy];
       g.save();
-      const ps = profShift(e, g.canvas.width, g.canvas.height);
+      const ps = depthShift(e, g.canvas.width, g.canvas.height);
       if (ps) g.translate(ps[0], ps[1]);
       applyPm(g, e);
       g.translate(qx + (e.dx || 0), qy + (e.dy || 0));
@@ -1130,23 +1130,23 @@ void main() {
     const P = CanvasRenderingContext2D.prototype, ft = P.fillText, st = P.strokeText;
     const main = c => c === target();
     // text drawn by the film's code, animated part by part (letters, words) like the text layers. The
-    // element's own `split` wins; else edits['ws:legenda'].split for the words the narration says (window.TEMPOS of
-    // films made with the film template). Its clock starts at the element's t0, or when the word is said (base 'palavra'), or when its
-    // phrase starts (base 'frase'). A word the phrase on screen does not say is drawn as it is.
+    // element's own `split` wins; else edits['ws:caption'].split for the words the narration says (window.TEMPOS of
+    // films made with the film template). Its clock starts at the element's t0, or when the word is said (base 'word'), or when its
+    // phrase starts (base 'phrase'). A word the phrase on screen does not say is drawn as it is.
     const norm = s => String(s).toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-    function falaDe(text) {
-      const T = window.TEMPOS, lista = Array.isArray(T) ? T : T && typeof T === 'object' ? Object.values(T) : null;
-      if (!lista) return null;
+    function voiceOf(text) {
+      const T = window.TEMPOS, list = Array.isArray(T) ? T : T && typeof T === 'object' ? Object.values(T) : null;
+      if (!list) return null;
       let fr = null;
-      for (const f of lista) if (f && f.palavras && f.ini !== undefined && f.ini <= curT + 1e-6 && (!fr || f.ini > fr.ini)) fr = f;
+      for (const f of list) if (f && f.words && f.start !== undefined && f.start <= curT + 1e-6 && (!fr || f.start > fr.start)) fr = f;
       if (!fr) return null;
       const k = norm(text);
       if (!k) return null;
-      const ws = fr.palavras.filter(w => norm(w.w ?? w.word ?? w.text ?? '') === k);
+      const ws = fr.words.filter(w => norm(w.w ?? w.word ?? w.text ?? '') === k);
       if (!ws.length) return null;
       const ja = ws.filter(w => (w.s ?? w.start) <= curT + 1e-6);
       const w = ja.length ? ja[ja.length - 1] : ws[0];
-      return { s: w.s ?? w.start, ini: fr.ini };
+      return { s: w.s ?? w.start, start: fr.start };
     }
     function splitAuto(g, orig, txt, x, y, sp, lt) {
       const by = sp.by === 'word' || sp.by === 'line' ? sp.by : 'char';
@@ -1188,12 +1188,12 @@ void main() {
         const e = edits[id] ? editsAt(id, curT) : null;
         if (e && ((e.t0 !== undefined && curT < e.t0) || (e.t1 !== undefined && curT >= e.t1))) return;
         let txt = e && e.text !== undefined ? e.text : text;
-        if (e && (e.num !== undefined || e.prog !== undefined)) txt = numTexto(e, txt);
+        if (e && (e.num !== undefined || e.prog !== undefined)) txt = numText(e, txt);
         const qx = x + ((e && e.ax) || 0), qy = y + ((e && e.ay) || 0);
         PIVOT[id] = [qx, qy];
         this.save();
         if (e) {
-          const ps = profShift(e, this.canvas.width, this.canvas.height);
+          const ps = depthShift(e, this.canvas.width, this.canvas.height);
           if (ps) this.translate(ps[0], ps[1]);
           applyPm(this, e);
           this.translate(qx + (e.dx || 0), qy + (e.dy || 0));
@@ -1205,11 +1205,11 @@ void main() {
         }
         // animated by parts?
         let sp = e && e.split && e.split.by ? e.split : null, lt = 0;
-        const leg = !sp && edits['ws:legenda'] && edits['ws:legenda'].split;
+        const leg = !sp && edits['ws:caption'] && edits['ws:caption'].split;
         if (sp || leg) {
-          const f = falaDe(text);
-          if (sp) lt = e.t0 !== undefined ? curT - e.t0 : f ? curT - (sp.base === 'frase' ? f.ini : f.s) : Infinity;
-          else if (f) { sp = leg; lt = curT - (leg.base === 'frase' ? f.ini : f.s); }
+          const f = voiceOf(text);
+          if (sp) lt = e.t0 !== undefined ? curT - e.t0 : f ? curT - (sp.base === 'phrase' ? f.start : f.s) : Infinity;
+          else if (f) { sp = leg; lt = curT - (leg.base === 'phrase' ? f.start : f.s); }
         }
         // hidden: not drawn, still measured below so Linnea can show where it is
         const r = e && e.hidden ? undefined : sp && lt !== Infinity ? splitAuto(this, orig, txt, x, y, sp, lt) : mw === undefined ? orig.call(this, txt, x, y) : orig.call(this, txt, x, y, mw);
@@ -1278,7 +1278,7 @@ void main() {
         if (e.scale && e.scale !== 1) m = m.scale(e.scale, e.scale);
         m = m.translate(-cx, -cy);
         if (e._pm) m = e._pm.multiply(m);
-        const ps = profShift(e, W, H);
+        const ps = depthShift(e, W, H);
         if (ps) m = new DOMMatrix().translate(ps[0], ps[1]).multiply(m);
       }
       if (!BOXES.some(b => b.id === id)) {
