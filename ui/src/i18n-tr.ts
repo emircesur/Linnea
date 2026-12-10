@@ -350,6 +350,7 @@ export const TR: Record<string, string> = {
   "Not rendered": "Render yok",
   "Editing hook added to the film": "Düzenleme kancası filme eklendi",
   "window.READY never became true": "window.READY hiç true olmadı",
+  "The film page does not answer": "Film sayfası yanıt vermiyor",
   "window.renderOut is not defined": "window.renderOut tanımlı değil",
   "Mouth movement made from the film's sound; the preview reloads": "Ağız hareketi filmin sesinden üretildi; önizleme yenileniyor",
   "range {0}–{1}": "{0}–{1} aralığı",

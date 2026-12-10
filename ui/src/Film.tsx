@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Redo2, SendHorizontal } from "lucide-react";
 import { SkipBack, SkipForward } from "lucide-react";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, Copy, FolderOpen, Image as ImageIcon, MousePointer2, Pause, Pen, Play, Plus, RefreshCw, Repeat, Square, Trash2, Undo2, X } from "lucide-react";
-import { Activity, dur, fetchJson, fileUrl, Json, runJob, tc, tool, useLoad } from "./api";
+import { Activity, dur, fetchJson, fileUrl, filmUrl, Json, runJob, tc, tool, useLoad } from "./api";
+import { FILM_SANDBOX, FilmPage, linkFrame } from "./page";
 import { SoundPanel } from "./Studio";
 import { evalItem, LayerOverlay, useLayerKeys, useLayers } from "./Layers";
 import { Scopes } from "./Scopes";
@@ -130,6 +131,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const [watch, setWatch] = useState<Json | null>(null);
   const [busy, setBusy] = useState<{ label: string; p: number } | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  // the link to the page in the preview, made again at each load (the page has its own origin: see page.ts)
+  const page = useRef<FilmPage | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const tRef = useRef(0);
 
@@ -182,20 +185,13 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
 
   const W = info?.width || 1920, H = info?.height || 1080, FPS = info?.fps || 30, DUR = info?.dur || 10;
   scenesRef.current = scenes.length ? scenes : info?.scenes || [];
-  const win = () => frame.current?.contentWindow as any;
   // the camera layer is seen through while playing and in the camera view (C); otherwise it steps aside, so what
   // the person drags on the frame sits where they see it
   const camOff = useRef(true);
   const draw = useCallback((x: number) => {
-    const w = win();
-    if (!w || !w.renderOut) return;
-    w.VH2D_CAMERA_OFF = camOff.current;
-    try {
-      const r = w.renderOut(x);
-      if (r && r.catch) r.catch((e: any) => setPageErr(String(e?.message || e)));
-    } catch (e: any) {
-      setPageErr(String(e?.message || e));
-    }
+    const p = page.current;
+    if (!p) return;
+    p.render(x, { cam: camOff.current }).catch((e: any) => { if (page.current === p && e?.message !== "the page is gone") setPageErr(String(e?.message || e)); });
   }, []);
   const [side, setSide] = useState<"props" | "sound" | "langs" | "ai" | "versions">("props");
   const showSide = (k: "props" | "sound" | "langs" | "ai" | "versions") => { setSide(k); setPane((p) => (p.r ? p : { ...p, r: true })); };
@@ -225,9 +221,13 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const [audioV, setAudioV] = useState(0);
   const [selTrack, setSelTrack] = useState("");
   const [boxes, setBoxes] = useState<Box[]>([]);
+  // puppets as the page knows them (KE_PUPPET), by name; `asked` holds the names already asked for
+  const [puppets, setPuppets] = useState<Record<string, Json | null>>({});
+  const asked = useRef(new Set<string>());
   const [reg, setReg] = useState<Reg[]>([]);
   const [selEl, setSelEl] = useState("");
-  const refreshBoxes = () => setTimeout(() => { try { setBoxes([...((frame.current?.contentWindow as any)?.KE_BOXES || [])]); } catch { /* loading */ } }, 40);
+  // the boxes of the frame drawn last (the page answers once the draw in progress is done)
+  const refreshBoxes = () => { const p = page.current; p?.boxes().then((b) => { if (page.current === p) setBoxes(b); }, () => { /* loading */ }); };
   // undo / redo over both the element edits and the layers
   const hist = useRef<{ past: Json[]; future: Json[] }>({ past: [], future: [] });
   const snap = useRef<{ edits: Json; items: Json[]; ok?: boolean }>({ edits: {}, items: [] });
@@ -238,14 +238,13 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     hist.current.future = [];
     setHistV((v) => v + 1);
   };
-  const E = useElements("hub_2d", { film: id }, () => frame.current?.contentWindow, () => { draw(tRef.current); refreshBoxes(); }, () => draw(tRef.current),
+  const E = useElements("hub_2d", { film: id }, () => page.current, () => { draw(tRef.current); refreshBoxes(); }, () => draw(tRef.current),
     (prev) => remember({ edits: prev, items: snap.current.items }));
   const [clips, setClips] = useState<Json[]>([]);
   const [sel2d, setSel2d] = useState("");
   const [pathFor, setPathFor] = useState("");
   const L = useLayers("hub_2d", { film: id }, (items) => {
-    const w = win();
-    if (w?.VH2D) w.VH2D.set(items).then(() => draw(tRef.current));
+    page.current?.items(items).then((has) => { if (has) draw(tRef.current); }, () => {});
   }, (prev) => remember({ edits: snap.current.edits, items: prev }));
   snap.current = { edits: E.edits, items: L.items, ok: E.loaded && L.loaded };
   const kb = useRef<{ selEl: string; E: typeof E }>({ selEl: "", E });
@@ -273,9 +272,9 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const undoRef = useRef({ undo, redo });
   undoRef.current = { undo, redo };
   useEffect(() => {
-    const w = win();
-    if (!ready || !w?.KE?.setLang) return;
-    w.KE.setLang(viewLang?.code || "", viewLang?.texts);
+    const p = page.current;
+    if (!ready || !p?.info?.lang) return;
+    p.lang(viewLang?.code || "", viewLang?.texts).catch(() => {});
     draw(tRef.current);
     refreshBoxes();
   }, [viewLang, ready]);
@@ -295,45 +294,43 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   // what the film paints outside every element, at nine seconds (from the same hidden page as the scan)
   const [loose, setLoose] = useState<{ t: number; loose: number[][]; share: number }[]>([]);
   const scanFrame = useRef<HTMLIFrameElement>(null);
+  const scanPage = useRef<FilmPage | null>(null);
   const scanKey = `${id}@${rev}`;
   useEffect(() => {
     if ((left !== "layers" && side !== "langs" && side !== "props") || !ready || !info) return;
-    const w = frame.current?.contentWindow as any;
-    if (!w?.KE) return;
+    if (!page.current?.info?.ke) return;
     const known = REGISTRY.get(scanKey);
     if (known) { setReg(known); setLoose(LOOSE.get(scanKey) || []); }
     else setScanning(true);
   }, [side, left, ready, rev]);
   const onScanLoad = () => {
-    const w = scanFrame.current?.contentWindow as any;
+    const p = (scanPage.current = linkFrame(scanFrame.current, scanPage.current));
+    if (!p) return;
     const key = scanKey;
-    const alive = () => scanFrame.current?.contentWindow === w && key === scanKeyRef.current;
-    const t0 = Date.now();
-    const wait = () => {
+    const alive = () => scanPage.current === p && key === scanKeyRef.current;
+    p.ready().then((i) => {
       if (!alive()) return;
-      if (w?.READY !== true) {
-        if (Date.now() - t0 < 30000) setTimeout(wait, 100);
-        else setScanning(false);
-        return;
-      }
-      try { w.KE?.setEdits(snap.current.edits); } catch { /* an older page */ }
-      scanRegistry(w, info?.dur || 10, 0.5, (r) => alive() && setReg((prev) => (r.length >= prev.length ? r : prev)), alive).then((r) => {
+      if (!i.ready) { setScanning(false); return; }
+      p.edits(snap.current.edits).catch(() => { /* an older page */ });
+      scanRegistry(p, info?.dur || 10, 0.5, (r) => alive() && setReg((prev) => (r.length >= prev.length ? r : prev)), alive).then((r) => {
         if (!alive()) return;
         REGISTRY.set(key, r);
         if (REGISTRY.size > 20) REGISTRY.delete(REGISTRY.keys().next().value!);
         setReg(r);
         const d = info?.dur || 10;
         const times = Array.from({ length: 9 }, (_, k) => Math.round(((d * (k + 0.5)) / 9) * 100) / 100);
-        Promise.resolve(w.KE_AUDIT ? w.KE_AUDIT(times) : null).catch(() => null).then((a: Json) => {
+        (i.audit ? p.audit(times) : Promise.resolve(null)).catch(() => null).then((a: Json) => {
           const found = ((a?.frames || []) as Json[]).filter((f) => f.loose?.length);
           LOOSE.set(key, found);
           if (alive()) setLoose(found);
           setScanning(false);
         });
       });
-    };
-    wait();
+    });
   };
+  // the hidden copy is gone once the scan ends; so is its link (and the preview's, when the film closes)
+  useEffect(() => { if (!scanning) { scanPage.current?.close(); scanPage.current = null; } }, [scanning]);
+  useEffect(() => () => { page.current?.close(); scanPage.current?.close(); }, []);
   const scanKeyRef = useRef(scanKey);
   scanKeyRef.current = scanKey;
   const seek = useCallback((x: number) => {
@@ -346,30 +343,27 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
   const onLoad = () => {
     setReady(false);
     setPageErr("");
-    const w = win();
-    if (!w) return;
-    w.addEventListener("error", (e: any) => setPageErr(`${e.message} (${String(e.filename || "").split("/").pop()}:${e.lineno})`));
-    const t0 = Date.now();
-    const wait = () => {
-      if (w.READY === true) {
-        setReady(true);
-        // the page read tweaks.json when it loaded; a layer or edit made in the last moment may not be saved
-        // yet, so the app's own state (once it has loaded) goes in again
-        if (snap.current.ok) {
-          try {
-            w.KE?.setEdits(snap.current.edits);
-            const p = w.VH2D?.set(snap.current.items);
-            if (p?.then) p.then(() => draw(tRef.current));
-          } catch { /* an older page without the hook */ }
-        }
-        let s = w.VH_SCENES;
-        if (typeof s === "function") s = s();
-        setScenes(Array.isArray(s) ? s : []);
-        draw(tRef.current);
-      } else if (Date.now() - t0 < 30000) setTimeout(wait, 60);
-      else setPageErr(typeof w.renderOut === "function" ? tx("window.READY never became true") : tx("window.renderOut is not defined"));
-    };
-    wait();
+    const p = (page.current = linkFrame(frame.current, page.current));
+    asked.current.clear();
+    setPuppets({});
+    if (!p) return;
+    p.onError = (e) => setPageErr(`${e.message} (${String(e.file || "").split("/").pop()}:${e.line})`);
+    p.ready().then((i) => {
+      if (page.current !== p) return;
+      if (!i.ready) {
+        setPageErr(!i.answered ? tx("The film page does not answer") : i.renderOut ? tx("window.READY never became true") : tx("window.renderOut is not defined"));
+        return;
+      }
+      setReady(true);
+      // the page read tweaks.json when it loaded; a layer or edit made in the last moment may not be saved
+      // yet, so the app's own state (once it has loaded) goes in again
+      if (snap.current.ok) {
+        if (i.ke) p.edits(snap.current.edits).catch(() => {});
+        if (i.vh2d) p.items(snap.current.items).then(() => draw(tRef.current), () => {});
+      }
+      setScenes(i.scenes);
+      draw(tRef.current);
+    });
   };
   // Playback: the audio is the clock when there is sound.
   useEffect(() => {
@@ -381,8 +375,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       a.play().catch(() => {});
     }
     // video layers play along while the preview plays, and seek to the exact frame when it stops
-    const pw = win();
-    if (pw) pw.VH2D_PLAYING = true;
+    const pw = page.current;
+    pw?.set({ VH2D_PLAYING: true }).catch(() => {});
     let raf = 0;
     let pending = false;
     const loopFn = () => {
@@ -400,17 +394,11 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       }
       tRef.current = x;
       setT(x);
-      const w = win();
-      if (w?.renderOut && !pending) {
-        try {
-          const r = w.renderOut(x);
-          if (r && r.then) {
-            pending = true;
-            r.finally(() => (pending = false));
-          }
-        } catch (e: any) {
-          setPageErr(String(e?.message || e));
-        }
+      // one frame at a time: the next second is asked for once the page has drawn this one
+      const p = page.current;
+      if (p && !pending) {
+        pending = true;
+        p.render(x, { cam: camOff.current }).catch((e: any) => { if (page.current === p && e?.message !== "the page is gone") setPageErr(String(e?.message || e)); }).finally(() => (pending = false));
       }
       raf = requestAnimationFrame(loopFn);
     };
@@ -418,7 +406,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
     return () => {
       cancelAnimationFrame(raf);
       a?.pause();
-      if (pw) { pw.VH2D_PLAYING = false; draw(tRef.current); }
+      if (pw) { pw.set({ VH2D_PLAYING: false }).catch(() => {}); draw(tRef.current); }
     };
     // eslint-disable-next-line
   }, [playing, loop, range, info?.audio, DUR]);
@@ -828,7 +816,20 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
       onMenu: (cid, x, y) => { setSelTrack(cid); setMenu({ x, y, id: cid, kind: "sound" }); },
     } as Lane,
   ].filter((ln) => ln.key !== "elements" || reg.length > 0);
-  const puppetInfo = (name: string) => win()?.KE_PUPPET?.(name) || null;
+  // what the page knows of a puppet (KE_PUPPET), asked once per page load and kept; one it did not have yet is
+  // asked again after a moment (it may have been linked since)
+  const puppetInfo = (name: string) => {
+    const p = page.current;
+    if (name && p && ready && !asked.current.has(name)) {
+      asked.current.add(name);
+      p.puppet(name).then((x) => {
+        if (page.current !== p) return;
+        setPuppets((m) => ({ ...m, [name]: x || null }));
+        if (!x) setTimeout(() => asked.current.delete(name), 2000);
+      }, () => asked.current.delete(name));
+    }
+    return puppets[name] || null;
+  };
   const SIDE_TABS = [["props", tx("Properties"), SlidersHorizontal], ["sound", tx("Sound"), Volume2], ["langs", tx("Languages"), LanguagesIcon], ["ai", tx("Assistant"), Bot], ["versions", tx("Versions"), History]] as const;
 
   if (err) return <div className="page"><button className="btn ghost" onClick={back}><ArrowLeft />{tx("Films")}</button><p className="err" style={{ marginTop: 16 }}>{err}</p></div>;
@@ -918,7 +919,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
             <VersionPlayer v={watch} t={t} onTime={(x: number) => setT(x)} close={() => setWatch(null)} note={async (tt: number, text: string) => { await tool("hub_note_add", { film: id, t: tt, text, video: watch.file }); load(); say(tx("Note left on the version")); }} />
           ) : (
             <>
-              <iframe ref={frame} key={rev} src={`${info.url}?r=${rev}`} onLoad={onLoad} style={{ width: W, height: H, border: 0, display: "block", background: "#000", pointerEvents: "none" }} title="film" />
+              <iframe ref={frame} key={rev} src={`${filmUrl(info.url)}?r=${rev}`} sandbox={FILM_SANDBOX} onLoad={onLoad} style={{ width: W, height: H, border: 0, display: "block", background: "#000", pointerEvents: "none" }} title="film" />
               {guides && <FrameGuides W={W} H={H} kind={guides} />}
               {editOn && (() => { const f = loose.find((x) => Math.abs(x.t - t) < 0.02); return f ? <LooseBoxes W={W} H={H} boxes={f.loose} /> : null; })()}
               {mode === "note" && <NoteLayer W={W} H={H} t={t} range={range} fps={FPS} cancel={() => setMode("live")} save={async (p: Json) => { setBusy({ label: tx("Saving the note"), p: 0.5 }); try { await tool("hub_note_add", { film: id, ...p }); setMode("live"); setRange(null); load(); } catch (e: any) { say(e.message); } setBusy(null); }} />}
@@ -928,10 +929,8 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
             </>
           )}
         </Viewer>
-        {scopes && !watch && <Scopes film={id} t={t} playing={playing} close={() => setScopes(false)} source={() => {
-          try { const d = frame.current?.contentDocument; return d ? [...d.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0] || null : null; } catch { return null; }
-        }} />}
-        {scanning && info && <iframe ref={scanFrame} key={scanKey} src={`${info.url}?r=${rev}&scan=1`} onLoad={onScanLoad} title="scan" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -20000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />}
+        {scopes && !watch && <Scopes film={id} t={t} playing={playing} close={() => setScopes(false)} source={(w, h) => (page.current ? page.current.shot(w, h) : Promise.resolve(null))} />}
+        {scanning && info && <iframe ref={scanFrame} key={scanKey} src={`${filmUrl(info.url)}?r=${rev}&scan=1`} sandbox={FILM_SANDBOX} onLoad={onScanLoad} title="scan" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -20000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />}
         <div id="note-host" style={{ width: "100%", maxWidth: 680 }} />
         {!ready && !watch && <div className="muted" style={{ fontSize: 12 }}>{pageErr ? <span className="err">{pageErr}</span> : tx("Loading the page")}</div>}
         {ready && pageErr && <div className="err" style={{ fontSize: 12 }}>{pageErr}</div>}
@@ -994,7 +993,7 @@ export function FilmReview({ id, act, say, back }: { id: string; act: Activity; 
         {side === "props" && !one && selEl && <ElementPanel id={selEl} box={boxes.find((b) => b.id === selEl)} reg={reg.find((r) => r.id === selEl)} E={E} t={t} close={() => setSelEl("")} />}
         {side === "props" && !one && selEl && (() => {
           const b = boxes.find((x) => x.id === selEl);
-          if (b?.kind === "puppet") return <PuppetFields info={win()?.KE_PUPPET?.(b.puppet) || null} params={E.edits[selEl]?.params ?? b.params ?? {}} states={E.edits[selEl]?.states ?? b.states ?? []} localT={b.pt ?? 0} onParams={(params) => E.set(selEl, { params })} onStates={(states) => E.set(selEl, { states })} onLipsync={lip} />;
+          if (b?.kind === "puppet") return <PuppetFields info={puppetInfo(b.puppet || "")} params={E.edits[selEl]?.params ?? b.params ?? {}} states={E.edits[selEl]?.states ?? b.states ?? []} localT={b.pt ?? 0} onParams={(params) => E.set(selEl, { params })} onStates={(states) => E.set(selEl, { states })} onLipsync={lip} />;
           return <button className="btn sm" onClick={() => navigator.clipboard.writeText(tx("In the film \"{0}\" in Linnea, turn the element \"{1}\" (id {2}) into a puppet: save its drawing code to the library with puppet_save (things that may change, like colour or text, become params; if it animates, make it a rich puppet with states), draw it in the film with KE.puppet, keep the current edits, then hub_live.", id, b?.label || selEl, selEl)).then(() => say(tx("Message for Claude copied")))}>{tx("Have Claude make it a puppet")}</button>;
         })()}
         {side === "props" && !one && !selEl && (

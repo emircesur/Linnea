@@ -2,7 +2,8 @@
 // never moves. Click one to go there; the one on screen is marked. Kept until the film's code changes.
 import { lang, tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
-import { Json } from "./api";
+import { filmUrl, Json } from "./api";
+import { FILM_SANDBOX, FilmPage, linkFrame } from "./page";
 
 const SHOTS = new Map<string, { t: number; src: string }[]>();
 
@@ -11,7 +12,11 @@ export function Storyboard({ url, rev, lang, W, H, dur, scenes, t, seek }: { url
   const [shots, setShots] = useState(SHOTS.get(key) || []);
   const [working, setWorking] = useState(!SHOTS.has(key));
   const ref = useRef<HTMLIFrameElement>(null);
+  const link = useRef<FilmPage | null>(null);
   useEffect(() => { const k = SHOTS.get(key); setShots(k || []); setWorking(!k); }, [key]);
+  // the hidden page goes once the board is drawn (or the board closes); so does its link
+  useEffect(() => { if (!working) { link.current?.close(); link.current = null; } }, [working]);
+  useEffect(() => () => link.current?.close(), []);
   // a frame at each scene's start and between them, about 16 in all
   const times = () => {
     const n = 16, out = new Set<number>();
@@ -20,16 +25,13 @@ export function Storyboard({ url, rev, lang, W, H, dur, scenes, t, seek }: { url
     return [...out].sort((a, b) => a - b);
   };
   const onLoad = () => {
-    const w = ref.current?.contentWindow as any;
+    const p = (link.current = linkFrame(ref.current, link.current));
+    if (!p) return;
     const k = key;
-    const alive = () => ref.current?.contentWindow === w && k === key;
-    const start = Date.now();
-    const wait = async () => {
+    const alive = () => link.current === p;
+    p.ready().then(async (i) => {
       if (!alive()) return;
-      if (w?.READY !== true) { if (Date.now() - start < 30000) setTimeout(wait, 100); else setWorking(false); return; }
-      const canvases = [...w.document.querySelectorAll("canvas")] as HTMLCanvasElement[];
-      const c = canvases.sort((a, b) => b.width * b.height - a.width * a.height)[0];
-      if (!c) { setWorking(false); return; }
+      if (!i.ready) { setWorking(false); return; }
       const out: { t: number; src: string }[] = [];
       const tw = 176, th = Math.round(tw * H / W);
       const small = document.createElement("canvas");
@@ -37,17 +39,18 @@ export function Storyboard({ url, rev, lang, W, H, dur, scenes, t, seek }: { url
       const g = small.getContext("2d")!;
       for (const x of times()) {
         if (!alive()) return;
-        try { const r = w.renderOut(x); if (r && r.then) await r; } catch { continue; }
-        g.drawImage(c, 0, 0, tw, th);
+        let s;
+        try { await p.render(x); s = await p.shot(tw, th); } catch { continue; }
+        // a page without a canvas has nothing to show
+        if (!s) { setWorking(false); return; }
+        g.putImageData(new ImageData(s.data, s.w, s.h), 0, 0);
         out.push({ t: x, src: small.toDataURL("image/jpeg", 0.7) });
         setShots([...out]);
-        await new Promise((r) => setTimeout(r, 0));
       }
       SHOTS.set(k, out);
       if (SHOTS.size > 12) SHOTS.delete(SHOTS.keys().next().value!);
       setWorking(false);
-    };
-    wait();
+    });
   };
   const now = shots.reduce((best, s, i) => (s.t <= t + 0.05 ? i : best), 0);
   return (
@@ -59,7 +62,7 @@ export function Storyboard({ url, rev, lang, W, H, dur, scenes, t, seek }: { url
         </button>
       ))}
       {working && <span className="muted" style={{ fontSize: 12, alignSelf: "center", whiteSpace: "nowrap" }}>{tx("Drawing the storyboard…")}</span>}
-      {working && <iframe ref={ref} key={key} src={`${url}?r=${rev}&board=1${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`} onLoad={onLoad} title="storyboard" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -30000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />}
+      {working && <iframe ref={ref} key={key} src={`${filmUrl(url)}?r=${rev}&board=1${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`} sandbox={FILM_SANDBOX} onLoad={onLoad} title="storyboard" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -30000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { Update, UpdateNote, UpdateSettings, useUpdate } from "./Update";
 import { BRAND, lang, setLang, tx } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Film as FilmIcon, ImageIcon, FolderOpen, Library as LibIcon, Link2, ListVideo, Play, Settings as Cog, Shapes, Square, Trash2, Upload } from "lucide-react";
-import { Activity, dur, fileUrl, Json, runJob, tool, useActivity, useLoad } from "./api";
+import { Activity, dur, fileUrl, Json, runJob, saveSettings, tool, useActivity, useLoad } from "./api";
 import { Editor } from "./Editor";
 import { FilmReview, Films } from "./Film";
 import { ThumbStudio } from "./Studio";
@@ -363,7 +363,8 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
   const info = useLoad(() => fetch("/api/tools").then((r) => r.json()), []);
   const set = async (patch: Json) => {
     try {
-      await tool("settings", { set: patch });
+      // the one place that may change tool paths, keys and servers (saveSettings sends the server's key)
+      await saveSettings(patch);
       settings.reload();
       doctor.reload();
     } catch (e: any) {

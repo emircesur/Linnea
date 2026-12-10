@@ -4,11 +4,37 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Json = any;
 
-export async function tool(name: string, args: Json = {}): Promise<Json> {
-  const r = await fetch(`/api/tool/${name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args) });
+export async function tool(name: string, args: Json = {}, headers: Record<string, string> = {}): Promise<Json> {
+  const r = await fetch(`/api/tool/${name}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(args) });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || tx("Unknown error"));
   return j.result;
+}
+
+/** What the server tells this window at start: where film pages are served, and the key of the settings screen. */
+type Session = { film_port: number; settings_key: string };
+let session: Session | null = null;
+export async function loadSession(): Promise<void> {
+  try {
+    const r = await fetch("/api/session");
+    if (r.ok) session = await r.json();
+  } catch {
+    /* the server is not answering: films cannot open */
+  }
+}
+/** Film pages live on their own origin (the server's second port), so a film's code cannot reach the tools. */
+export function filmOrigin(): string {
+  return session?.film_port ? `${location.protocol}//${location.hostname}:${session.film_port}` : "";
+}
+/** A film or layer page's address (`/live/…`, `/overlay/…`) on the film pages' origin. */
+export function filmUrl(path?: string | null): string {
+  const o = filmOrigin();
+  return path && o ? o + path : "about:blank";
+}
+/** Settings from the Settings screen. It alone sends the server's per-launch key, without which tool paths, keys,
+ *  servers and agent permissions do not change. */
+export function saveSettings(set: Json): Promise<Json> {
+  return tool("settings", { set }, session?.settings_key ? { "X-Linnea-Key": session.settings_key } : {});
 }
 
 /** Run a long tool as a job and wait for it, reporting progress. */

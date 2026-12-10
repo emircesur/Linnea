@@ -69,8 +69,24 @@ pub fn items(d: &Path) -> Vec<Value> {
     read_json_or(&d.join("tweaks.json"), json!({}))["items2d"].as_array().cloned().unwrap_or_default()
 }
 
+/// What a film or a reel may keep in vh2d/: pictures, video, sound, colour LUTs and fonts. Nothing a system would
+/// run (a program, a script, a shortcut), whoever sends it.
+const MEDIA: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "svg", "ico", "mp4", "m4v", "mov", "webm", "mkv", "avi", "wav", "mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "cube", "ttf", "otf", "woff",
+    "woff2",
+];
+
+pub fn media_file(name: &str) -> Result<()> {
+    let ext = Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !MEDIA.contains(&ext.as_str()) {
+        bail!("{name}: only pictures, video, sound, .cube LUTs and fonts can be added to a film ({})", MEDIA.join(", "));
+    }
+    Ok(())
+}
+
 /// A dropped file (data URL) saved next to the page; returns its path relative to the page.
 pub fn save_upload(d: &Path, name: &str, data: &str) -> Result<String> {
+    media_file(name)?;
     let b = data.split_once("base64,").map(|x| x.1).unwrap_or(data);
     let bytes = base64::engine::general_purpose::STANDARD.decode(b.trim())?;
     let safe: String = name.chars().map(|c| if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' }).collect();
@@ -205,6 +221,7 @@ fn t_layers(c: &Ctx, a: &Value) -> Result<Value> {
         if !f.is_file() {
             bail!("no such picture: {src}");
         }
+        media_file(src)?;
         std::fs::create_dir_all(d.join("vh2d"))?;
         let name = f.file_name().unwrap_or_default().to_string_lossy().to_string();
         std::fs::copy(&f, d.join("vh2d").join(&name))?;

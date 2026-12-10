@@ -15,6 +15,9 @@ pub struct Ctx {
     pub cfg: Config,
     pub origin: String,
     pub rep: Rep,
+    /// The person asked themself: at a terminal, or in the app's Settings screen (the server checked its
+    /// per-launch key). Only then may the locked settings change (config::LOCKED).
+    pub trusted: bool,
 }
 
 pub struct Tool {
@@ -83,10 +86,19 @@ fn doctor(c: &Ctx, _a: &Value) -> Result<Value> {
 fn settings(c: &Ctx, a: &Value) -> Result<Value> {
     let mut cfg = Config::load();
     if let Some(set) = a.get("set").filter(|s| s.is_object()) {
-        merge(&mut cfg.0, set);
+        let set = expand_dotted(set);
+        if !c.trusted {
+            let locked = locked_changes(&cfg.0, &set);
+            if !locked.is_empty() {
+                bail!(
+                    "{} can be changed only by the person, in Linnea's Settings screen or with `linnea settings` in a terminal: these settings run programs, hold keys, send work to a server or give agents more steps. Nothing was changed; ask the person to do it.",
+                    locked.join(", ")
+                );
+            }
+        }
+        merge(&mut cfg.0, &set);
         cfg.save()?;
     }
-    let _ = c;
     Ok(cfg.masked())
 }
 
@@ -783,7 +795,7 @@ fn ask(c: &Ctx, a: &Value) -> Result<Value> {
 
 const T: &[Tool] = &[
         Tool { name: "doctor", desc: "Check this machine: ffmpeg, yt-dlp, whisper.cpp and its model, the face model, fonts, the encoder, API keys. Each missing part comes with its fix.", params: &[], long: false, app_only: false, run: doctor },
-        Tool { name: "settings", desc: "Read the settings; `set` merges changes (workspace, transcribe.backend whisper.cpp|openai|groq|elevenlabs, transcribe.lang, llm.provider none|anthropic|openai|local, llm.base_url, llm.model, keys.*, render.encoder auto|x264, ui.theme). Keys are never returned.", params: &[("set", "object", "Settings to merge")], long: false, app_only: false, run: settings },
+        Tool { name: "settings", desc: "Read the settings; `set` merges changes (transcribe.backend whisper.cpp|openai|groq|elevenlabs, transcribe.lang, llm.provider none|anthropic|openai|local, llm.model, render.encoder auto|x264, ui.theme). Tool paths (tools.*), keys.*, llm.base_url, images.local_url, eye_contact.*, workspace, films.roots, render.agent and publish.agent are changed only by the person, in Linnea's Settings screen or a terminal. Keys are never returned.", params: &[("set", "object", "Settings to merge")], long: false, app_only: false, run: settings },
         Tool { name: "projects", desc: "List the projects in the workspace.", params: &[], long: false, app_only: false, run: projects },
         Tool { name: "project", desc: "One project's state: source, media, transcript, reels, clip candidates, notes, renders. `set` changes title, status or active_reel.", params: &[P, ("set", "object", "title / status / active_reel")], long: false, app_only: false, run: project },
         Tool { name: "import", desc: "Start a project from a video file on this computer or from a link (YouTube and anything yt-dlp reads). Makes the preview proxy, voice track and waveform.", params: &[("source!", "string", "File path or URL"), ("title", "string", "Project title")], long: true, app_only: false, run: import },
@@ -838,7 +850,14 @@ fn summarize(name: &str, a: &Value, v: &Value) -> String {
     format!("{name}{}{}{tail}", bit("reel"), bit("style"))
 }
 
+/// Run a tool for an agent, the assistant or a page: the locked settings stay as they are (see call_as).
 pub fn call_with(cfg: &Config, origin: &str, name: &str, args: &Value, background: bool, rep: Rep) -> Result<Value> {
+    call_as(cfg, origin, false, name, args, background, rep)
+}
+
+/// Run a tool. `trusted` says the person asked themself (a terminal, or the app's Settings screen with the server's
+/// per-launch key); only then may the settings that run programs, hold keys or point at servers change.
+pub fn call_as(cfg: &Config, origin: &str, trusted: bool, name: &str, args: &Value, background: bool, rep: Rep) -> Result<Value> {
     let tool = all().iter().find(|t| t.name == name).ok_or_else(|| anyhow!("no tool '{name}'. Tools: {}", all().iter().filter(|t| !t.app_only).map(|t| t.name).collect::<Vec<_>>().join(", ")))?;
     for (n, _, _) in tool.params.iter().filter(|p| p.0.ends_with('!')) {
         if args.get(n.trim_end_matches('!')).map(|v| v.is_null()).unwrap_or(true) {
@@ -850,7 +869,7 @@ pub fn call_with(cfg: &Config, origin: &str, name: &str, args: &Value, backgroun
         let (cfg2, origin2, args2, name2, proj2) = (cfg.clone(), origin.to_string(), args.clone(), name.to_string(), project.clone());
         let run = tool.run;
         let id = jobs::spawn(name, &project, move |rep| {
-            let ctx = Ctx { cfg: cfg2.clone(), origin: origin2.clone(), rep: rep.clone() };
+            let ctx = Ctx { cfg: cfg2.clone(), origin: origin2.clone(), rep: rep.clone(), trusted };
             let res = run(&ctx, &args2);
             project::log_activity(&cfg2, &origin2, &name2, &proj2, res.is_ok(), &match &res {
                 Ok(v) => summarize(&name2, &args2, v),
@@ -860,7 +879,7 @@ pub fn call_with(cfg: &Config, origin: &str, name: &str, args: &Value, backgroun
         });
         return Ok(json!({"job": id, "note": "running in the background; `job` with wait=true waits for it"}));
     }
-    let ctx = Ctx { cfg: cfg.clone(), origin: origin.to_string(), rep };
+    let ctx = Ctx { cfg: cfg.clone(), origin: origin.to_string(), rep, trusted };
     let res = (tool.run)(&ctx, args);
     let quiet = matches!(name, "projects" | "project" | "jobs" | "job" | "hub_films" | "hub_project" | "hub_job" | "hub_notes" | "hub_frame" | "hub_versions" | "hub_workspace" | "hub_cleanup" | "hub_sound" | "hub_thumbs" | "hub_thumb" | "hub_thumb_brief" | "hub_2d" | "settings" | "doctor" | "reel" | "styles" | "notes" | "library" | "pick_file" | "reveal" | "words" | "taste" | "recipe" | "puppet_list" | "puppet_get" | "hub_elements") && res.is_ok() && args.get("set").is_none() && args.get("add").is_none()
         // the app's own layer saves are quiet; an agent's change of layers or edits is news for the open app

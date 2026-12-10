@@ -6,12 +6,13 @@ import { ChevronDown, ChevronUp, Diamond, Eye, EyeOff, RotateCcw, Trash2 } from 
 import { Json, tool } from "./api";
 import { dropOnFrame } from "./Layers";
 import type { Layers } from "./Layers";
+import type { FilmPage } from "./page";
 
 export type Box = { id: string; label: string; x: number; y: number; w: number; h: number; t0?: number; t1?: number; kind: string; text?: string; edited?: boolean; hidden?: boolean; puppet?: string; params?: Json; states?: Json[]; pt?: number };
 export type Reg = { id: string; label: string; t0: number; t1: number; kind: string; text?: string };
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export function useElements(toolName: string, args: Json, getWin: () => any, redraw: () => void, paint: () => void, before?: (prev: Json) => void) {
+export function useElements(toolName: string, args: Json, getPage: () => FilmPage | null, redraw: () => void, paint: () => void, before?: (prev: Json) => void) {
   const [edits, setEdits] = useState<Json>({});
   const [loaded, setLoaded] = useState(false);
   const timer = useRef<any>(0);
@@ -19,14 +20,18 @@ export function useElements(toolName: string, args: Json, getWin: () => any, red
   cur.current = edits;
   const key = JSON.stringify(args);
   useEffect(() => { tool(toolName, args).then((r) => { setEdits(r.edits || {}); setLoaded(true); }).catch(() => {}); }, [toolName, key]);
-  /** Draw these edits now (while dragging) and return the boxes they give; nothing is saved. */
-  const preview = (next: Json): Box[] => {
-    try { getWin()?.KE?.setEdits(next); paint(); return [...(getWin()?.KE_BOXES || [])]; } catch { return []; }
+  /** Draw these edits now (while dragging) and give the boxes they make; nothing is saved. */
+  const preview = (next: Json): Promise<Box[]> => {
+    const p = getPage();
+    if (!p) return Promise.resolve([]);
+    p.edits(next).catch(() => {});
+    paint();
+    return p.boxes().catch(() => []);
   };
   const update = (next: Json, silent = false) => {
     if (!silent) before?.(cur.current);
     setEdits(next);
-    try { getWin()?.KE?.setEdits(next); } catch { /* reloading */ }
+    getPage()?.edits(next).catch(() => { /* reloading */ });
     redraw();
     clearTimeout(timer.current);
     timer.current = setTimeout(() => tool(toolName, { ...args, edits: next }), 300);
@@ -34,7 +39,7 @@ export function useElements(toolName: string, args: Json, getWin: () => any, red
   const set = (id: string, p: Json) => update({ ...edits, [id]: { ...(edits[id] || {}), ...p } });
   const reset = (id: string) => { const n = { ...edits }; delete n[id]; update(n); };
   /** The edits as saved now (an agent changed them): taken in without a save of our own. */
-  const reload = () => tool(toolName, args).then((r) => { setEdits(r.edits || {}); try { getWin()?.KE?.setEdits(r.edits || {}); } catch { /* reloading */ } redraw(); }).catch(() => {});
+  const reload = () => tool(toolName, args).then((r) => { setEdits(r.edits || {}); getPage()?.edits(r.edits || {}).catch(() => { /* reloading */ }); redraw(); }).catch(() => {});
   return { edits, update, set, reset, preview, loaded, reload };
 }
 export type Elements = ReturnType<typeof useElements>;
@@ -42,16 +47,18 @@ export type Elements = ReturnType<typeof useElements>;
 /** Every element the film draws, with the seconds it is on screen: the page is drawn every `step` seconds.
  *  Run it on a page nobody watches (it jumps through the film). It works in short slices so the app stays
  *  smooth, hands over what it has found so far through `part`, and stops when `alive` turns false. */
-export async function scanRegistry(w: any, dur: number, step = 0.5, part?: (r: Reg[]) => void, alive: () => boolean = () => true): Promise<Reg[]> {
+export async function scanRegistry(page: FilmPage, dur: number, step = 0.5, part?: (r: Reg[]) => void, alive: () => boolean = () => true): Promise<Reg[]> {
   const reg = new Map<string, Reg>();
   let slice = performance.now();
   for (let t = 0; t <= dur + 1e-6; t += step) {
     if (!alive()) break;
+    let boxes: Box[];
     try {
-      const r = w.renderOut(t);
-      if (r && r.then) await r;
+      const r = await page.render(t, { boxes: true });
+      if (!Array.isArray(r)) continue;
+      boxes = r;
     } catch { continue; }
-    for (const b of (w.KE_BOXES || []) as Box[]) {
+    for (const b of boxes) {
       const x = reg.get(b.id);
       if (x) x.t1 = Math.min(dur, t + step);
       else reg.set(b.id, { id: b.id, label: b.label, kind: b.kind, t0: b.t0 ?? t, t1: b.t1 ?? Math.min(dur, t + step), text: (b as any).src ?? (b.kind === "auto" ? b.label : undefined) });
@@ -77,6 +84,8 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu }: { 
   const [editing, setEditing] = useState("");
   const [live, setLive] = useState<Box[] | null>(null);
   const frame = useRef(0);
+  // each drag counts up: boxes that arrive from the page after their drag ended are dropped
+  const drag = useRef(0);
   const start = (ev: React.PointerEvent, b: Box, mode: "move" | "size") => {
     ev.stopPropagation();
     setSel(b.id);
@@ -85,6 +94,7 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu }: { 
     const [x0, y0] = [ev.clientX, ev.clientY];
     const e = E.edits[b.id] || {};
     let p: Json | null = null;
+    const mine = ++drag.current;
     const mv = (ev: PointerEvent) => {
       const dx = (ev.clientX - x0) * f, dy = (ev.clientY - y0) * f;
       if (!p && Math.abs(dx) + Math.abs(dy) < 3 * f) return;   // a click, not a drag
@@ -93,12 +103,13 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu }: { 
       p = mode === "move" ? { dx: Math.round((e.dx || 0) + dx), dy: Math.round((e.dy || 0) + dy) } : { scale: r2((e.scale ?? 1) * k) };
       const next = { ...E.edits, [b.id]: { ...e, ...(e.keys?.length ? { keys: upsertKey(e, t, p) } : p) } };
       cancelAnimationFrame(frame.current);
-      frame.current = requestAnimationFrame(() => setLive(E.preview(next)));
+      frame.current = requestAnimationFrame(() => { E.preview(next).then((bx) => { if (drag.current === mine) setLive(bx); }); });
     };
     const up = () => {
       window.removeEventListener("pointermove", mv);
       window.removeEventListener("pointerup", up);
       cancelAnimationFrame(frame.current);
+      drag.current++;
       setLive(null);
       if (p) E.set(b.id, e.keys?.length ? { keys: upsertKey(e, t, p) } : p);
     };

@@ -85,7 +85,8 @@ fn main() {
                 }),
                 Arc::new(AtomicBool::new(false)),
             );
-            let res = tools::call_with(&Config::load(), "terminal", name, &a, false, rep);
+            // the person at a terminal: the locked settings (tools, keys, servers) may change here
+            let res = tools::call_as(&Config::load(), "terminal", true, name, &a, false, rep);
             linnea_core::film::close_pages();
             match res {
                 Ok(v) => {

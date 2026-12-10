@@ -2,7 +2,8 @@ import { tx } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, FolderOpen, Pause, Pencil, Play, Plus, Scissors, SendHorizontal, Trash2, Undo2 } from "lucide-react";
 import { CardActions, deleteItem, renameItem } from "./Manage";
-import { Activity, dur, fetchJson, fileUrl, Json, parseCommand, runJob, tc, tool } from "./api";
+import { Activity, dur, fetchJson, fileUrl, filmUrl, Json, parseCommand, runJob, tc, tool } from "./api";
+import { FILM_SANDBOX, FilmPage, linkFrame } from "./page";
 import { tr } from "./App";
 import { AiPanel, PublishButton } from "./Ai";
 import { LayerOverlay, ScaledStage, useLayerKeys, useLayers } from "./Layers";
@@ -52,6 +53,9 @@ export function Editor({ id, act, say, back }: { id: string; act: Activity; say:
   const [selTrack, setSelTrack] = useState("");
   const lib = useLoad(() => tool("library"), []);
   const ovl = useRef<HTMLIFrameElement>(null);
+  // the link to the reel's layer page (its own origin, like a film's: see page.ts)
+  const ovlPage = useRef<FilmPage | null>(null);
+  useEffect(() => () => ovlPage.current?.close(), []);
   const tNow = useRef(0);
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -119,8 +123,8 @@ export function Editor({ id, act, say, back }: { id: string; act: Activity; say:
   const segs: Seg[] = info?.timeline || [];
   tNow.current = t;
   const L = useLayers("reel_layers", { project: id, reel: rid }, (items) => {
-    const w = ovl.current?.contentWindow as any;
-    if (w?.VH2D) w.VH2D.set(items).then(() => w.renderOut?.(tNow.current));
+    const p = ovlPage.current;
+    p?.items(items).then((has) => { if (has) p.render(tNow.current).catch(() => {}); }, () => {});
   });
   const total: number = info?.seconds || 0;
   const fps = reel.fps || 30;
@@ -299,7 +303,7 @@ export function Editor({ id, act, say, back }: { id: string; act: Activity; say:
         </div>
       </div>
 
-      <Stage proj={proj} reel={reel} rid={rid} ver={ver} t={t} total={total} fps={fps} playing={playing || !!aud} setPlaying={(x: Json) => { if (aud) { video.current?.pause(); setAud(null); } setPlaying(x); }} video={video} segs={segs} words={words} face={face} origNow={origNow} report={report} L={L} ovl={ovl} layersMode={tab === "layers"} sel2d={sel2d} setSel2d={setSel2d} />
+      <Stage proj={proj} reel={reel} rid={rid} ver={ver} t={t} total={total} fps={fps} playing={playing || !!aud} setPlaying={(x: Json) => { if (aud) { video.current?.pause(); setAud(null); } setPlaying(x); }} video={video} segs={segs} words={words} face={face} origNow={origNow} report={report} L={L} ovl={ovl} ovlPage={ovlPage} layersMode={tab === "layers"} sel2d={sel2d} setSel2d={setSel2d} />
 
       <div className="ed-right">
         <Inspector proj={proj} reel={reel} rid={rid} total={total} takes={takes} selTake={selTake} setSelTake={setSelTake} report={report} patch={patch} run={run} busy={!!busy} say={say} reload={load} />
@@ -322,11 +326,16 @@ export function Editor({ id, act, say, back }: { id: string; act: Activity; say:
   );
 }
 
-function Stage({ proj, reel, rid, ver, t, total, fps, playing, setPlaying, video, segs, words, face, origNow, report, L, ovl, layersMode, sel2d, setSel2d }: Json) {
+function Stage({ proj, reel, rid, ver, t, total, fps, playing, setPlaying, video, segs, words, face, origNow, report, L, ovl, ovlPage, layersMode, sel2d, setSel2d }: Json) {
   useEffect(() => {
-    const w = ovl.current?.contentWindow as any;
-    try { w?.renderOut?.(t); } catch { /* the page is loading */ }
+    ovlPage.current?.render(t).catch(() => { /* the page is loading */ });
   }, [t, L.url]);
+  // once the layer page is READY it draws the second on screen (it waits as long as the page takes)
+  const onOverlay = () => {
+    const p: FilmPage | null = (ovlPage.current = linkFrame(ovl.current, ovlPage.current));
+    const wait = () => p?.ready().then((i) => { if (ovlPage.current !== p) return; if (i.ready) p.render(t).catch(() => {}); else if (i.answered) wait(); });
+    wait();
+  };
   const [exact, setExact] = useState<{ t: number; url: string; ver: number } | null>(null);
   const [exactErr, setExactErr] = useState("");
   const w = reel.width || 1080;
@@ -377,7 +386,7 @@ function Stage({ proj, reel, rid, ver, t, total, fps, playing, setPlaying, video
           {showExact && <img className="exact" src={exact!.url} alt="" />}
           {L.url && (
             <ScaledStage W={w} H={h}>
-              <iframe ref={ovl} src={`${L.url}?v=${ver}`} title="layers" onLoad={() => { const x = ovl.current?.contentWindow as any; const wait = () => (x?.READY ? x.renderOut?.(t) : setTimeout(wait, 80)); wait(); }}
+              <iframe ref={ovl} src={`${filmUrl(L.url)}?v=${ver}`} sandbox={FILM_SANDBOX} title="layers" onLoad={onOverlay}
                 style={{ position: "absolute", inset: 0, width: w, height: h, border: 0, background: "transparent", pointerEvents: "none", visibility: showExact ? "hidden" : "visible" }} />
               {layersMode && !playing && <LayerOverlay L={L} t={t} sel={sel2d} setSel={setSel2d} W={w} H={h} />}
             </ScaledStage>

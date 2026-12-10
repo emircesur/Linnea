@@ -109,7 +109,57 @@ impl Config {
     }
 }
 
-pub const KEYS: &[&str] = &["openai", "groq", "elevenlabs", "anthropic", "pexels", "pixabay", "heygen", "gemini", "sieve", "tiktok", "instagram", "youtube_client_id", "youtube_client_secret", "youtube_refresh"];
+/// Settings that run a program (tools.*, eye_contact.command), hold or choose an account (keys.*, llm.api_key,
+/// instagram.*), send work to a server (llm.base_url, images.local_url), let agents take the person's steps
+/// (render.agent, publish.agent) or choose the folders Linnea serves and writes (workspace, films.roots). Only the
+/// person changes them: in the app's Settings screen (it sends the server's per-launch key) or at a terminal. An
+/// agent, the assistant or a film page that asks gets a refusal.
+pub const LOCKED: &[&str] = &["tools", "keys", "llm.base_url", "llm.api_key", "images.local_url", "eye_contact", "render.agent", "publish.agent", "workspace", "films", "instagram"];
+
+/// `a.b: v` keys of a settings change written as nested objects (`{a: {b: v}}`), the way the settings are read.
+pub fn expand_dotted(v: &Value) -> Value {
+    let Some(o) = v.as_object() else { return v.clone() };
+    let mut out = json!({});
+    for (k, x) in o {
+        let x = expand_dotted(x);
+        let mut nested = x;
+        for part in k.split('.').filter(|p| !p.is_empty()).collect::<Vec<_>>().into_iter().rev() {
+            nested = json!({ part: nested });
+        }
+        // two spellings of one setting in a change: the nested ones merge, a plain value is the last word
+        if nested.is_object() {
+            merge_keep_null(&mut out, &nested);
+        }
+    }
+    out
+}
+
+/// merge() that keeps nulls (a null in a change removes the setting when the change itself is merged).
+fn merge_keep_null(base: &mut Value, patch: &Value) {
+    match (base.as_object_mut(), patch.as_object()) {
+        (Some(b), Some(p)) => {
+            for (k, v) in p {
+                match b.get_mut(k) {
+                    Some(x) if x.is_object() && v.is_object() => merge_keep_null(x, v),
+                    _ => {
+                        b.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        _ => *base = patch.clone(),
+    }
+}
+
+/// The locked settings (LOCKED) that `change` would give a new value, in dotted form.
+pub fn locked_changes(current: &Value, change: &Value) -> Vec<String> {
+    let mut after = current.clone();
+    merge(&mut after, &expand_dotted(change));
+    let (a, b) = (Config(current.clone()), Config(after));
+    LOCKED.iter().filter(|p| a.get(p) != b.get(p)).map(|p| p.to_string()).collect()
+}
+
+pub const KEYS: &[&str] = &["openai","groq", "elevenlabs", "anthropic", "pexels", "pixabay", "heygen", "gemini", "sieve", "tiktok", "instagram", "youtube_client_id", "youtube_client_secret", "youtube_refresh"];
 
 // ---------- external tools ----------
 
@@ -229,4 +279,30 @@ pub fn find_face_model() -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locked_settings_are_found_however_they_are_written() {
+        let cur = json!({"tools": {"ffmpeg": "C:/ffmpeg/ffmpeg.exe"}, "llm": {"provider": "local", "base_url": "http://127.0.0.1:11434/v1"}, "keys": {}, "ui": {"theme": "grafit"}});
+        assert_eq!(locked_changes(&cur, &json!({"tools": {"ffmpeg": "x.exe"}})), ["tools"]);
+        assert_eq!(locked_changes(&cur, &json!({"tools.ffmpeg": "x.exe"})), ["tools"]);
+        assert_eq!(locked_changes(&cur, &json!({"tools": {"browser": "x.exe"}})), ["tools"]);
+        assert_eq!(locked_changes(&cur, &json!({"tools": null})), ["tools"]);
+        assert_eq!(locked_changes(&cur, &json!({"llm": null})), ["llm.base_url"]);
+        assert_eq!(locked_changes(&cur, &json!({"llm": {"base_url": "http://203.0.113.9/v1"}})), ["llm.base_url"]);
+        assert_eq!(locked_changes(&cur, &json!({"keys": {"openai": "sk-x"}})), ["keys"]);
+        assert_eq!(locked_changes(&cur, &json!({"publish.agent": true, "render": {"agent": true}})), ["render.agent", "publish.agent"]);
+        // everyday settings, and a locked one sent back unchanged, pass
+        assert!(locked_changes(&cur, &json!({"ui": {"theme": "gece"}, "llm": {"model": "llama3.1", "provider": "openai"}})).is_empty());
+        assert!(locked_changes(&cur, &json!({"tools": {"ffmpeg": "C:/ffmpeg/ffmpeg.exe"}})).is_empty());
+    }
+
+    #[test]
+    fn dotted_keys_become_nested() {
+        assert_eq!(expand_dotted(&json!({"a.b": 1, "a": {"c": 2}, "d": null})), json!({"a": {"b": 1, "c": 2}, "d": null}));
+    }
 }
