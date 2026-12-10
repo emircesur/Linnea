@@ -512,10 +512,28 @@ fn open(c: &Ctx, a: &Value) -> Result<Value> {
     Ok(json!({"opened": p.id(), "note": "the Linnea window shows this project now, if it is running"}))
 }
 
+/// The folder last chosen in the system's folder dialog. A page may make only this folder the workspace or a
+/// film folder (server.rs), so a film's code cannot point Linnea at a folder the user did not choose.
+static PICKED_FOLDER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Whether `path` is the folder just chosen in the dialog; it counts once.
+pub fn take_picked_folder(path: &str) -> bool {
+    let Ok(mut g) = PICKED_FOLDER.lock() else { return false };
+    if g.as_deref() == Some(path) {
+        *g = None;
+        return true;
+    }
+    false
+}
+
 fn pick_file(_c: &Ctx, a: &Value) -> Result<Value> {
     let d = rfd::FileDialog::new();
     let path = if jb(a, "folder") == Some(true) {
-        d.pick_folder()
+        let p = d.pick_folder();
+        if let (Some(p), Ok(mut g)) = (&p, PICKED_FOLDER.lock()) {
+            *g = Some(fwd(p));
+        }
+        p
     } else {
         d.add_filter("Video", &["mp4", "mov", "mkv", "webm", "m4v", "avi"]).add_filter("All files", &["*"]).pick_file()
     };

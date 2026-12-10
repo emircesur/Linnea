@@ -1,4 +1,4 @@
-// colours and type by role (FigCraft's variables and text styles).
+// colours and type by role.
 // The brand's colours with a name for what they are for (Flag · Principal, Flag · Accent, Background · Cream, Text ·
 // Light, Text · Support) as dots beside every colour field, and text roles (Title, Subtitle, Body, Caption, Label)
 // that set font, weight, size and line height in one click, sized for the film's frame. The same values the

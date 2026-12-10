@@ -90,9 +90,18 @@ fn pct_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
+/// A path that stays inside its folder: plain names only (no `..`, no root, no drive, no stream).
+fn inside(rel: &str) -> bool {
+    !rel.starts_with(['/', '\\']) && rel.split(['/', '\\']).all(|x| x != ".." && !x.contains(':'))
+}
+
 /// Only files Linnea owns or a project's own source may be served.
 fn allowed(cfg: &Config, p: &Path) -> bool {
     let Ok(c) = p.canonicalize() else { return false };
+    // the settings (keys and sign-in tokens) are never served, also where the settings folder is the data folder (macOS)
+    if config::config_dir().canonicalize().map(|d| c.parent() == Some(d.as_path())).unwrap_or(false) {
+        return false;
+    }
     let roots = [cfg.workspace(), library_dir(), config::data_dir()];
     if roots.iter().filter_map(|r| r.canonicalize().ok()).any(|r| c.starts_with(r)) {
         return true;
@@ -131,6 +140,40 @@ pub fn running() -> bool {
     RUNNING.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// The settings a page may change. Every page of this server shares one origin, a film's own code included, so
+/// nothing a page sends may make Linnea run a program, read a folder or send a key elsewhere: tool paths are set
+/// in the settings file or with the linnea command; a new workspace or film folder must be the one just chosen in
+/// the system's folder dialog; a new address for the model server drops that server's key.
+fn page_settings(cfg: &Config, mut args: Value) -> Result<Value, String> {
+    let Some(set) = args.get_mut("set").and_then(|s| s.as_object_mut()) else { return Ok(args) };
+    if set.keys().any(|k| k == "tools" || k.starts_with("tools.")) {
+        return Err("tool paths are set in the settings file or with the linnea command, not from a page".into());
+    }
+    if let Some(w) = set.get("workspace") {
+        let ok = w.as_str().map(|w| w == cfg.str("workspace") || tools::take_picked_folder(w)).unwrap_or(false);
+        if !ok {
+            return Err("choose the workspace with the Change button".into());
+        }
+    }
+    if let Some(films) = set.get("films") {
+        let old: Vec<String> = cfg.get("films.roots").and_then(|x| x.as_array()).map(|a| a.iter().map(|r| jsd(r, "path", "").to_string()).collect()).unwrap_or_default();
+        let roots = films.get("roots").and_then(|r| r.as_array()).cloned().unwrap_or_default();
+        for r in &roots {
+            let p = jsd(r, "path", "");
+            if !old.iter().any(|o| o == p) && !tools::take_picked_folder(p) {
+                return Err("add a film folder with its button".into());
+            }
+        }
+    }
+    if let Some(llm) = set.get_mut("llm").and_then(|l| l.as_object_mut()) {
+        let moved = llm.get("base_url").map(|b| b.as_str() != Some(cfg.str("llm.base_url").as_str())).unwrap_or(false);
+        if moved && !llm.contains_key("api_key") {
+            llm.insert("api_key".into(), Value::Null);
+        }
+    }
+    Ok(args)
+}
+
 fn handle(mut req: Request, port: u16) {
     let url = req.url().to_string();
     let path = url.split('?').next().unwrap_or("/").to_string();
@@ -163,6 +206,14 @@ fn handle(mut req: Request, port: u16) {
                 _ => return json_resp(req, 200, &json!({"ok": false, "error": "the tool arguments are not a JSON object"})),
             }
         };
+        let args = if name == "settings" {
+            match page_settings(&cfg, args) {
+                Ok(a) => a,
+                Err(e) => return json_resp(req, 200, &json!({"ok": false, "error": e})),
+            }
+        } else {
+            args
+        };
         let origin = jsd(&args, "_origin", "app").to_string();
         let inline = jb(&args, "_inline") == Some(true);
         let name = name.to_string();
@@ -192,7 +243,7 @@ fn handle(mut req: Request, port: u16) {
         let rest = pct_decode(rest);
         let mut it = rest.splitn(3, '/');
         let (pid, rid, rel) = (it.next().unwrap_or(""), it.next().unwrap_or("main"), it.next().unwrap_or("index.html"));
-        if rel.split(|c: char| c == '/' || c == '\\').any(|x| x == "..") {
+        if !inside(&rest) {
             let _ = req.respond(Response::from_string("forbidden").with_status_code(403));
             return;
         }
@@ -216,7 +267,7 @@ fn handle(mut req: Request, port: u16) {
             return;
         };
         let rel = if rel.is_empty() { "index.html" } else { rel };
-        if rel.split(|c: char| c == '/' || c == '\\').any(|p| p == "..") {
+        if !inside(rel) {
             let _ = req.respond(Response::from_string("forbidden").with_status_code(403));
             return;
         }
@@ -245,7 +296,7 @@ fn handle(mut req: Request, port: u16) {
     };
     let rel = path.trim_start_matches('/');
     let mut file = if rel.is_empty() { ui.join("index.html") } else { ui.join(rel) };
-    if rel.contains("..") || !file.is_file() {
+    if !inside(rel) || !file.is_file() {
         file = ui.join("index.html");
     }
     let cache = rel.starts_with("assets/");
@@ -276,4 +327,35 @@ pub fn start(want_port: Option<u16>) -> anyhow::Result<u16> {
         }
     }
     anyhow::bail!("cannot open a local port near {base}: {}", last.unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_stay_inside() {
+        for ok in ["index.html", "assets/a.js", "media/clip 1.mp4", "a/b/c.png"] {
+            assert!(inside(ok), "{ok}");
+        }
+        for bad in ["/etc/passwd", "\\\\server\\share", "../x", "a/../../x", "a\\..\\x", "C:/Windows/win.ini", "C:x", "f.txt:stream"] {
+            assert!(!inside(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_page_cannot_change_what_runs_or_where_keys_go() {
+        let cfg = Config(json!({"workspace": "/w", "films": {"roots": [{"path": "/f", "type": "container"}]}, "llm": {"base_url": "http://127.0.0.1:11434/v1", "api_key": "k"}}));
+        let set = |s: Value| page_settings(&cfg, json!({ "set": s }));
+        assert!(set(json!({"tools": {"ffmpeg": "/tmp/x"}})).is_err());
+        assert!(set(json!({"workspace": "/"})).is_err());
+        assert!(set(json!({"workspace": "/w"})).is_ok());
+        assert!(set(json!({"films": {"roots": [{"path": "/f"}, {"path": "/home"}]}})).is_err());
+        assert!(set(json!({"films": {"roots": []}})).is_ok());
+        let moved = set(json!({"llm": {"base_url": "http://elsewhere/v1"}})).unwrap();
+        assert!(moved["set"]["llm"]["api_key"].is_null() && moved["set"]["llm"].get("api_key").is_some());
+        let same = set(json!({"llm": {"base_url": "http://127.0.0.1:11434/v1", "model": "m"}})).unwrap();
+        assert!(same["set"]["llm"].get("api_key").is_none());
+        assert!(set(json!({"ui": {"lang": "pt"}})).is_ok());
+    }
 }

@@ -1,4 +1,4 @@
-// markers as FilmCraft has them (Markers menu and panel). On top of Linnea's own
+// markers with a menu and a panel. On top of Linnea's own
 // markers (M adds one at the playhead, Shift+M goes to the next, drag to move, double-click to name, right-click for
 // the colour): a range marker (dur: from the timeline's selection, Shift+drag), a chapter marker (kind "chapter",
 // for the YouTube chapters of patch G), a comment on each one (note), Ctrl+Shift+M to the one before, and this list in

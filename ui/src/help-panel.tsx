@@ -1,5 +1,4 @@
-// small screen things from FilmCraft (P interface zoom, Q Info, X F1 help;
-//). Ctrl+Shift+= / Ctrl+Shift+- / Ctrl+Shift+0 make the whole app bigger or smaller (good on
+// small screen things (interface zoom, Info, F1 help). Ctrl+Shift+= / Ctrl+Shift+- / Ctrl+Shift+0 make the whole app bigger or smaller (good on
 // 1366x768); F1 says in a short sentence what the panel under the mouse does.
 import { tx } from "./i18n";
 

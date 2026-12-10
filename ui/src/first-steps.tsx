@@ -1,4 +1,4 @@
-// learning (FilmCraft Y "learn" panel + FigCraft/VectorCraft first steps).
+// learning.
 // A small window with a numbered list: the first steps in the editor (each with its key and a "Show me" that makes
 // the place on the screen blink). Each step can be
 // ticked; the ticks stay on this computer (ws.steps). Nothing in the film changes.

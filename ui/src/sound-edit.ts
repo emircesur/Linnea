@@ -1,5 +1,4 @@
-// editing the sound clips as FilmCraft does (H ripple delete, I track select forward, J speed
-// and duration in a field;). Pure functions over the clips list of tweaks.json sound.clips:
+// editing the sound clips (ripple delete, track select forward, speed and duration in a field). Pure functions over the clips list of tweaks.json sound.clips:
 // the mix (studio.rs) already plays `at`, `len` and `speed`; nothing new in the engine.
 type Json = Record<string, any>;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -18,7 +17,7 @@ export function pushAfter(clips: Json[], k: number, at: number): Json[] {
   const d = at - (c.at || 0), end = (c.at || 0) + durOf(c);
   return clips.map((x, i) => (i === k ? { ...x, at: r2(at) } : (x.at || 0) >= end - 0.01 ? move(x, d) : x));
 }
-/** Every clip that starts at or after t moves by d seconds (FilmCraft's "select forward" and drag). */
+/** Every clip that starts at or after t moves by d seconds. */
 export function fromHereOn(clips: Json[], t: number, d: number): { clips: Json[]; n: number } {
   let n = 0;
   const out = clips.map((x) => { if (x.link || (x.at || 0) < t - 0.005) return x; n++; return move(x, d); });

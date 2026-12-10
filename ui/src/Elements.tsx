@@ -330,7 +330,7 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, snap
   );
 }
 
-// the panel of a code element, laid out like the layer inspector (and VectorCraft's Properties panel):
+// the panel of a code element, laid out like the layer inspector:
 // what it is on top, then sections that fold (Text, Place and size, Timing, Keyframes) and Quick actions.
 export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, all, boxOf }: { id: string; box?: Box; reg?: Reg; E: Elements; t: number; close: () => void; seek?: (t: number) => void; W?: number; H?: number; all?: { id: string; label: string }[]; boxOf?: (id: string) => Box | undefined }) {
   const e = E.edits[id] || {};
@@ -383,7 +383,7 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, all, boxOf
           {nf("rot", tx("Angle"), 1, 0)}
           {nf("opacity", tx("Opacity"), 0.05, 1, { min: 0, max: 1, wide: true })}
         </div>
-        {/* the keys in time, beside the values (FilmCraft's Effect Controls) */}
+        {/* the keys in time, beside the values */}
         <MiniKeyList e={e} t={t} a={t1 > t0 ? t0 : 0} b={t1 > t0 ? t1 : Math.max(t + 2, 2)} seek={seek} setKeys={(keys) => (keys ? E.set(id, { keys }) : (() => { const u = keyList[0] || {}; E.set(id, { keys: undefined, ...Object.fromEntries(animatable.map((k) => [k, u[k] === undefined || u[k] === (k === "scale" || k === "opacity" ? 1 : 0) ? undefined : u[k]])) }); })())} novaEm={(x) => upsertKey(e, x, {})} />
       </Section>
       {/* place and size first, then the look, then the motion */}

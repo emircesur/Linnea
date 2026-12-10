@@ -69,7 +69,7 @@ export function NumField({ label, value, onChange, onLive, step = 1, min, max, t
           else if (e.key === "Escape") { setTxt(null); (e.target as HTMLInputElement).blur(); }
           else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const f = e.shiftKey ? 10 : e.altKey ? 0.1 : 1; const n = clamp(r2((value ?? 0) + (e.key === "ArrowUp" ? 1 : -1) * step * f)); setTxt(null); onChange(n); }
         }} />
-      {/* the previous and next key, either side of the diamond (FilmCraft) */}
+      {/* the previous and next key, either side of the diamond */}
       {onKey && (onPrev || onNext) && <button className="nf-nav" disabled={!onPrev} title={tx("Previous key")} onClick={onPrev}>◀</button>}
       {onKey && <button className={`nf-k ${keyState}`} title={keyState === "on" ? tx("Remove the key at this second") : tx("Add a key at this second")} onClick={onKey}><Diamond /></button>}
       {onKey && (onPrev || onNext) && <button className="nf-nav" disabled={!onNext} title={tx("Next key")} onClick={onNext}>▶</button>}

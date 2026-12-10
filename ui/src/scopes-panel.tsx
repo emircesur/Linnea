@@ -1,4 +1,4 @@
-// checking the frame (FilmCraft R compare and S scopes;). A small
+// checking the frame. A small
 // window beside the frame with two views: the last render at the same second (to see what changed since it was
 // recorded) and the frame's scopes (waveform: how bright each column is, 0 at the bottom to 100 at the top;
 // vectorscope: which colours and how strong). Read from the film's own canvas; nothing is saved.

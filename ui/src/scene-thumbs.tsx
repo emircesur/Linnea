@@ -1,10 +1,8 @@
-// pictures of the
-// film inside the Scenes row of the timeline. FilmCraft keeps them in the clips of its video track, with three ways
-// (Start, Start and end, Continuous); here the scenes are those clips. The frames are drawn the way the Storyboard
+// pictures of the film inside the Scenes row of the timeline, in three ways (Start, Start and end,
+// Continuous); the scenes are the clips. The frames are drawn the way the Storyboard
 // draws them (a hidden copy of the page, so the preview never moves), one every half second or so (120 at most),
 // kept in memory until the film's code changes; zooming only picks other frames from the same set. Also the time the
-// last frame took to draw and the frames per second while playing, in the status bar (#ws-ms), as VectorCraft and
-// MaterialCraft show them.
+// last frame took to draw and the frames per second while playing, in the status bar (#ws-ms).
 import { tx, DEC } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Json } from "./api";

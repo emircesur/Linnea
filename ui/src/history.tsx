@@ -52,7 +52,7 @@ export function nameOfStep(a: State, b: State, reg: Reg[]): string {
 /** The list: the film as it opened, then each step; the current one marked; steps that were undone (can be redone) dimmed. */
 export function PanelHistory({ snapshots, current, reg, irTo, close, save }: { snapshots: State[]; current: number; reg: Reg[]; irTo: (k: number) => void; close: () => void; save?: (a: number, b: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  // choose the first and the last step, then keep them as a command (AniCraft "Save As Command")
+  // choose the first and the last step, then keep them as a command
   const [pick, setPick] = useState<number[] | null>(null);
   const click = (k: number) => {
     if (!pick) { irTo(k); return; }

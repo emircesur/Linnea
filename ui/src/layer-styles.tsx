@@ -1,4 +1,4 @@
-// layer styles after EffectCraft and PhotoCraft (drop shadow with one global light, outline,
+// layer styles (drop shadow with one global light, outline,
 // glow). linnea2d.js already draws shadow (colour, softness, X, Y), the text outline and the
 // shape border: this adds ready styles in one click, the shadow by the angle of the light and its distance (instead
 // of X and Y), and one light for the whole film: change its angle and every shadow follows. Copy and paste the look
@@ -10,7 +10,7 @@ import type { Item, Layers } from "./Layers";
 type Json = Record<string, any>;
 const load = () => { try { const v = Number(localStorage.getItem("ws.light")); return Number.isFinite(v) && localStorage.getItem("ws.light") !== null ? v : 120; } catch { return 120; } };
 const r1 = (x: number) => Math.round(x * 10) / 10;
-/** X and Y of a shadow cast by a light coming from `ang` degrees (After Effects' way: 120 = from the top left). */
+/** X and Y of a shadow cast by a light coming from `ang` degrees (120 = from the top left). */
 export const shadowXY = (ang: number, d: number) => ({ shadowX: r1(-Math.cos((ang * Math.PI) / 180) * d), shadowY: r1(Math.sin((ang * Math.PI) / 180) * d) });
 const angleOf = (x: number, y: number) => { let a = (Math.atan2(y, -x) * 180) / Math.PI; if (a < 0) a += 360; return Math.round(a); };
 const isShade = (it: Item) => !!it.shadow && !it.shadowX && !it.shadowY;

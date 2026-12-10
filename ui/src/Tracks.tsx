@@ -149,7 +149,7 @@ export function TrackLane({ lane, top, sx, pad, total, snaps, onSnap, rowH: rowH
             {!it.locked && <span className="tbar-h l" onPointerDown={(e) => start(e, it, "l")} />}
             <span className="tbar-t">{it.label}</span>
             {(it as any).tween && (it.marks || []).slice(1).map((m, i) => {
-              // the stretch between two keys, as AniCraft draws a tween (a line with an arrow)
+              // the stretch between two keys, drawn as a tween (a line with an arrow)
               const a = it.marks![i].t, b = m.t;
               return <span key={"tw" + i} className="ws-tw" style={{ left: (a - d.s) * sx + 6, width: Math.max(0, (b - a) * sx - 12) }} />;
             })}

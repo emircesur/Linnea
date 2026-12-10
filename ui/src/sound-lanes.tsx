@@ -1,4 +1,4 @@
-// sound on the timeline (AniCraft: waveform in the sound layer, volume envelope, audio scrubbing).
+// sound on the timeline.
 // - SoundInBar: drawn inside a sound clip's bar: the waveform of its file (as trimmed and sped up) and its volume line.
 //   Selected, the line can be edited: the two squares at the top corners are the fades (drag sideways), the dots are
 //   volume keys (drag; Shift locks the direction; double-click a dot removes it), double-click the bar to add a key.
@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { fileUrl, Json } from "./api";
 
 export type VolKey = { t: number; db: number };
-// the shape of each fade (SoundCraft's five fade curves), as the mix plays it (studio.rs
+// the shape of each fade, as the mix plays it (studio.rs
 // fade_curve: ffmpeg afade's tri, qsin, hsin, exp, log). x goes 0..1 through the fade; the gain comes back 0..1.
 export const CURVES: [string, string, string][] = [
   ["linear", "Straight", "The volume changes evenly"],
@@ -325,7 +325,7 @@ function Slide({ rot, v, min, max, step, fmt, modify }: { rot: string; v: number
   );
 }
 
-// ---- track mixer (FilmCraft's Audio track mixer; SoundCraft's Mix window) ----
+// ---- track mixer ----
 // One strip per kind of sound (Dialogue, Music, Effects, Ambience) and the master: a vertical fader (dB), mute (M),
 // solo (S) and a meter. Kept in tweaks sound.groups = {voice: {db, mute, solo}, ...} and sound.master (dB); the mix
 // (studio.rs group_level) applies them, so the preview and the render hear the same. The meter is worked out here from
@@ -466,7 +466,7 @@ function Strip({ name, color, db, level, mute, solo, setDb, setMute, setSolo, pa
   );
 }
 
-// ---- the same loudness for each kind (FilmCraft's Essential sound › Loudness › Auto-match) ----
+// ---- the same loudness for each kind ----
 // Each clip's own loudness (ITU-R BS.1770: K filter, 400 ms blocks with 75% overlap, gated at -70 LUFS and 10 LU under
 // the mean; the part of the file the clip plays, without its gain or volume line) is measured here, once per file and
 // cut, and "Match" sets the clip's gain so it reaches its kind's target: every phrase of the voice at the same level and
@@ -537,7 +537,7 @@ export function VolumeDoClip({ clip, sound, change }: { clip: Json; sound: Json;
   );
 }
 
-// the master volume over time (FilmCraft W: the mix's own volume line with keys). Saved in
+// the master volume over time. Saved in
 // the film's sound settings as masterVol: [{t: s of the film, db}], added to the Master fader; the mix (studio.rs
 // vol_keys_filter after the amix) plays it, so the preview and the render hear the same thing. Click the line to add
 // a key, drag a dot (Shift locks the direction), double-click a dot to remove it.

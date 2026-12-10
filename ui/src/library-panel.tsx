@@ -1,11 +1,10 @@
-// the library of movements and text (AniCraft: Motion Presets, text styles, Movie Explorer with find and
-// replace;). A tab on the left of the film editor with three parts:
+// the library of movements and text (motion presets, text styles, find and replace). A tab on the left of the film editor with three parts:
 // - Motions: ready movements ("Enter from below", "Stamp"...) and the ones you keep from an element, put on the
 //   chosen element (code element: keys in its edit, as offsets; layer: keys in the layer, at its own place). An entrance
-//   starts where the element starts, an exit ends where it ends; "na playhead" puts either at the playhead.
-// - Styles de text: Title, Caption... and your own, put on the chosen text layers (font, size, colour, shadow...);
+//   starts where the element starts, an exit ends where it ends; "At the playhead" puts either there.
+// - Text styles: Title, Caption... and your own, put on the chosen text layers (font, size, colour, shadow...);
 //   a text drawn by the code only takes the colour.
-// - Find e swap: every text of the film (the code's and the layers'), found by a word, replaced one by one or all.
+// - Find and replace: every text of the film (the code's and the layers'), found by a word, replaced one by one or all.
 import { tx, DEC } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Bookmark, Captions, Repeat, Replace, Search, Trash2 } from "lucide-react";
@@ -47,7 +46,7 @@ export const MOV_FACTORY: Motion[] = [
   { name: "Exit up", kind: "exit", keys: [{ t: -0.45 }, { t: 0, dy: -220, o: 0, bez: EXIT }] },
   { name: "Vanish", kind: "exit", keys: [{ t: -0.4 }, { t: 0, o: 0, bez: EXIT }] },
   { name: "Pulse", kind: "playhead", keys: [{ t: 0 }, { t: 0.15, s: 1.08, ease: "out" }, { t: 0.35, ease: "inOut" }] },
-  // shake (EffectCraft's wiggle), the same every time (no random: the film must look the same at each second)
+  // shake, the same every time (no random: the film must look the same at each second)
   { name: "Shake", kind: "playhead", keys: shake(0.6, 7, 1.5) },
   { name: "Strong shake", kind: "playhead", keys: shake(0.8, 16, 4) },
 ];
@@ -149,7 +148,7 @@ export const styleOf = (name: string, it: Json): Style => ({ name, s: Object.fro
 /** The layer with the style: the style's fields set, the other text fields cleared (so it looks the same every time). */
 export const withStyle = (it: Json, e: Style) => { const o = { ...it }; for (const k of CAMPOS_TEXT) delete o[k]; return { ...o, ...e.s }; };
 
-// ---------- ready text animations (EffectCraft's text animators), on what linnea2d.js already draws:
+// ---------- ready text animations, on what linnea2d.js already draws:
 // `split` {by, anim, dur, stagger, order, out} and `typing` + `reveal`. One click sets them on the chosen text layers.
 export type TextAnim = { name: string; p: Json | null };
 export const TEXT_ANIM: TextAnim[] = [
@@ -278,7 +277,7 @@ export function Library({ reg, E, L, selEl, chosen, t, seek, pickEl, select, say
     L.update(q.l);
     say(tx("{0}: {1} texts", tx(a.name), textsChosen().length));
   };
-  // the music's beat becomes keys (EffectCraft's audio to keyframes), with the beats Linnea already finds
+  // the music's beat becomes keys, with the beats Linnea already finds
   const [each, setEach] = useState(1);
   const inBeat = (m: Motion): Sample | null => {
     const bs = (beats?.times || []).filter((_, i) => i % each === 0);

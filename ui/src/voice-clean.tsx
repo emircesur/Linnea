@@ -1,4 +1,4 @@
-// ready voice (SoundCraft's voice chain and strip silence).
+// ready voice.
 // - One button on a speech clip turns on a chain the mix plays (studio.rs voice_ready): low cut and presence (EQ), a gate
 //   for the noise between words, a gentle compressor, a de-esser; each part can be turned off. Saved as clip.voice.
 // - Silences: the quiet stretches inside the clip (below a level, longer than a length) are found from its waveform and

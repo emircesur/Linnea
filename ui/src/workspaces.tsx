@@ -1,10 +1,9 @@
-// workspaces, shortcuts and commands made from the history (AniCraft: Window › Workspace, Help › Keyboard
-// Shortcuts, History › Save As Command;).
+// workspaces, shortcuts and commands made from the history.
 // - Areas: how the editor is arranged (Linnea or Vertical, which panels are open and on which tab, how tall the
 //   timeline is, the meter). Factory ones (Linnea, Vertical, Sound, Review, Caption) and the user's own, kept on this
 //   computer (ws.areas); the factory ones can be changed and put back as they came.
 // - Shortcuts: a key for any command of the palette (ws.shortcuts: {command id: "Ctrl+Shift+L"}), on top of the built-in ones.
-// - Commands do history: the steps from one point of the history to another, kept with a name (ws.commands) and
+// - Commands from the history: the steps from one point of the history to another, kept with a name (ws.commands) and
 //   repeated on the chosen element (moves, turns and times add up; sizes multiply; the rest is set; new keys go to the
 //   playhead), or, when they changed several elements, on those same elements.
 import { tx } from "./i18n";
@@ -170,7 +169,7 @@ export function applyCommand(c: SavedCommand, e: Json, t: number): Json {
   return out;
 }
 
-/** The active panel gets an outline (AniCraft): the last one clicked among the side panels, the frame and the timeline. */
+/** The active panel gets an outline: the last one clicked among the side panels, the frame and the timeline. */
 export function usePanelActive() {
   useEffect(() => {
     const SEL = ".ed-left, .ed-right, .stage, .tl-wrap, .ws-mov-wrap";

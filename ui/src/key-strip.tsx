@@ -1,5 +1,4 @@
-// the keys beside the values in the element's panel, as in FilmCraft's Effect
-// Controls: a small timeline of the element's own time (from its start to its end, or the span of its keys), one row
+// the keys beside the values in the element's panel: a small timeline of the element's own time (from its start to its end, or the span of its keys), one row
 // for all the keys and one per value (X, Y, Scale, Angle, Opacity) with the keys that hold it, and the playhead.
 // Click a key: go to it. Drag it sideways: change its time (to whole frames, not past its neighbours; one undo step).
 // Alt+click: take it away. Click the row: move the playhead there. Double-click the row: a key there (with the values

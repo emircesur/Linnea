@@ -1,5 +1,4 @@
-// the sound meter beside the timeline, after FilmCraft's panels/meters.rs (
-// 6.5): two bars (left, right) with the peak held, and the loudness numbers of the sound that is playing, measured here
+// the sound meter beside the timeline: two bars (left, right) with the peak held, and the loudness numbers of the sound that is playing, measured here
 // as ITU-R BS.1770 says: K filter (shelf at 1682 Hz +4 dB, high-pass at 38 Hz), blocks of 100 ms, momentary = 400 ms,
 // short = 3 s, integrated = the 400 ms windows of all that played, gated at -70 LUFS and at 10 LU under their mean.
 // TP here is the highest sample (not oversampled), so it can read a little under the true peak.

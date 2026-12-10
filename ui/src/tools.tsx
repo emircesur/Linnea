@@ -1,7 +1,5 @@
-// pieces of the editor after FilmCraft (storytold/filmcraft, MIT OR Apache-2.0;
-// ): the theme's brightness and accent (theme.rs), the status bar with the tool's hint sentence
-// (app/frame.rs hint_text), the tools strip beside the timeline (panels/tools.rs) and the workspaces, with the
-// Vertical one for 9:16 films (dock.rs workspace_root). Ideas and sizes only; no code is copied.
+// pieces of the editor: the theme's brightness and accent, the status bar with the tool's hint sentence,
+// the tools strip beside the timeline and the workspaces, with the Vertical one for 9:16 films.
 import { tx } from "./i18n";
 import { useRef, useState } from "react";
 import { Menu } from "./LayerPanels";
@@ -10,7 +8,7 @@ import { HelpCircle, MousePointer2, Hand, Scissors, Search, Square, StickyNote, 
 const load = (k: string, d: string) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 
-// ---------- the Workshop theme: three brightness levels (as FilmCraft) and the accent ----------
+// ---------- the Workshop theme: three brightness levels and the accent ----------
 export const SHADES = ["graphite", "medium", "light", "contrast", "navy"] as const;
 export const ACCENTS = ["blue", "gold"] as const;
 export function applyLook() {
@@ -48,7 +46,7 @@ export const TOOLS: [Tool, any, string, string][] = [
   ["shape", Square, "Rectangle: adds a box at the playhead", "R"],
   ["note", StickyNote, "Note on the frame", "N"],
 ];
-/** The status bar's sentence for the tool in use, as FilmCraft's hint_text. */
+/** The status bar's sentence for the tool in use. */
 export function hintOf(o: { currentTool: Tool; mode: string; chosen: boolean }): string {
   if (o.mode === "note") return tx("Draw on the frame to mark what to fix, write the note and save. Esc cancels.");
   if (o.mode === "check") return tx("Click a fix to check it: accept it or send it back with a new note.");

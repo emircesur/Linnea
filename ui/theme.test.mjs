@@ -1,5 +1,4 @@
-// checks the Workshop theme (src/theme.css), after AniCraft's guidelines_tests and Craft Anything's
-// screens_take_sizes_and_colours_from_the_scale. Run: node theme.test.mjs
+// checks the Workshop theme (src/theme.css). Run: node theme.test.mjs
 // 1. Contrast, for every brightness x accent: body text >= 7:1 on panels; dim, faint, accent-coloured, error and
 //    ok text >= 4.5:1; text on filled buttons >= 4.5:1; marks on timeline blocks >= 4.5:1; focus rings, field edges
 //    and the active panel's outline >= 3:1.

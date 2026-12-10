@@ -1,5 +1,5 @@
 // the film's own elements on the timeline, one lane each, in groups
-// that fold (after AniCraft's timeline: a row per layer with its keys, src/timeline.rs). Before, every element the
+// that fold. Before, every element the
 // film's code draws shared one stacked lane with no names. Groups come from what the film already declares:
 // its scenes (VH_SCENES). An element goes to the scene where it starts; one that runs through three scenes or more
 // (logo, progress line) goes to "All through the film". Inside each scene the blocks come first and the texts sit in

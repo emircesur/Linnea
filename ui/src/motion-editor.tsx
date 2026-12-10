@@ -1,5 +1,4 @@
-// the motion editor, a tab beside the timeline (AniCraft's "Motion
-// Editor"). For the chosen code element: one curve per value (X, Y, scale, turn, opacity) over its seconds, its keys as
+// the motion editor, a tab beside the timeline. For the chosen code element: one curve per value (X, Y, scale, turn, opacity) over its seconds, its keys as
 // diamonds; drag a key sideways to move it in time (every chosen key moves together), up and down to change the value of
 // the curve in focus (Shift keeps one direction); the ease into the chosen keys, and the Saved curves kept by name.
 // The keys are the same ones linnea2d.js reads (edits[id].keys = [{t, dx, dy, scale, rot, opacity, ease, bez}]): nothing
@@ -37,12 +36,12 @@ export function valorEm(e: Json, p: P, t: number): number {
 
 /** the curve of one value of a key: its own (easeP[p]) or the key's. */
 export const curveOfValue = (k: Json, p: string): Json => (k.easeP && k.easeP[p] ? k.easeP[p] : k);
-/** how fast p changes at second t (units per second), for the speed graph (EffectCraft's speed graph). */
+/** how fast p changes at second t (units per second), for the speed graph. */
 export function speedAt(e: Json, p: P, t: number): number {
   const h = 1 / 240;
   return (valorEm(e, p, t + h) - valorEm(e, p, t - h)) / (2 * h);
 }
-/** After Effects' Easy Ease (F9): slow out of the last key and slow into this one. */
+/** Easy Ease (F9): slow out of the last key and slow into this one. */
 export const SUAVE = [0.33, 0, 0.67, 1];
 const isHold = (k: Json) => k.ease === "hold" && !k.bez;
 

@@ -1,4 +1,4 @@
-// the spoken text (FilmCraft T transcript panel and U caption file).
+// the spoken text.
 // A tab in the left panel with what the film says, phrase by phrase and word by word: the word being said lights up,
 // a click takes the playhead to it, a search finds a word. The text comes, in this order, from the film's own times
 // (window.TEMPOS of films made with the film template: the narration measured by Whisper), from the film's words file (Linnea's transcript)

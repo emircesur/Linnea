@@ -158,7 +158,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState(true);
-  // hear the sound while the playhead is dragged (AniCraft "Audio Scrubbing")
+  // hear the sound while the playhead is dragged
   const [listenOn, setListenOn] = useState(() => localStorage.getItem("ws.listen") !== "0");
   const [ready, setReady] = useState(false);
   const [pageErr, setPageErr] = useState("");
@@ -949,7 +949,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       } },
     ];
   };
-  // what the chosen thing is, for the status bar (FilmCraft's Info panel)
+  // what the chosen thing is, for the status bar
   const infoSel = (): string => {
     const n = (x: number) => (Math.round(x * 100) / 100).toFixed(2).replace(".", DEC);
     if (selEl) {
@@ -1248,7 +1248,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
 
   if (err) return <div className="page"><button className="btn ghost" onClick={back}><ArrowLeft />{tx("Films")}</button><p className="err" style={{ marginTop: 16 }}>{err}</p></div>;
   if (!info) return <div className="page"><span className="muted">{tx("Loading")}</span></div>;
-  // Vertical workspace (FilmCraft dock.rs): the picture takes the whole height on the right, the panels sit
+  // Vertical workspace: the picture takes the whole height on the right, the panels sit
   // side by side on the left and the timeline under them. The picture column is as wide as the frame needs at that height.
   const vert = layout === "vertical" && !expanded;
   const floatL = !vert && !expanded && dock.d.esq && pane.l, floatR = !vert && !expanded && dock.d.dir && pane.r;
@@ -1279,7 +1279,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     if (r) say(tx("Done: the drawings are being scanned again"));
   };
   const askEditable = () => navigator.clipboard.writeText(tx("Make the film \"{0}\" ({1}) in Linnea editable: draw every text and element on screen (title frames, caption boxes, characters, objects) with KE.text / KE.group so I can move and resize each as one piece in the app. Keep the current tweaks.json edits. Then hub_live.", info.title, id)).then(() => say(tx("Message for Claude copied")));
-  // the compact arrangement of AniCraft. The play controls live in the
+  // the compact arrangement. The play controls live in the
   // timeline bar, the note buttons at its end, zoom and guides in a thin strip on the frame: the frame gets the room.
   const cpt = compact && !still;
   const tpPlay = <>
@@ -2086,7 +2086,7 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
     const ids = queue.slice(); setQueue([]); setOthers(null);
     for (const f2 of ids) await run(tx("Whole film: {0}", f2), "hub_render", { film: f2, mode: "full", encoder: enc, level: level });
   };
-  // ready outputs (FilmCraft M, N and PhotoCraft's export presets): several sizes one after the other,
+  // ready outputs: several sizes one after the other,
   // with the size of each and an estimate of the file
   const [outputs, setOutputs] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("ws.outputs") || '["reels"]'); } catch { return ["reels"]; } });
   const flagOutput = (k: string) => { const n = outputs.includes(k) ? outputs.filter((x) => x !== k) : [...outputs, k]; setOutputs(n); try { localStorage.setItem("ws.outputs", JSON.stringify(n)); } catch { /* private window */ } };

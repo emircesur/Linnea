@@ -1,4 +1,4 @@
-// the frame, as in AniCraft and FilmCraft. Rulers with guides you drag
+// the frame. Rulers with guides you drag
 // out of them, the magnet that pulls a dragged element to the frame's edges and centre, to the guides and to the other
 // elements (Ctrl lets go), and onion skin: the frames just before and after, faded over the frame while it is paused.
 // Only the screen: nothing here is saved in the film (the guides are kept in this computer, one list per film).

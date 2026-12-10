@@ -548,7 +548,7 @@ body.ws-expanded .film-ed .prail { visibility: hidden; overflow: hidden; padding
 
 /* the side panel's body (was an inline style, so a theme can change its spacing). */
 .side-body { padding: 16px; display: flex; flex-direction: column; gap: 24px; overflow: auto; flex: 1; }
-/* Quick actions, two buttons per row (as VectorCraft's Properties panel). */
+/* Quick actions, two buttons per row. */
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .actions .btn { justify-content: flex-start; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
@@ -563,7 +563,7 @@ body.ws-expanded .film-ed .prail { visibility: hidden; overflow: hidden; padding
 /* the group buttons take no room until the pointer is on the group, so the name shows whole */
 .tl-g:not(:hover) .tl-g-b:not(:has(.armed)) { display: none; }
 
-/* ===== status bar, tools strip and the Vertical workspace (after FilmCraft dock.rs / frame.rs) ===== */
+/* ===== status bar, tools strip and the Vertical workspace ===== */
 .film-ed.film-ed { grid-template-rows: var(--ws-top-h, 44px) minmax(0, 1fr) auto auto !important; }
 .film-ed > .ws-status { grid-column: 1 / -1; }
 .ws-status { display: flex; align-items: center; gap: 14px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--text-3); background: var(--ws-chrome, var(--surface)); box-shadow: inset 0 1px 0 var(--line); white-space: nowrap; overflow: hidden; user-select: none; }
@@ -606,7 +606,7 @@ body.ws-expanded .ws-status { display: none; }
 .ws-curve span { color: var(--text-2); max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-curve:hover { border-color: var(--line-2); }
 
-/* the sound meter beside the timeline (FilmCraft meters.rs: 116 wide, two bars and M/S/I/TP) */
+/* the sound meter beside the timeline */
 .dock.ws-with-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .dock.ws-with-meter > * { grid-column: 1; }
 .dock.ws-with-meter > .ws-meter { grid-column: 2; grid-row: 1 / span 9; }
@@ -644,7 +644,7 @@ body.ws-expanded .ws-status { display: none; }
 .ws-hist-after { opacity: .5; }
 .ws-hist-p { padding: 8px 12px 10px; font-size: 11px; line-height: 15px; }
 
-/* compact arrangement (AniCraft). Play controls in the timeline bar, zoom and guides in a thin
+/* compact arrangement. Play controls in the timeline bar, zoom and guides in a thin
    strip on the frame, the app rail narrows while a film is open. Off: the arrangement as before. */
 .stage.ws-cpt { padding: 8px; gap: 6px; }
 .ws-view { position: absolute; right: 8px; bottom: 8px; z-index: 6; display: flex; align-items: center; padding: 2px 4px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: inset 0 0 0 1px var(--line); opacity: .78; transition: opacity var(--fast) var(--ease); }
@@ -771,7 +771,7 @@ body.ws-compact .rail-nav button, body.ws-compact .rail-foot { width: 40px; min-
 .ws-se-r .num { text-align: right; }
 .ws-se-r input { min-width: 0; width: 100%; }
 .ws-se-r { grid-template-columns: 96px minmax(0, 1fr) 54px; }
-/* track mixer (strips like SoundCraft's Mix window) */
+/* track mixer */
 .ws-mix-strips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .ws-strip { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 1 1 0; min-width: 58px; max-width: 90px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .ws-strip.off { opacity: .55; }
@@ -790,7 +790,7 @@ body.ws-compact .rail-nav button, body.ws-compact .rail-foot { width: 40px; min-
 .ws-se-vol { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; font-size: 12px; }
 .ws-mix-targets { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 11.5px; }
 .ws-mix-targets input { width: 52px; }
-/* keys beside the element's values (FilmCraft's Effect Controls) */
+/* keys beside the element's values */
 .ws-mc { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; user-select: none; }
 .ws-mc-l { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 6px; height: 18px; }
 .ws-mc-l.everything { height: 20px; }
@@ -1034,7 +1034,7 @@ body.ws-compact .rail-nav button, body.ws-compact .rail-foot { width: 40px; min-
 .ws-outputs-l > .select { flex: 1; min-width: 0; height: 28px; font-size: 12px; }
 .ws-outputs-l > .btn { flex: 1; }
 
-/* the step bar (DaVinci), one rail with the film's panels (VS Code, Figma), the frame stage (Premiere) */
+/* the step bar, one rail with the film's panels, the frame stage */
 .ws-phases button { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ws-phases button b { font: 600 11px/1 var(--mono); color: var(--text-3); }
 .ws-phases button.on b { color: inherit; opacity: .65; }

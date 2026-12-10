@@ -1,4 +1,4 @@
-// the label that grows (FigCraft's auto layout "hug contents"). A text
+// the label that grows. A text
 // layer with `hug` {px, py, anchor} keeps its box the size of its text plus a fixed margin: type a longer word and
 // the box grows, from the middle, the left or the right. linnea2d.js draws the box at the layer's w and h, so the app
 // works out w and h (and x, so the chosen side stays put) whenever the text, size or font change, measuring in the

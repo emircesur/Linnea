@@ -1,4 +1,4 @@
-// the sound report (SoundCraft's export report and stems). In the Sound
+// the sound report. In the Sound
 // panel: measure the film's mix (what the next render takes) or the last render: integrated loudness (LUFS), true peak,
 // sample peak and loudness range, checked against the usual streaming target (-14 LUFS, true peak at most -1 dBTP). Optionally the
 // stems: each kind of sound (voice, music, effects, ambience) written apart in audio/stems/ and measured, with how far

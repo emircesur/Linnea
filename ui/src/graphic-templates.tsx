@@ -1,5 +1,4 @@
-// graphics templates (FilmCraft K and L, FigCraft's components with variants,
-//). Ready layers in a navy and gold look (navy #14213D, gold #C9962B, cream #F7F5EF, Rubik): lower third,
+// graphics templates. Ready layers in a navy and gold look (navy #14213D, gold #C9962B, cream #F7F5EF, Rubik): lower third,
 // title with a highlight, measure label, stamp and the closing call. Each has a navy and a gold version
 // and shows only the fields that change; "Put in the film" adds its layers at the playhead, in a group of their own
 // (they move together), with the hover look of patch 4 before. Plain layers: nothing new in the engine.
@@ -55,7 +54,7 @@ export const TEMPLATES: Template[] = [
       const b = { ...base(t + 0.35, 3.15), label: tx("Site or phone"), text: v.l2, x: box.x, y: a.y + a.h + Math.round(s * 0.15), w: box.w, h: Math.round(s * 1.1), size: Math.round(s * 0.62), weight: 600, font: FONT, color: c === "blue" ? GOLD : NAVY, anim: "fade" };
       return [box as unknown as Item, a as unknown as Item, b as unknown as Item];
     } },
-  // lines that draw themselves (EffectCraft's trim paths), for the boxes' measures: the bar is revealed
+  // lines that draw themselves, for the boxes' measures: the bar is revealed
   // by the engine's "wipe" over `fade` seconds, the ticks come at its two ends, the measure pops in after it
   ...(["h", "v"] as const).map((o): Template => ({ id: "dimension-" + o, name: o === "h" ? "Measure line that draws (across)" : "Measure line that draws (up)", dur: 3.5,
     inputs: [["l1", "Measure", o === "h" ? "120 cm" : "80 cm"]],

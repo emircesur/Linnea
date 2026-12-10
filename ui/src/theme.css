@@ -1,18 +1,16 @@
-/* the "Workshop" theme, rebuilt from the Craft apps.
-   Colours by role, after AniCraft's theme.rs (Graphite, Light, High contrast; contrast tested) with a FilmCraft
-   middle grey (theme.rs Medium); the frame after FilmCraft (square panels on a dark gap, an outline on the
-   active panel); numbers in the mono face, prose in the sans face (AniCraft ui-guidelines.md section 2);
-   control sizes on one scale (Craft Anything design-system.md). Ideas and values only, no code copied.
+/* the "Workshop" theme.
+   Colours by role (Graphite, Medium, Light, High contrast; contrast tested); square panels on a dark gap, an
+   outline on the active panel; numbers in the mono face, prose in the sans face; control sizes on one scale.
    Rules below this block read only these variables: theme.test.mjs fails on a raw colour or size there. */
 
 /* ---------- the scale (sizes) ---------- */
 :root[data-theme="workshop"] {
-  --ws-gap: 4px;            /* between panels (FilmCraft) */
+  --ws-gap: 4px;            /* between panels */
   --ws-pad: 10px;           /* inside a panel */
   --ws-h-sm: 24px;          /* toolbars, rows of a list, buttons on a layer row */
   --ws-h: 28px;             /* buttons, fields (the least click target, WCAG 2.5.8) */
   --ws-h-lg: 32px;          /* a dialog's buttons, the main action */
-  --ws-tab: 32px; --ws-top-h: 40px;           /* panel tabs (FilmCraft) */
+  --ws-tab: 32px; --ws-top-h: 40px;           /* panel tabs */
   --ws-icon: 16px;
   --ws-icon-sm: 14px;
   --ws-fs: 13px;            /* Body: names, list items, buttons */
@@ -34,7 +32,7 @@
 
 /* ---------- colours: Graphite (the default brightness) ---------- */
 :root[data-theme="workshop"] {
-  --bg: #0b0b0d;            /* the gap between panels (FilmCraft app_bg, near black) */
+  --bg: #0b0b0d;            /* the gap between panels */
   --ws-chrome: #131316;     /* header, status bar */
   --surface: #1b1b1f;       /* panel */
   --ws-panel-alt: #222227;  /* section headers, alternate rows */
@@ -66,11 +64,11 @@
   --ws-empty: #2e2e35;
   --ws-playhead: #ff4d3d;
   --ws-stage: #2a2a30;      /* round the picture */
-  --ws-focus-panel: #5794ec;/* the outline of the active panel (FilmCraft focus) */
+  --ws-focus-panel: #5794ec;/* the outline of the active panel */
   color-scheme: dark;
 }
 
-/* ---------- middle grey (FilmCraft Medium, with text steps that pass the contrast test) ---------- */
+/* ---------- middle grey ---------- */
 :root[data-theme="workshop"][data-shade="medium"] {
   --bg: #141414;
   --ws-chrome: #262626;
@@ -95,7 +93,7 @@
   --ws-stage: #2a2a2a;
 }
 
-/* ---------- light (AniCraft Light) ---------- */
+/* ---------- light ---------- */
 :root[data-theme="workshop"][data-shade="light"] {
   --bg: #c8c8cf;
   --ws-chrome: #e1e1e6;
@@ -131,7 +129,7 @@
   color-scheme: light;
 }
 
-/* ---------- high contrast (AniCraft High contrast) ---------- */
+/* ---------- high contrast ---------- */
 :root[data-theme="workshop"][data-shade="contrast"] {
   --bg: #000000;
   --ws-chrome: #000000;
@@ -272,7 +270,7 @@
 :root[data-theme="workshop"] .seg button.on { background: var(--ws-accent-dim); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
 :root[data-theme="workshop"] :focus-visible { outline: var(--ws-ring) solid var(--accent); outline-offset: 1px; }
 
-/* sections: full-width header with a rule across the row (AniCraft theme::section) */
+/* sections: full-width header with a rule across the row */
 :root[data-theme="workshop"] .sec2-h { height: var(--ws-h-sm); font-size: var(--ws-fs-head); font-weight: 600; color: var(--text); }
 :root[data-theme="workshop"] .sec2-h::after { content: ""; flex: 1; height: 1px; background: var(--ws-sep); margin-left: 8px; order: 9; }
 :root[data-theme="workshop"] .sec2-b { gap: 6px; padding: 4px 0 6px; }

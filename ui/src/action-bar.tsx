@@ -1,5 +1,4 @@
-// the floating action bar that PhotoCraft ("Remove background") and VectorCraft (Edit path,
-// Simplify, Duplicate) put next to what is selected: the steps used most, without going to a panel. Here, for the
+// a floating action bar next to what is selected: the steps used most, without going to a panel. Here, for the
 // code element chosen on the frame: how it comes in and goes out (the Library's movements, placed at the element's
 // start or end), centre it, a key at the playhead, hide it, and "…" for the element's menu. It sits under the element
 // (above it when there is no room), in screen pixels, so it keeps its size at any zoom of the frame.

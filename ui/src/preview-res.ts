@@ -1,4 +1,4 @@
-// a lighter preview, as FilmCraft's "1/2" beside "Fit": the film's canvas in the
+// a lighter preview, "1/2" beside "Fit": the film's canvas in the
 // preview gets 1/2 or 1/4 of the pixels on each side, while the film's code still sees its full size (width and height
 // read the same, the drawing is scaled down by the context), so nothing in the code changes. Only the live preview:
 // renders, saved frames and the onion skin draw the page again elsewhere, at full size. Blur filters look a little
