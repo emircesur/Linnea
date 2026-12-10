@@ -12,6 +12,19 @@ import { clipKind } from "./Clip";
 export { evalItem } from "./Motion";
 export type { Item, Key } from "./Motion";
 
+/** On while a design is open: a design is one still picture per page, so a new layer (added, dropped, pasted)
+ * fills the page it lands on, with no way in or out and nothing revealed over time. */
+export const STILL = { on: false };
+function stillNew(prev: Item[], next: Item[]): Item[] {
+  if (!STILL.on) return next;
+  const had = new Set(prev.map((x) => x.id));
+  return next.map((x) => {
+    if (had.has(x.id)) return x;
+    const p = Math.max(0, Math.floor((x.t0 ?? 0) + 1e-6));
+    return { ...x, t0: p, t1: p + 1, fade: 0, anim: "none", animOut: "none", reveal: 0.01 };
+  });
+}
+
 /** Layers of a film (`hub_2d`, {film}) or of a reel (`reel_layers`, {project, reel}). */
 export function useLayers(toolName: string, args: Json, push: (items: Item[]) => void, before?: (prev: Item[]) => void) {
   const [items, setItems] = useState<Item[]>([]);
@@ -31,6 +44,7 @@ export function useLayers(toolName: string, args: Json, push: (items: Item[]) =>
     frame.current = requestAnimationFrame(() => push(next));
   };
   const update = (next: Item[], silent = false) => {
+    next = stillNew(cur.current, next);
     if (!silent) before?.(cur.current);
     cancelAnimationFrame(frame.current);
     setItems(next);
