@@ -3,7 +3,7 @@
 // other bars; Alt: no snapping), click to select, Delete to remove. Diamonds on a bar are its keyframes and
 // puppet states: drag one to retime it, click it to go there.
 import { tx } from "./i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 export type Mark = { t: number; kind: "key" | "state"; label?: string };
@@ -25,6 +25,9 @@ export type Lane = {
   onMark?: (id: string, from: number, to: number) => void;
   onSeek?: (t: number) => void;
   onMenu?: (id: string, x: number, y: number) => void;
+  /** a taller row (sound clips) and something drawn inside each bar (waveform and volume line) */
+  rowH?: number;
+  body?: (it: TItem, on: boolean, w: number, h: number) => ReactNode;
 };
 
 export const LANE_H = 26;
@@ -42,8 +45,11 @@ export function packRows(items: TItem[]): Map<string, number> {
   return out;
 }
 export const laneRows = (lane: Lane) => (lane.stack ? Math.max(1, ...[...packRows(lane.items).values()].map((r) => r + 1)) : 1);
+/** the height of a lane in pixels (its rows times its row height) */
+export const laneH = (lane: Lane) => laneRows(lane) * (lane.rowH || LANE_H);
 
-export function TrackLane({ lane, top, sx, pad, total, snaps, onSnap, rowH = LANE_H }: { lane: Lane; top: number; sx: number; pad: number; total: number; snaps?: number[]; onSnap?: (t: number | null) => void; rowH?: number }) {
+export function TrackLane({ lane, top, sx, pad, total, snaps, onSnap, rowH: rowH0 = LANE_H }: { lane: Lane; top: number; sx: number; pad: number; total: number; snaps?: number[]; onSnap?: (t: number | null) => void; rowH?: number }) {
+  const rowH = lane.rowH || rowH0;
   const [drag, setDrag] = useState<{ id: string; s: number; e: number } | null>(null);
   const [mdrag, setMdrag] = useState<{ id: string; from: number; to: number } | null>(null);
   useEffect(() => {
@@ -139,8 +145,14 @@ export function TrackLane({ lane, top, sx, pad, total, snaps, onSnap, rowH = LAN
             onPointerDown={(e) => start(e, it, "move")} onMouseDown={(e) => e.stopPropagation()}
             onContextMenu={(e) => { if (!lane.onMenu) return; e.preventDefault(); e.stopPropagation(); if (!on) lane.onSelect?.(it.id); lane.onMenu(it.id, e.clientX, e.clientY); }}
             style={{ left: pad + d.s * sx, top: y + 1, width: w, height: rowH - 4, borderColor: on ? color : undefined, borderLeftColor: color, cursor: it.locked ? "default" : "grab", background: on ? `color-mix(in srgb, ${color} 22%, var(--raised))` : undefined }}>
+            {lane.body && <span className="ws-tbar-body">{lane.body(it, on, w, rowH - 6)}</span>}
             {!it.locked && <span className="tbar-h l" onPointerDown={(e) => start(e, it, "l")} />}
             <span className="tbar-t">{it.label}</span>
+            {(it as any).tween && (it.marks || []).slice(1).map((m, i) => {
+              // the stretch between two keys, as AniCraft draws a tween (a line with an arrow)
+              const a = it.marks![i].t, b = m.t;
+              return <span key={"tw" + i} className="ws-tw" style={{ left: (a - d.s) * sx + 6, width: Math.max(0, (b - a) * sx - 12) }} />;
+            })}
             {(it.marks || []).map((m, i) => {
               const mt = mdrag && mdrag.id === it.id && Math.abs(mdrag.from - m.t) < 1e-3 ? mdrag.to : m.t;
               return <span key={i} className={`tmark ${m.kind}`} title={(m.label ? m.label + " · " : "") + mt.toFixed(2) + " s"} style={{ left: (mt - d.s) * sx - 5 }} onPointerDown={(e) => markDown(e, it, m)} />;

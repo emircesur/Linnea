@@ -161,10 +161,10 @@ fn t_sound(c: &Ctx, a: &Value) -> Result<Value> {
               "note": "sound = {levels: {layer: dB}, mute: [layer], solo: layer or clip id, removeMusic, duck: [{from, to, db}]}; clips = [{id, file, at, gain (dB), mute, name, from (s into the file), len (s of the file), speed (0.25..4), link (the video layer it belongs to)}]; clip={id, gain|mute|at|name|from|len|speed} changes one (apply=true rebuilds the mix at once). hub_sound_apply rebuilds the mix the preview and renders use."}))
 }
 
-/// FM: a clip's volume keys and fades as ffmpeg filters, applied after the trim and the speed (t = the clip's own
+/// a clip's volume keys and fades as ffmpeg filters, applied after the trim and the speed (t = the clip's own
 /// playing second). The volume line goes straight between the keys in dB; before the first key and after the last it
 /// keeps their value. Empty when the clip has neither.
-/// FM: a line of volume keys ([{t, db}], straight between keys, held before the first and after the last) as an
+/// a line of volume keys ([{t, db}], straight between keys, held before the first and after the last) as an
 /// ffmpeg volume filter (",volume=..."); empty without keys. Used by each clip's line and by the master line.
 pub fn vol_keys_filter(keys: &[Value]) -> String {
     // Levels are rounded to the 0.001 dB the filter is written with before the steps are taken, so the steps add up
@@ -200,7 +200,7 @@ pub fn vol_keys_filter(keys: &[Value]) -> String {
 /// How many ramps one volume filter holds (FFmpeg rejects expressions of about 90 terms and more).
 const VOL_RAMPS_PER_FILTER: usize = 32;
 
-/// FM patch 23: "ready voice" on a speech clip (voz: {eq, porta, comp, deesser}, each on unless false): low cut and a
+/// "ready voice" on a speech clip (voz: {eq, porta, comp, deesser}, each on unless false): low cut and a
 /// little presence, a gate for the room noise between words, a gentle compressor and a de-esser, in that order.
 fn voz_pronta(cl: &Value) -> String {
     let v = &cl["voz"];
@@ -224,7 +224,7 @@ fn voz_pronta(cl: &Value) -> String {
     o
 }
 
-/// FM patch 22: the shape of a fade (reta, potencia, s, exp, log) as ffmpeg's afade curve; nothing for the straight one.
+/// the shape of a fade (reta, potencia, s, exp, log) as ffmpeg's afade curve; nothing for the straight one.
 fn fade_curve(cl: &Value, k: &str) -> &'static str {
     match jsd(cl, k, "") { "potencia" => ":curve=qsin", "s" => ":curve=hsin", "exp" => ":curve=exp", "log" => ":curve=log", _ => "" }
 }
@@ -252,7 +252,7 @@ pub fn clip_envelope(cfg: &Config, file: &std::path::Path, cl: &Value) -> String
     out
 }
 
-/// FM: the kind of a sound clip (fala, musica, efeito, ambiente): its `tipo`, or what its name and file suggest
+/// the kind of a sound clip (fala, musica, efeito, ambiente): its `tipo`, or what its name and file suggest
 /// (the same guess as the editor's Essential sound panel).
 pub fn grupo_do_clip(cl: &Value) -> String {
     if let Some(t) = js(cl, "tipo").filter(|t| !t.is_empty()) {
@@ -277,7 +277,7 @@ pub fn grupo_do_clip(cl: &Value) -> String {
     }
 }
 
-/// FM track mixer: (is it heard, its group's level in dB) for a sound of group g; sound.grupos = {g: {db, mute, solo}}.
+/// Track mixer: (is it heard, its group's level in dB) for a sound of group g; sound.grupos = {g: {db, mute, solo}}.
 fn grupo_nivel(s: &Value, g: &str) -> (bool, f64) {
     let gs = &s["grupos"];
     let algum_solo = gs.as_object().map(|o| o.values().any(|v| jb(v, "solo") == Some(true))).unwrap_or(false);
@@ -288,7 +288,7 @@ fn grupo_nivel(s: &Value, g: &str) -> (bool, f64) {
     (true, jfd(me, "db", 0.0))
 }
 
-/// FM patch 24: left-right balance of a group strip plus the clip's own (-1 left .. 1 right) as a filter; nothing at 0.
+/// left-right balance of a group strip plus the clip's own (-1 left .. 1 right) as a filter; nothing at 0.
 fn pan_filter(s: &Value, g: &str, own: f64) -> String {
     let p = (jfd(&s["grupos"][g], "pan", 0.0) + own).clamp(-1.0, 1.0);
     if p.abs() < 0.005 { String::new() } else { format!(",stereotools=balance_out={p:.3}") }
@@ -302,7 +302,7 @@ pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
     mix_to(cfg, c, f, None, None)
 }
 
-/// The mix as apply_sound makes it; FM patch 25: with `only` a group (fala, musica, efeito, ambiente) only that
+/// The mix as apply_sound makes it; with `only` a group (fala, musica, efeito, ambiente) only that
 /// group's sounds go in, and with `out` it is written there (the film's mix.wav is not touched).
 fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path>) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
@@ -333,7 +333,7 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
         if muted.iter().any(|m| m == id) || (!solo.is_empty() && solo != id) || (kind == "music" && jb(s, "removeMusic") == Some(true)) {
             continue;
         }
-        // FM track mixer: stems follow their group (voice = fala, music = musica, sfx = efeito); the mix only the master
+        // Track mixer: stems follow their group (voice = fala, music = musica, sfx = efeito); the mix only the master
         let gk = match kind { "voice" => "fala", "music" => "musica", "sfx" => "efeito", _ => "" };
         let gl = if gk.is_empty() { (true, 0.0) } else { grupo_nivel(s, gk) };
         if only.is_some_and(|o| o != gk) {
@@ -389,7 +389,7 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
             pre.push_str(&format!("atempo={step:.4},"));
             sp /= step;
         }
-        // FM: the clip's own volume line (vol: [{t: s from the clip start, db}]) and fades (fadeIn, fadeOut: s)
+        // the clip's own volume line (vol: [{t: s from the clip start, db}]) and fades (fadeIn, fadeOut: s)
         let env = clip_envelope(cfg, &p, cl);
         let voz = voz_pronta(cl);
         let pan = pan_filter(s, &grupo_do_clip(cl), jfd(cl, "pan", 0.0));
@@ -416,7 +416,7 @@ fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path
     Ok(json!({"mix": fwd(&mix), "original": orig.is_file().then(|| fwd(&orig)), "layers": n, "note": "the preview and the next render use the rebuilt mix"}))
 }
 
-/// FM patch 25: loudness of a sound file: integrated LUFS, true peak, sample peak, range (ffmpeg loudnorm + volumedetect).
+/// loudness of a sound file: integrated LUFS, true peak, sample peak, range (ffmpeg loudnorm + volumedetect).
 fn mede_som(cfg: &Config, file: &Path) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
     // two passes: volumedetect only takes 16-bit samples, so in front of loudnorm it would clip a float file's peaks
@@ -573,6 +573,17 @@ fn clean_markers(m: &Value) -> Value {
         if !name.is_empty() {
             v["name"] = json!(name);
         }
+        // a range marker (dur, seconds), a chapter marker (tipo "capitulo") and a comment (nota)
+        if let Some(d) = jf(x, "dur").filter(|d| d.is_finite() && *d > 0.0 && *d <= 86400.0) {
+            v["dur"] = json!((d * 1000.0).round() / 1000.0);
+        }
+        if js(x, "tipo") == Some("capitulo") {
+            v["tipo"] = json!("capitulo");
+        }
+        let nota: String = jsd(x, "nota", "").trim().chars().take(500).collect();
+        if !nota.is_empty() {
+            v["nota"] = json!(nota);
+        }
         out.push(v);
         if out.len() >= 1000 {
             break;
@@ -603,6 +614,19 @@ fn t_2d(c: &Ctx, a: &Value) -> Result<Value> {
     }
     if let (Some(n), Some(data)) = (js(&a["upload"], "name"), js(&a["upload"], "data")) {
         return Ok(json!({"src": crate::layers::save_upload(&f.dir, n, data)?}));
+    }
+    // a file the editor made (frame as SVG, Lottie) goes to the film's exports/ folder, which never counts
+    // as a change to the film
+    if let (Some(n), Some(txt)) = (js(&a["export"], "name"), js(&a["export"], "text")) {
+        let n: String = n.chars().map(|c| if c.is_alphanumeric() || "._- ,()".contains(c) { c } else { '_' }).collect();
+        if n.is_empty() || n.starts_with('.') {
+            bail!("bad file name");
+        }
+        let d = f.dir.join("exports");
+        std::fs::create_dir_all(&d)?;
+        let p = d.join(&n);
+        std::fs::write(&p, txt)?;
+        return Ok(json!({"file": fwd(&p), "bytes": txt.len()}));
     }
     if let Some(src) = js(a, "add_image") {
         let p = PathBuf::from(src);

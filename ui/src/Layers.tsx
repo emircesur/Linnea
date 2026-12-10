@@ -1,6 +1,7 @@
 // Layers over a film or a reel: drag, resize from any side, turn, snap to the frame and to each other,
 // edit text in place, drop pictures and library items, keyframe and rig.
 // The same item format as linnea2d.js draws (tweaks.json items2d); evalItem mirrors its motion exactly.
+import { EscreveNoQuadro } from "./inline-text";
 import { tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Json, tool } from "./api";
@@ -142,6 +143,8 @@ export function LayerOverlay({ L, t, sel, setSel, W, H, passThrough, pathFor, mu
   const ref = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState("");
   const [ghost, setGhost] = useState<Item[] | null>(null);
+  // writing a text layer straight on the frame (its own copy hidden meanwhile)
+  const cliqueL = useRef<[number, number] | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [readout, setReadout] = useState("");
   const [k0, setK] = useState(2);
@@ -304,7 +307,18 @@ export function LayerOverlay({ L, t, sel, setSel, W, H, passThrough, pathFor, mu
         const bw = lw / (s.scale || 1);
         return (
           <div key={x.id} data-layer={x.id} onPointerDown={(e) => begin(e, x, "move")} onContextMenu={(e) => { if (!onMenu) return; e.preventDefault(); e.stopPropagation(); if (!on) pick(x.id, false); onMenu(e.clientX, e.clientY, x.id); }}
-            onDoubleClick={() => ["text", "marker", "lower"].includes(x.kind) && !x.locked && setEditing(x.id)}
+            onDoubleClick={(e) => {
+              if (!["text", "marker", "lower"].includes(x.kind) || x.locked) return;
+              if (x.kind === "text") {
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                // the box may be turned; the click is taken along its own sides
+                const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, a = -((s.rot || 0) * Math.PI) / 180, kk = W / (ref.current!.getBoundingClientRect().width || W) / (s.scale || 1);
+                const dx = e.clientX - cx, dy = e.clientY - cy;
+                cliqueL.current = [s.w / 2 + (dx * Math.cos(a) - dy * Math.sin(a)) * kk, s.h / 2 + (dx * Math.sin(a) + dy * Math.cos(a)) * kk];
+                L.preview(items.map((y) => (y.id === x.id ? { ...y, hidden: true } : y)));
+              }
+              setEditing(x.id);
+            }}
             title={layerName(x)}
             style={{ pointerEvents: pathFor || x.locked || grp ? "none" : "auto", position: "absolute", left: s.x, top: s.y, width: s.w, height: s.h, outline: `${bw}px ${x.hidden ? "dotted" : on ? "solid" : "dashed"} ${col}`, outlineOffset: grp ? 6 * k : undefined, background: x.hidden ? "repeating-linear-gradient(45deg, rgba(160,160,160,.12) 0 8px, transparent 8px 16px)" : undefined, cursor: "move", transform: `rotate(${s.rot}deg) scale(${s.scale})`, zIndex: main ? 2 : 1 }}>
             {main && single && !x.locked && HANDLES.filter(([hx, hy]) => !grp || (hx && hy)).map(([hx, hy, c]) => (
@@ -318,7 +332,13 @@ export function LayerOverlay({ L, t, sel, setSel, W, H, passThrough, pathFor, mu
               </>
             )}
             {main && readout && <div style={{ position: "absolute", left: 0, top: "100%", marginTop: hs, transform: `scale(${k / (s.scale || 1)})`, transformOrigin: "0 0", font: "600 11px var(--mono)", background: "var(--accent)", color: "var(--on-accent)", padding: "1px 6px", borderRadius: 4, whiteSpace: "nowrap", pointerEvents: "none" }}>{readout}</div>}
-            {editing === x.id && (
+            {editing === x.id && x.kind === "text" && (
+              <EscreveNoQuadro text={x.text || ""} bw={s.w} bh={s.h} clique={cliqueL.current} lw={bw} accent="var(--accent)"
+                look={{ font: `${x.italic ? "italic " : ""}${x.weight || 800} ${x.size || 72}px ${x.font || '"Segoe UI", system-ui, sans-serif'}`, fill: x.color || "#fff", stroke: x.stroke || "", sw: x.strokeWidth,
+                  align: x.align || "center", lh: (x.size || 72) * (x.lineHeight || 1.15), pad: x.pad ?? (x.size || 72) * 0.3, upper: !!x.upper, spacing: x.spacing }}
+                onDone={(v) => { setEditing(""); if (v !== null) L.update(L.items.map((y) => (y.id === x.id ? { ...y, text: v } : y))); else L.preview(L.items); }} />
+            )}
+            {editing === x.id && x.kind !== "text" && (
               <textarea autoFocus defaultValue={x.text} onPointerDown={(e) => e.stopPropagation()}
                 onBlur={(e) => { L.update(L.items.map((y) => (y.id === x.id ? { ...y, text: e.target.value } : y))); setEditing(""); }}
                 onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) (e.target as HTMLTextAreaElement).blur(); }}

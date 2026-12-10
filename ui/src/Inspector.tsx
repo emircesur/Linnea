@@ -2,6 +2,9 @@
 // keyframe diamond), look, effects, motion presets, keyframes, motion path and rig. Numbers can be typed,
 // nudged with the arrow keys or scrubbed by dragging their label (Shift: ×10, Alt: ×0.1).
 import { tx } from "./i18n";
+import { EstiloCamada } from "./layer-styles";
+import { CampoEtiqueta } from "./auto-label";
+import { PapeisTexto, PontosCor } from "./roles";
 import { useRef, useState } from "react";
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical,
@@ -19,9 +22,9 @@ import { CurveEditor, CurveIcon, curveName } from "./Curve";
 import { GradeSection } from "./Grade";
 
 // ---------- small fields ----------
-export function NumField({ label, value, onChange, onLive, step = 1, min, max, title, keyState, onKey, wide }: {
+export function NumField({ label, value, onChange, onLive, step = 1, min, max, title, keyState, onKey, wide, onPrev, onNext }: {
   label: string; value: number | undefined; onChange: (v: number | undefined) => void; onLive?: (v: number) => void; step?: number; min?: number; max?: number; title?: string;
-  keyState?: "" | "anim" | "on"; onKey?: () => void; wide?: boolean;
+  keyState?: "" | "anim" | "on"; onKey?: () => void; wide?: boolean; onPrev?: () => void; onNext?: () => void;
 }) {
   const [txt, setTxt] = useState<string | null>(null);
   const clamp = (v: number) => Math.max(min ?? -Infinity, Math.min(max ?? Infinity, v));
@@ -66,7 +69,10 @@ export function NumField({ label, value, onChange, onLive, step = 1, min, max, t
           else if (e.key === "Escape") { setTxt(null); (e.target as HTMLInputElement).blur(); }
           else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const f = e.shiftKey ? 10 : e.altKey ? 0.1 : 1; const n = clamp(r2((value ?? 0) + (e.key === "ArrowUp" ? 1 : -1) * step * f)); setTxt(null); onChange(n); }
         }} />
+      {/* the previous and next key, either side of the diamond (FilmCraft) */}
+      {onKey && (onPrev || onNext) && <button className="nf-nav" disabled={!onPrev} title={tx("Previous key")} onClick={onPrev}>◀</button>}
       {onKey && <button className={`nf-k ${keyState}`} title={keyState === "on" ? tx("Remove the key at this second") : tx("Add a key at this second")} onClick={onKey}><Diamond /></button>}
+      {onKey && (onPrev || onNext) && <button className="nf-nav" disabled={!onNext} title={tx("Next key")} onClick={onNext}>▶</button>}
     </div>
   );
 }
@@ -78,6 +84,7 @@ export function ColorField({ label, value, onChange, fallback = "#ffffff", keySt
       <span className="nf-l">{label}</span>
       <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} />
       <input className="num" key={value} defaultValue={value || ""} placeholder={tx("none")} onBlur={(e) => e.target.value !== (value || "") && onChange(e.target.value || undefined)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+      <PontosCor value={value} onChange={onChange} />
       {value && !keyState && <button className="nf-k" title={tx("None")} onClick={() => onChange(undefined)}><Trash2 /></button>}
       {onKey && <button className={`nf-k ${keyState}`} title={keyState === "on" ? tx("Remove the key at this second") : tx("Key this colour at this second: it changes smoothly between keys")} onClick={onKey}><Diamond /></button>}
     </div>
@@ -180,48 +187,30 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
           <button className="btn sm" onClick={() => { const r = ungroup(items, id); L.update(r.items); select?.(r.ids); }}>{tx("Ungroup (Ctrl+Shift+G)")}</button>
         </Section>
       )}
-      {/* ---- a video ---- */}
-      {it.kind === "video" && (
-        <Section name="video" title={tx("Video")} right={it.fileDur ? <span className="muted num" style={{ fontSize: 11 }}>{tx("file {0} s", it.fileDur)}</span> : null}>
-          <div className="rowx">
-            <button className="btn sm grow" onClick={async () => { const r = await tool("pick_file"); if (r.path) set({ src: await L.addImage(r.path) }); }}>{tx("Replace video…")}</button>
+      {/* always the same order: place and size, look, motion, effects, sound */}
+      {/* ---- transform ---- */}
+      <Section name="transform" title={tx("Place and size")} right={
+        <>
+          <button className="btn icon sm ghost" title={tx("Previous key")} disabled={prevKey === undefined} onClick={() => prevKey !== undefined && seek?.(prevKey)}><ChevronLeft /></button>
+          <button className="btn icon sm ghost" title={tx("Key everything at this second")} onClick={() => put((x) => keyAll(items, x, t))}><Diamond /></button>
+          <button className="btn icon sm ghost" title={tx("Next key")} disabled={nextKey === undefined} onClick={() => nextKey !== undefined && seek?.(nextKey)}><ChevronRight /></button>
+        </>
+      }>
+        {Array.isArray(it.path) && it.path.length >= 2 && <div className="hint">{tx("It follows a motion path, so X and Y come from the path.")}</div>}
+        <div className="g2">
+          {prop("x", "X")}{prop("y", "Y")}
+          {it.kind !== "group" && prop("w", "W", 1, { min: 1 })}{it.kind !== "group" && prop("h", "H", 1, { min: 1 })}
+          {prop("rot", tx("Angle"), 1)}{prop("scale", tx("Scale"), 0.01, { min: 0 })}
+          {prop("opacity", tx("Opacity"), 0.01, { min: 0, max: 1 })}
+          <div className="rowx" style={{ gap: 2, justifyContent: "flex-end" }}>
+            {it.kind !== "puppet" && <IconBtn title={tx("Mirror left–right")} on={!!it.fx} onClick={() => set({ fx: !it.fx || undefined })}><FlipHorizontal2 /></IconBtn>}
+            {it.kind !== "puppet" && <IconBtn title={tx("Mirror up–down")} on={!!it.fy} onClick={() => set({ fy: !it.fy || undefined })}><FlipVertical2 /></IconBtn>}
+            <IconBtn title={tx("Fill the frame")} onClick={() => put((x) => ["x", "y", "w", "h"].reduce((n, p) => setProp(items, n, t, p, ({ x: 0, y: 0, w: W, h: H } as Json)[p]), x))}><Maximize /></IconBtn>
           </div>
-          <div className="g2">
-            {num("in", tx("From s"), 0.1, { min: 0, dflt: 0, title: tx("Where in the file the layer starts") })}
-            {num("speed", tx("Speed ×"), 0.05, { min: 0.1, max: 4, dflt: 1 })}
-          </div>
-          <SelectField label={tx("Fit")} value={it.fit || "fill"} options={[["fill", tx("Stretch")], ["cover", tx("Fill (crop)")], ["contain", tx("Fit inside")]]} onChange={(v) => set({ fit: v === "fill" ? undefined : v })} />
-          <div className="rowx" style={{ gap: 12, flexWrap: "wrap" }}>
-            <label className="rowx" style={{ fontSize: 12, gap: 6 }}><input type="checkbox" checked={!!it.loop} onChange={(e) => set({ loop: e.target.checked || undefined })} />{tx("Loop")}</label>
-            <label className="rowx" style={{ fontSize: 12, gap: 6 }}><input type="checkbox" checked={it.sound !== false} onChange={(e) => set({ sound: e.target.checked })} />{tx("Its sound in the film")}</label>
-          </div>
-          {it.sound !== false && num("gain", tx("Volume dB"), 1, { min: -60, max: 20, wide: true, dflt: 0 })}
-          {it.fileDur ? <button className="btn sm ghost" onClick={() => set({ t1: r2(Math.min(dur, it.t0 + Math.max(0.1, (it.fileDur - (it.in || 0)) / (it.speed || 1)))) })}>{tx("Length to the end of the video")}</button> : null}
-          <span className="muted" style={{ fontSize: 11, lineHeight: "16px" }}>{tx("Renders show the exact frame of the video at every frame of the film. Its sound is a linked clip in the Sound tab and follows the layer.")}</span>
-        </Section>
-      )}
-
-      {(it.kind === "video" || it.kind === "image") && <GradeSection L={L} it={it} />}
-      {it.kind === "camera" && (
-        <Section name="camera" title={tx("Camera")}>
-          <span className="muted" style={{ fontSize: 12, lineHeight: "18px" }}>{tx("The box is what the film shows: drag, resize and turn it to frame the shot, and key it (the diamonds under Place and size) to pan, zoom and turn over time. It moves everything, the film's own drawing too. While you edit on the frame the camera steps aside; playback, the camera view (C) and renders go through it.")}</span>
-          <div className="rowx" style={{ gap: 4, flexWrap: "wrap" }}>
-            {[[1.5, tx("Zoom in here")], [1 / 1.5, tx("Zoom out here")]].map(([f, l]) => (
-              <button key={String(l)} className="btn sm ghost" onClick={() => put((x) => {
-                const k = f as number, cx = s.x + s.w / 2, cy = s.y + s.h / 2, nw = Math.round(s.w / k), nh = Math.round(s.h / k);
-                let n = setProp(items, x, t, "w", nw); n = setProp(items, n, t, "h", nh); n = setProp(items, n, t, "x", Math.round(cx - nw / 2)); return setProp(items, n, t, "y", Math.round(cy - nh / 2));
-              })}>{l as string}</button>
-            ))}
-            <button className="btn sm ghost" onClick={() => put((x) => ["x", "y", "w", "h"].reduce((n, p) => setProp(items, n, t, p, ({ x: 0, y: 0, w: W, h: H } as Json)[p]), x))}>{tx("Whole frame")}</button>
-          </div>
-          <div className="g2">
-            {num("shake", tx("Shake px"), 1, { min: 0, max: 200, title: tx("A handheld wobble, in frame pixels") })}
-            {num("shakeSpeed", tx("Shake speed"), 0.5, { min: 0.5, max: 40, dflt: 6 })}
-          </div>
-          {col("bg", tx("Outside"), "#000000")}
-        </Section>
-      )}
-
+        </div>
+        <AlignRow onAlign={(how) => L.update(align(items, [id], how, W, H, t))} frame />
+        {s.x !== own.x || s.y !== own.y ? <div className="hint">{tx("Moves with its parent: values are before the parent's motion.")}</div> : null}
+      </Section>
       {/* ---- content ---- */}
       {(textual || ["phone", "progress", "image", "puppet"].includes(it.kind)) && (
         <Section name="content" title={tx("Content")}>
@@ -256,53 +245,6 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
           )}
         </Section>
       )}
-
-      {/* ---- timing ---- */}
-      <Section name="timing" title={tx("Timing")} right={<span className="muted num" style={{ fontSize: 11 }}>{r2(it.t1 - it.t0)} {tx("s")}</span>}>
-        <div className="g3">
-          <NumField label={tx("In")} value={it.t0} step={0.1} min={0} max={it.t1 - 0.05} onChange={(v) => v !== undefined && set({ t0: r2(v) })} />
-          <NumField label={tx("Out")} value={it.t1} step={0.1} min={it.t0 + 0.05} max={dur} onChange={(v) => v !== undefined && set({ t1: r2(v) })} />
-          <NumField label={tx("Len")} value={r2(it.t1 - it.t0)} step={0.1} min={0.05} onChange={(v) => v !== undefined && set({ t1: r2(Math.min(dur, it.t0 + v)) })} />
-        </div>
-        <div className="rowx" style={{ gap: 4, flexWrap: "wrap" }}>
-          <button className="btn sm ghost" title="Alt+[" onClick={() => t < it.t1 - 0.05 && set({ t0: r2(t) })}>{tx("Start here")}</button>
-          <button className="btn sm ghost" title="Alt+]" onClick={() => t > it.t0 + 0.05 && set({ t1: r2(t) })}>{tx("End here")}</button>
-          <button className="btn sm ghost" onClick={() => set({ t0: 0, t1: r2(dur) })}>{tx("Whole film")}</button>
-        </div>
-        <div className="g2">
-          <SelectField label={tx("Enter")} value={it.anim || "fade"} options={ANIMS} onChange={(v) => set({ anim: v === "fade" ? undefined : v })} />
-          <SelectField label={tx("Leave")} value={it.animOut || ""} options={[["", tx("Same as enter")], ...ANIMS]} onChange={(v) => set({ animOut: v || undefined })} />
-          <NumField label={tx("Ease s")} value={it.fade ?? 0.25} step={0.05} min={0} title={tx("How long the way in and the way out take")} onChange={(v) => set({ fade: v })} />
-          {(["counter", "marker", "arrow", "phone", "lower", "progress"].includes(it.kind) || it.typing) && num("reveal", tx("Draw s"), 0.1, { min: 0.05, title: tx("How long it takes to draw on") })}
-        </div>
-        {it.kind === "text" && !it.split?.by && <SelectField label={tx("Typing")} value={it.typing || ""} options={[["", tx("All at once")], ["chars", tx("Letter by letter")], ["words", tx("Word by word")]]} onChange={(v) => set({ typing: v || undefined, reveal: v && !it.reveal ? 1.2 : it.reveal })} />}
-        {it.kind === "text" && <SplitFields it={it} set={set} />}
-      </Section>
-
-      {/* ---- transform ---- */}
-      <Section name="transform" title={tx("Place and size")} right={
-        <>
-          <button className="btn icon sm ghost" title={tx("Previous key")} disabled={prevKey === undefined} onClick={() => prevKey !== undefined && seek?.(prevKey)}><ChevronLeft /></button>
-          <button className="btn icon sm ghost" title={tx("Key everything at this second")} onClick={() => put((x) => keyAll(items, x, t))}><Diamond /></button>
-          <button className="btn icon sm ghost" title={tx("Next key")} disabled={nextKey === undefined} onClick={() => nextKey !== undefined && seek?.(nextKey)}><ChevronRight /></button>
-        </>
-      }>
-        {Array.isArray(it.path) && it.path.length >= 2 && <div className="hint">{tx("It follows a motion path, so X and Y come from the path.")}</div>}
-        <div className="g2">
-          {prop("x", "X")}{prop("y", "Y")}
-          {it.kind !== "group" && prop("w", "W", 1, { min: 1 })}{it.kind !== "group" && prop("h", "H", 1, { min: 1 })}
-          {prop("rot", tx("Angle"), 1)}{prop("scale", tx("Scale"), 0.01, { min: 0 })}
-          {prop("opacity", tx("Opacity"), 0.01, { min: 0, max: 1 })}
-          <div className="rowx" style={{ gap: 2, justifyContent: "flex-end" }}>
-            {it.kind !== "puppet" && <IconBtn title={tx("Mirror left–right")} on={!!it.fx} onClick={() => set({ fx: !it.fx || undefined })}><FlipHorizontal2 /></IconBtn>}
-            {it.kind !== "puppet" && <IconBtn title={tx("Mirror up–down")} on={!!it.fy} onClick={() => set({ fy: !it.fy || undefined })}><FlipVertical2 /></IconBtn>}
-            <IconBtn title={tx("Fill the frame")} onClick={() => put((x) => ["x", "y", "w", "h"].reduce((n, p) => setProp(items, n, t, p, ({ x: 0, y: 0, w: W, h: H } as Json)[p]), x))}><Maximize /></IconBtn>
-          </div>
-        </div>
-        <AlignRow onAlign={(how) => L.update(align(items, [id], how, W, H, t))} frame />
-        {s.x !== own.x || s.y !== own.y ? <div className="hint">{tx("Moves with its parent: values are before the parent's motion.")}</div> : null}
-      </Section>
-
       {/* ---- look ---- */}
       {(textual || shape || ["arrow", "progress", "phone"].includes(it.kind)) && (
         <Section name="look" title={tx("Look")} right={
@@ -341,6 +283,8 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
           {it.kind === "arrow" && <div className="g2">{col("color", tx("Colour"), "#e9b84a")}{num("width", tx("Line px"), 1, { min: 1 })}</div>}
           {it.kind === "progress" && <>{col("color", tx("Fill"), "#e9b84a")}{col("bg", tx("Track"), "#333333")}</>}
           {it.kind === "phone" && <>{col("frame", tx("Frame"), "#0d0d0d")}{col("screen", tx("Screen"), "#f2f2f2")}</>}
+          {it.kind === "text" && <PapeisTexto W={W} H={H} set={set} />}
+          {it.kind === "text" && <CampoEtiqueta it={it} set={set} />}
           {it.kind === "text" && (
             <div className="looks">
               {LOOKS.map(([k2, l, p]) => <button key={k2} className="btn sm" onClick={() => set(p)}>{l}</button>)}
@@ -348,17 +292,47 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
           )}
         </Section>
       )}
-
-      {/* ---- effects ---- */}
-      {it.kind !== "group" && <Section name="effects" title={tx("Effects")} open={false}>
-        <div className="g2">{col("shadow", tx("Shadow"), "#000000")}{it.shadow ? num("shadowBlur", tx("Softness"), 1, { min: 0 }) : <span />}</div>
-        {it.shadow && <div className="g2">{num("shadowX", tx("Shadow X"))}{num("shadowY", tx("Shadow Y"))}</div>}
-        <div className="g2">
-          {num("blur", tx("Blur px"), 0.5, { min: 0 })}
-          <SelectField label={tx("Blend")} value={it.blend || "normal"} options={BLENDS} onChange={(v) => set({ blend: v === "normal" ? undefined : v })} />
+      {(it.kind === "video" || it.kind === "image") && <GradeSection L={L} it={it} />}
+      {it.kind === "camera" && (
+        <Section name="camera" title={tx("Camera")}>
+          <span className="muted" style={{ fontSize: 12, lineHeight: "18px" }}>{tx("The box is what the film shows: drag, resize and turn it to frame the shot, and key it (the diamonds under Place and size) to pan, zoom and turn over time. It moves everything, the film's own drawing too. While you edit on the frame the camera steps aside; playback, the camera view (C) and renders go through it.")}</span>
+          <div className="rowx" style={{ gap: 4, flexWrap: "wrap" }}>
+            {[[1.5, tx("Zoom in here")], [1 / 1.5, tx("Zoom out here")]].map(([f, l]) => (
+              <button key={String(l)} className="btn sm ghost" onClick={() => put((x) => {
+                const k = f as number, cx = s.x + s.w / 2, cy = s.y + s.h / 2, nw = Math.round(s.w / k), nh = Math.round(s.h / k);
+                let n = setProp(items, x, t, "w", nw); n = setProp(items, n, t, "h", nh); n = setProp(items, n, t, "x", Math.round(cx - nw / 2)); return setProp(items, n, t, "y", Math.round(cy - nh / 2));
+              })}>{l as string}</button>
+            ))}
+            <button className="btn sm ghost" onClick={() => put((x) => ["x", "y", "w", "h"].reduce((n, p) => setProp(items, n, t, p, ({ x: 0, y: 0, w: W, h: H } as Json)[p]), x))}>{tx("Whole frame")}</button>
+          </div>
+          <div className="g2">
+            {num("shake", tx("Shake px"), 1, { min: 0, max: 200, title: tx("A handheld wobble, in frame pixels") })}
+            {num("shakeSpeed", tx("Shake speed"), 0.5, { min: 0.5, max: 40, dflt: 6 })}
+          </div>
+          {col("bg", tx("Outside"), "#000000")}
+        </Section>
+      )}
+      {/* ---- timing ---- */}
+      <Section name="timing" title={tx("Timing")} right={<span className="muted num" style={{ fontSize: 11 }}>{r2(it.t1 - it.t0)} {tx("s")}</span>}>
+        <div className="g3">
+          <NumField label={tx("In")} value={it.t0} step={0.1} min={0} max={it.t1 - 0.05} onChange={(v) => v !== undefined && set({ t0: r2(v) })} />
+          <NumField label={tx("Out")} value={it.t1} step={0.1} min={it.t0 + 0.05} max={dur} onChange={(v) => v !== undefined && set({ t1: r2(v) })} />
+          <NumField label={tx("Len")} value={r2(it.t1 - it.t0)} step={0.1} min={0.05} onChange={(v) => v !== undefined && set({ t1: r2(Math.min(dur, it.t0 + v)) })} />
         </div>
-      </Section>}
-
+        <div className="rowx" style={{ gap: 4, flexWrap: "wrap" }}>
+          <button className="btn sm ghost" title="Alt+[" onClick={() => t < it.t1 - 0.05 && set({ t0: r2(t) })}>{tx("Start here")}</button>
+          <button className="btn sm ghost" title="Alt+]" onClick={() => t > it.t0 + 0.05 && set({ t1: r2(t) })}>{tx("End here")}</button>
+          <button className="btn sm ghost" onClick={() => set({ t0: 0, t1: r2(dur) })}>{tx("Whole film")}</button>
+        </div>
+        <div className="g2">
+          <SelectField label={tx("Enter")} value={it.anim || "fade"} options={ANIMS} onChange={(v) => set({ anim: v === "fade" ? undefined : v })} />
+          <SelectField label={tx("Leave")} value={it.animOut || ""} options={[["", tx("Same as enter")], ...ANIMS]} onChange={(v) => set({ animOut: v || undefined })} />
+          <NumField label={tx("Ease s")} value={it.fade ?? 0.25} step={0.05} min={0} title={tx("How long the way in and the way out take")} onChange={(v) => set({ fade: v })} />
+          {(["counter", "marker", "arrow", "phone", "lower", "progress"].includes(it.kind) || it.typing) && num("reveal", tx("Draw s"), 0.1, { min: 0.05, title: tx("How long it takes to draw on") })}
+        </div>
+        {it.kind === "text" && !it.split?.by && <SelectField label={tx("Typing")} value={it.typing || ""} options={[["", tx("All at once")], ["chars", tx("Letter by letter")], ["words", tx("Word by word")]]} onChange={(v) => set({ typing: v || undefined, reveal: v && !it.reveal ? 1.2 : it.reveal })} />}
+        {it.kind === "text" && <SplitFields it={it} set={set} />}
+      </Section>
       {/* ---- animation ---- */}
       <Section name="animate" title={tx("Animation")} right={times.length ? <span className="muted num" style={{ fontSize: 11 }}>{tx("{0} keys", times.length)}</span> : null}>
         <div className="rowx" style={{ gap: 4 }}>
@@ -399,6 +373,36 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
         )}
         <SelectField label={tx("Parent")} value={it.parent || ""} options={[["", tx("None")], ...items.filter((x) => x.id !== id && x.parent !== id).map((x) => [x.id, layerName(x)] as [string, string])]} onChange={(v) => set({ parent: v || undefined })} />
       </Section>
+      {/* ---- effects ---- */}
+      {it.kind !== "group" && <Section name="effects" title={tx("Effects")} open={false}>
+        <EstiloCamada L={L} it={it} say={say} />
+        <div className="g2">{col("shadow", tx("Shadow"), "#000000")}{it.shadow ? num("shadowBlur", tx("Softness"), 1, { min: 0 }) : <span />}</div>
+        {it.shadow && <div className="g2">{num("shadowX", tx("Shadow X"))}{num("shadowY", tx("Shadow Y"))}</div>}
+        <div className="g2">
+          {num("blur", tx("Blur px"), 0.5, { min: 0 })}
+          <SelectField label={tx("Blend")} value={it.blend || "normal"} options={BLENDS} onChange={(v) => set({ blend: v === "normal" ? undefined : v })} />
+        </div>
+      </Section>}
+      {/* ---- the video (its sound last) ---- */}
+      {it.kind === "video" && (
+        <Section name="video" title={tx("Video")} right={it.fileDur ? <span className="muted num" style={{ fontSize: 11 }}>{tx("file {0} s", it.fileDur)}</span> : null}>
+          <div className="rowx">
+            <button className="btn sm grow" onClick={async () => { const r = await tool("pick_file"); if (r.path) set({ src: await L.addImage(r.path) }); }}>{tx("Replace video…")}</button>
+          </div>
+          <div className="g2">
+            {num("in", tx("From s"), 0.1, { min: 0, dflt: 0, title: tx("Where in the file the layer starts") })}
+            {num("speed", tx("Speed ×"), 0.05, { min: 0.1, max: 4, dflt: 1 })}
+          </div>
+          <SelectField label={tx("Fit")} value={it.fit || "fill"} options={[["fill", tx("Stretch")], ["cover", tx("Fill (crop)")], ["contain", tx("Fit inside")]]} onChange={(v) => set({ fit: v === "fill" ? undefined : v })} />
+          <div className="rowx" style={{ gap: 12, flexWrap: "wrap" }}>
+            <label className="rowx" style={{ fontSize: 12, gap: 6 }}><input type="checkbox" checked={!!it.loop} onChange={(e) => set({ loop: e.target.checked || undefined })} />{tx("Loop")}</label>
+            <label className="rowx" style={{ fontSize: 12, gap: 6 }}><input type="checkbox" checked={it.sound !== false} onChange={(e) => set({ sound: e.target.checked })} />{tx("Its sound in the film")}</label>
+          </div>
+          {it.sound !== false && num("gain", tx("Volume dB"), 1, { min: -60, max: 20, wide: true, dflt: 0 })}
+          {it.fileDur ? <button className="btn sm ghost" onClick={() => set({ t1: r2(Math.min(dur, it.t0 + Math.max(0.1, (it.fileDur - (it.in || 0)) / (it.speed || 1)))) })}>{tx("Length to the end of the video")}</button> : null}
+          <span className="muted" style={{ fontSize: 11, lineHeight: "16px" }}>{tx("Renders show the exact frame of the video at every frame of the film. Its sound is a linked clip in the Sound tab and follows the layer.")}</span>
+        </Section>
+      )}
 
       <button className="btn sm ghost" onClick={() => { const n = window.prompt(tx("Name of the preset"), layerName(it)); if (n) { savePreset(n, it); say?.(tx("Saved to your presets in Add")); } }}><Bookmark />{tx("Save as my preset")}</button>
     </div>

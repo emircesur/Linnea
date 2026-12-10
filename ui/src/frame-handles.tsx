@@ -1,0 +1,146 @@
+// the frame, as in AniCraft and FilmCraft. Rulers with guides you drag
+// out of them, the magnet that pulls a dragged element to the frame's edges and centre, to the guides and to the other
+// elements (Ctrl lets go), and onion skin: the frames just before and after, faded over the frame while it is paused.
+// Only the screen: nothing here is saved in the film (the guides are kept in this computer, one list per film).
+import { tx } from "./i18n";
+import { useEffect, useRef, useState } from "react";
+
+export type Guias = { v: number[]; h: number[] };
+export const lerGuias = (film: string): Guias => { try { const g = JSON.parse(localStorage.getItem("ws.guias." + film) || "null"); return g && Array.isArray(g.v) && Array.isArray(g.h) ? g : { v: [], h: [] }; } catch { return { v: [], h: [] }; } };
+export const guardarGuias = (film: string, g: Guias) => { try { localStorage.setItem("ws.guias." + film, JSON.stringify(g)); } catch { /* private window */ } };
+
+type Caixa = { x: number; y: number; w: number; h: number };
+/** The magnet: how far to move a box (dx, dy already applied) so one of its edges or its centre meets a target, and the
+ * lines to show. `raio` is in frame pixels. */
+export function imaAjusta(b: Caixa, W: number, H: number, outras: Caixa[], guias: Guias, raio: number) {
+  const alvosX = [0, W / 2, W, ...guias.v, ...outras.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])];
+  const alvosY = [0, H / 2, H, ...guias.h, ...outras.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])];
+  const melhor = (pontos: number[], alvos: number[]) => {
+    let d = Infinity, ajuste = 0, linha: number | null = null;
+    for (const p of pontos) for (const a of alvos) { const x = a - p; if (Math.abs(x) < Math.abs(d) && Math.abs(x) <= raio) { d = x; ajuste = x; linha = a; } }
+    return { ajuste, linha };
+  };
+  const mx = melhor([b.x, b.x + b.w / 2, b.x + b.w], alvosX);
+  const my = melhor([b.y, b.y + b.h / 2, b.y + b.h], alvosY);
+  return { dx: mx.ajuste, dy: my.ajuste, v: mx.linha, h: my.linha };
+}
+
+/** The lines the magnet found, while dragging. */
+export function LinhasIma({ W, H, v, h, lw }: { W: number; H: number; v: number | null; h: number | null; lw: number }) {
+  if (v === null && h === null) return null;
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible", zIndex: 8 }}>
+      {v !== null && <line x1={v} x2={v} y1={0} y2={H} stroke="#ff4fd8" strokeWidth={lw} />}
+      {h !== null && <line y1={h} y2={h} x1={0} x2={W} stroke="#ff4fd8" strokeWidth={lw} />}
+    </svg>
+  );
+}
+
+/** Rulers on the top and left edge of the frame; drag out of one for a guide. A guide is held by its marker on the ruler
+ * (so it never covers an element's handles); drag it back into the ruler to take it away. */
+export function Reguas({ W, H, escala, guias, setGuias }: { W: number; H: number; escala: number; guias: Guias; setGuias: (g: Guias) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const f = 1 / Math.max(0.01, escala);           // frame pixels per screen pixel
+  const B = 18 * f;                               // ruler thickness, in frame pixels
+  const passo = [10, 20, 50, 100, 200, 500].find((s) => s / f >= 40) || 1000;
+  const [arr, setArr] = useState<{ eixo: "v" | "h"; i: number; pos: number } | null>(null);
+  const pega = (eixo: "v" | "h", i: number) => (ev: React.PointerEvent) => {
+    ev.preventDefault(); ev.stopPropagation();
+    const r = ref.current!.getBoundingClientRect();
+    const em = (m: PointerEvent | React.PointerEvent) => eixo === "v" ? ((m.clientX - r.left) / r.width) * W : ((m.clientY - r.top) / r.height) * H;
+    let pos = em(ev);
+    setArr({ eixo, i, pos });
+    const mv = (m: PointerEvent) => { pos = Math.round(em(m)); setArr({ eixo, i, pos }); };
+    const up = () => {
+      window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up);
+      setArr(null);
+      const lista = [...guias[eixo]];
+      const fora = pos < B || pos > (eixo === "v" ? W : H);
+      if (i < 0) { if (!fora) lista.push(pos); } else if (fora) lista.splice(i, 1); else lista[i] = pos;
+      setGuias({ ...guias, [eixo]: lista });
+    };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+  };
+  const lw = Math.max(1, f);
+  const marcas = (n: number) => Array.from({ length: Math.floor(n / passo) + 1 }, (_, i) => i * passo);
+  const mostrar = (eixo: "v" | "h") => guias[eixo].map((p, i) => (arr && arr.eixo === eixo && arr.i === i ? arr.pos : p));
+  return (
+    <div ref={ref} className="ws-reguas" style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 7 }}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+        {mostrar("v").map((p, i) => <line key={"v" + i} x1={p} x2={p} y1={0} y2={H} stroke="#2bd4f5" strokeWidth={lw} />)}
+        {mostrar("h").map((p, i) => <line key={"h" + i} y1={p} y2={p} x1={0} x2={W} stroke="#2bd4f5" strokeWidth={lw} />)}
+        {arr && arr.i < 0 && (arr.eixo === "v" ? <line x1={arr.pos} x2={arr.pos} y1={0} y2={H} stroke="#2bd4f5" strokeWidth={lw} strokeDasharray={`${6 * f} ${4 * f}`} /> : <line y1={arr.pos} y2={arr.pos} x1={0} x2={W} stroke="#2bd4f5" strokeWidth={lw} strokeDasharray={`${6 * f} ${4 * f}`} />)}
+        {/* the two rulers */}
+        <rect x={0} y={0} width={W} height={B} fill="rgba(20,22,28,.82)" />
+        <rect x={0} y={0} width={B} height={H} fill="rgba(20,22,28,.82)" />
+        {marcas(W).map((x) => <g key={"mx" + x}><line x1={x} x2={x} y1={B * 0.45} y2={B} stroke="#9aa3b5" strokeWidth={lw} /><text x={x + 3 * f} y={B * 0.62} fill="#c7cdd9" fontSize={10 * f} fontFamily="monospace">{x}</text></g>)}
+        {marcas(H).map((y) => <g key={"my" + y}><line y1={y} y2={y} x1={B * 0.45} x2={B} stroke="#9aa3b5" strokeWidth={lw} /><text x={B * 0.5} y={y + 3 * f} fill="#c7cdd9" fontSize={10 * f} fontFamily="monospace" transform={`rotate(-90 ${B * 0.5} ${y + 3 * f})`} textAnchor="end">{y}</text></g>)}
+      </svg>
+      {/* where the pointer takes hold: the rulers (a new guide) and each guide */}
+      <div title={tx("Drag down for a guide across the frame")} onPointerDown={pega("h", -1)} style={{ position: "absolute", left: B, top: 0, width: W - B, height: B, pointerEvents: "auto", cursor: "row-resize" }} />
+      <div title={tx("Drag right for a guide down the frame")} onPointerDown={pega("v", -1)} style={{ position: "absolute", left: 0, top: B, width: B, height: H - B, pointerEvents: "auto", cursor: "col-resize" }} />
+      {guias.v.map((p, i) => <div key={"gv" + i} title={tx("Guide at {0} px: drag it along the ruler, or into the ruler to take it away", Math.round(p))} onPointerDown={pega("v", i)} style={{ position: "absolute", left: p - 4 * f, top: 0, width: 8 * f, height: B, pointerEvents: "auto", cursor: "col-resize", background: "#2bd4f5", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />)}
+      {guias.h.map((p, i) => <div key={"gh" + i} title={tx("Guide at {0} px: drag it along the ruler, or into the ruler to take it away", Math.round(p))} onPointerDown={pega("h", i)} style={{ position: "absolute", top: p - 4 * f, left: 0, height: 8 * f, width: B, pointerEvents: "auto", cursor: "row-resize", background: "#2bd4f5", clipPath: "polygon(0 0, 100% 50%, 0 100%)" }} />)}
+    </div>
+  );
+}
+
+/** Onion skin: what moves in the few frames before (red) and after (green), faded over the frame (half size, enough to see). It draws in a hidden
+ * copy of the page, only while paused, and stops when the second changes. */
+export function CascaCebola({ url, W, H, t, fps, edits, passo = 3, n = 2 }: { url: string; W: number; H: number; t: number; fps: number; edits: any; passo?: number; n?: number }) {
+  const fr = useRef<HTMLIFrameElement>(null);
+  const tela = useRef<HTMLCanvasElement>(null);
+  const [pronto, setPronto] = useState(false);
+  const vez = useRef(0);
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    if (!pronto) return;
+    const minha = ++vez.current;
+    const id = setTimeout(async () => {
+      const w: any = fr.current?.contentWindow; const c = tela.current; if (!w || !c) return;
+      try { w.KE?.setEdits?.(edits); } catch { /* old page */ }
+      const g = c.getContext("2d")!; g.clearRect(0, 0, c.width, c.height);
+      const cw = c.width, ch = c.height;
+      const t0 = performance.now();
+      const pega = async (s: number) => {
+        await w.renderOut(s);
+        const cv = [...w.document.querySelectorAll("canvas")].sort((a: any, b: any) => b.width * b.height - a.width * a.height)[0];
+        if (!cv) return null;
+        const off = document.createElement("canvas"); off.width = cw; off.height = ch;
+        const o = off.getContext("2d", { willReadFrequently: true })!; o.drawImage(cv, 0, 0, cw, ch);
+        return o.getImageData(0, 0, cw, ch);
+      };
+      let agora: ImageData | null = null;
+      try { agora = await pega(t); } catch { return; }
+      if (!agora) return;
+      const vezes = [...Array.from({ length: n }, (_, i) => -(n - i) * passo), ...Array.from({ length: n }, (_, i) => (i + 1) * passo)];
+      for (const q of vezes) {
+        if (vez.current !== minha) return;
+        const s = t + q / fps; if (s < 0) continue;
+        let im: ImageData | null = null;
+        try { im = await pega(s); } catch { continue; }
+        if (!im) continue;
+        // only where this frame differs from the one shown: the moving parts, tinted red (before) or green (after)
+        const d = im.data, a0 = agora.data, cor = q < 0 ? [255, 80, 80] : [70, 230, 130];
+        const forca = 0.75 * (1 - (Math.abs(q) / passo - 1) / n);
+        for (let i = 0; i < d.length; i += 4) {
+          const dif = Math.abs(d[i] - a0[i]) + Math.abs(d[i + 1] - a0[i + 1]) + Math.abs(d[i + 2] - a0[i + 2]);
+          if (dif < 40) { d[i + 3] = 0; continue; }
+          d[i] = (d[i] + cor[0]) >> 1; d[i + 1] = (d[i + 1] + cor[1]) >> 1; d[i + 2] = (d[i + 2] + cor[2]) >> 1; d[i + 3] = Math.round(255 * forca * 0.55);
+        }
+        const off = document.createElement("canvas"); off.width = cw; off.height = ch; off.getContext("2d")!.putImageData(im, 0, 0);
+        g.drawImage(off, 0, 0);
+      }
+      try { await w.renderOut(t); } catch { /* fine */ }
+      if (vez.current === minha) setMs(Math.round(performance.now() - t0));
+    }, 120);
+    return () => clearTimeout(id);
+  }, [t, pronto, JSON.stringify(edits)]);
+  return (
+    <>
+      <iframe ref={fr} src={url + (url.includes("?") ? "&" : "?") + "onion=1"} onLoad={() => { const w: any = fr.current?.contentWindow; const espera = () => (w?.READY ? setPronto(true) : setTimeout(espera, 100)); espera(); }}
+        title="onion" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -20000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />
+      <canvas ref={tela} width={Math.round(W / 2)} height={Math.round(H / 2)} data-ms={ms} className="ws-cebola" style={{ position: "absolute", inset: 0, width: W, height: H, pointerEvents: "none", zIndex: 2 }} />
+    </>
+  );
+}

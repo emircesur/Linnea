@@ -91,6 +91,23 @@
   }
   // the curve into key b (its ease, or its own Bezier `bez`)
   const curve = b => (Array.isArray(b.bez) && b.bez.length === 4 ? bezier(b.bez) : EASE[b.ease || 'inOut'] || EASE.inOut);
+  // one value of a key may have its own curve: easeP: {rot: {ease: 'hold'}, dx: {bez: [...]}}
+  const curveP = (b, p) => (b.easeP && b.easeP[p] ? curve(b.easeP[p]) : curve(b));
+  // a curved path. A key with `curva: [x, y]` bends the way into it: the position follows a quadratic
+  // curve from the key before, through that control point (in the same units as the two values), timed by the ease
+  // of the first value. Only between keys that have both values.
+  function curvaCaminho(keys, px, py, t, out) {
+    const ks = keys.filter(k => k[px] !== undefined && k[py] !== undefined);
+    for (let i = 0; i < ks.length - 1; i++) {
+      const a = ks[i], b = ks[i + 1];
+      if (t > a.t && t < b.t && Array.isArray(b.curva) && b.curva.length === 2) {
+        const u = curveP(b, px)((t - a.t) / Math.max(1e-6, b.t - a.t)), v = 1 - u;
+        out[px] = v * v * a[px] + 2 * v * u * b.curva[0] + u * u * b[px];
+        out[py] = v * v * a[py] + 2 * v * u * b.curva[1] + u * u * b[py];
+        return;
+      }
+    }
+  }
   // colours between keys: #rgb, #rrggbb, #rrggbbaa, rgb(), rgba(); anything else changes at the key
   function rgba(c) {
     if (typeof c !== 'string') return null;
@@ -123,7 +140,7 @@
     for (let i = 0; i < kk.length - 1; i++) {
       const a = kk[i], b = kk[i + 1];
       if (t >= a.t && t <= b.t) {
-        const k = curve(b)((t - a.t) / Math.max(1e-6, b.t - a.t));
+        const k = curveP(b, p)((t - a.t) / Math.max(1e-6, b.t - a.t));
         return color ? mixColor(a[p], b[p], k) : typeof a[p] === 'number' && typeof b[p] === 'number' ? a[p] + (b[p] - a[p]) * k : (k < 1 ? a[p] : b[p]);
       }
     }
@@ -167,12 +184,13 @@
       for (let i = 0; i < ks.length - 1; i++) {
         const a = ks[i], b = ks[i + 1];
         if (t >= a.t && t <= b.t) {
-          const k = curve(b)((t - a.t) / Math.max(1e-6, b.t - a.t));
+          const k = curveP(b, p)((t - a.t) / Math.max(1e-6, b.t - a.t));
           s[p] = a[p] + (b[p] - a[p]) * k;
           break;
         }
       }
     }
+    curvaCaminho(keys, 'x', 'y', t, s);
     // a motion path: the layer's centre travels along it from t0 to t1
     if (Array.isArray(it.path) && it.path.length >= 2) {
       const span = Math.max(0.01, (it.t1 ?? t) - (it.t0 ?? 0));
@@ -321,7 +339,7 @@
   function draw(t) {
     const cv = target(); if (!cv) return;
     const g = cv.getContext('2d'); if (!g) return;
-    inGroup++;
+    inGroup++; quietText++;
     try {
     const seen = new Set();
     for (const it0 of items) {
@@ -453,7 +471,7 @@
     // videos not on screen now stop playing
     for (const v of Object.values(VIDS)) if (!seen.has(v) && !v.paused) v.pause();
     camera(g, cv, t);
-    } finally { inGroup--; }
+    } finally { inGroup--; quietText--; }
   }
   // ---- the camera: a layer {kind: 'camera', x, y, w, h, rot, scale (keyed like any layer), shake (px), shakeSpeed
   // (per s), bg} is the part of the frame the film shows: that box, turned by rot and zoomed by scale, fills the
@@ -461,13 +479,13 @@
   // person edits on the frame (window.VH2D_CAMERA_OFF), so what they drag sits where they see it; renders,
   // frames and playback always go through it.
   let camCanvas = null;
-  function camera(g, cv, t) {
-    if (window.VH2D_CAMERA_OFF) return;
+  // where the camera looks at second t (null: no camera, or the app turned it off while editing)
+  function camAt(t, W, H) {
+    if (window.VH2D_CAMERA_OFF) return null;
     let cam = null;
     for (let i = items.length - 1; i >= 0; i--) if (items[i].kind === 'camera' && shown(items[i], t)) { cam = items[i]; break; }
-    if (!cam) return;
+    if (!cam) return null;
     const st = state(cam, t);
-    const W = cv.width, H = cv.height;
     const w = Math.max(1, st.w), h = Math.max(1, st.h);
     const z = Math.max(W / w, H / h) * (st.scale || 1);
     let cx = st.x + w / 2, cy = st.y + h / 2;
@@ -477,6 +495,23 @@
       cx += a * (Math.sin(t * f * 1.7) * 0.6 + Math.sin(t * f * 3.1 + 1.3) * 0.4);
       cy += a * (Math.sin(t * f * 2.3 + 0.7) * 0.6 + Math.sin(t * f * 4.3 + 2.1) * 0.4);
     }
+    return { cam, st, z, cx, cy };
+  }
+  // depth (parallax). An element with `prof` (percent: 100 = moves with the picture, less = farther
+  // away, more = nearer) is pushed along with the camera's travel, so under a moving camera it seems to move less
+  // (or more). Only the camera's travel counts, not its zoom or turn.
+  function profShift(e, W, H) {
+    if (!e || e.prof === undefined || e.prof === null || +e.prof === 100) return null;
+    const c = camAt(curT, W, H);
+    if (!c) return null;
+    const k = 1 - (+e.prof) / 100;
+    return [(c.cx - W / 2) * k, (c.cy - H / 2) * k];
+  }
+  function camera(g, cv, t) {
+    const c = camAt(t, cv.width, cv.height);
+    if (!c) return;
+    const { cam, st, z, cx, cy } = c;
+    const W = cv.width, H = cv.height;
     if (Math.abs(z - 1) < 1e-4 && Math.abs(cx - W / 2) < 0.01 && Math.abs(cy - H / 2) < 0.01 && !st.rot) return;
     if (!camCanvas) camCanvas = document.createElement('canvas');
     if (camCanvas.width !== W || camCanvas.height !== H) { camCanvas.width = W; camCanvas.height = H; }
@@ -879,8 +914,26 @@ void main() {
   const BOXES = [];
   window.KE_BOXES = BOXES;
   let inGroup = 0;
-  const NUM = ['dx', 'dy', 'scale', 'rot', 'opacity'];
-  function editsAt(id, t) {
+  // text drawn inside an el() group is editable on its own too (re-type, move, hide), on top of the group's
+  // own move and scale. Only where the text already has its own element (layers, KE.text, puppets) it is not.
+  let quietText = 0;
+  const NUM = ['dx', 'dy', 'scale', 'rot', 'opacity', 'num', 'prog'];
+  // a number that counts (keys with `num`): it takes the place of the first number in the text,
+  // written the same way (comma or point, as many decimals as the text has, or `casas`)
+  function numTexto(e, orig) {
+    const s = String(orig ?? '');
+    // `prog` (0..1): every number of the text counts up together ("170 x 110 x 100 cm" from 0 x 0 x 0)
+    if (e.prog !== undefined && e.num === undefined) return s.replace(/\d+(?:[.,]\d+)?/g, (n) => {
+      const d = /[.,]/.test(n) ? n.split(/[.,]/)[1].length : 0, sp = n.includes('.') ? '.' : ',';
+      return (+n.replace(',', '.') * Math.max(0, Math.min(1, e.prog))).toFixed(d).replace('.', sp);
+    });
+    const m = s.match(/\d+(?:[.,]\d+)?/);
+    const dec = m && /[.,]/.test(m[0]) ? m[0].split(/[.,]/)[1].length : 0;
+    const casas = e.casas ?? dec, sep = m && m[0].includes('.') ? '.' : ',';
+    const v = (Math.round(e.num * 10 ** casas) / 10 ** casas).toFixed(casas).replace('.', sep);
+    return m ? s.slice(0, m.index) + v + s.slice(m.index + m[0].length) : v;
+  }
+  function editsAt(id, t, depth) {
     const e = Object.assign({}, edits[id] || {});
     const keys = (e.keys || []).slice().sort((a, b) => a.t - b.t);
     for (const p of NUM) {
@@ -890,11 +943,32 @@ void main() {
       if (t >= ks[ks.length - 1].t) { e[p] = ks[ks.length - 1][p]; continue; }
       for (let i = 0; i < ks.length - 1; i++) {
         const a = ks[i], b = ks[i + 1];
-        if (t >= a.t && t <= b.t) { const k = curve(b)((t - a.t) / Math.max(1e-6, b.t - a.t)); e[p] = a[p] + (b[p] - a[p]) * k; break; }
+        if (t >= a.t && t <= b.t) { const k = curveP(b, p)((t - a.t) / Math.max(1e-6, b.t - a.t)); e[p] = a[p] + (b[p] - a[p]) * k; break; }
       }
+    }
+    curvaCaminho(keys, 'dx', 'dy', t, e);
+    // a key with `text` changes the words from its second on (a table of texts)
+    for (const k of keys) if (k.text !== undefined && k.t <= t) e.text = k.text;
+    // an element with `parent` (another element's id) moves with it, fades with it and
+    // hides with it, on top of its own edits; a chain of parents is followed up to 6 steps
+    // The child follows the parent's whole movement (move, turn, size about the parent's pivot), counted from the
+    // parent's values when the child was attached (`pbase`, at the parent's pivot `ppiv`); old children without them
+    // follow from zero, as before. The result is a matrix (`_pm`) the drawing applies before the child's own move.
+    if (e.parent && e.parent !== id && edits[e.parent] && (depth || 0) < 6) {
+      const pe = editsAt(e.parent, t, (depth || 0) + 1);
+      const pv = Array.isArray(e.ppiv) ? e.ppiv : (PIVOT[e.parent] || [0, 0]);
+      const own = (v) => new DOMMatrix().translate(pv[0] + (v.dx || 0), pv[1] + (v.dy || 0)).rotate(v.rot || 0).scale(v.scale ?? 1, v.scale ?? 1).translate(-pv[0], -pv[1]);
+      let m = own(pe).multiply(own(e.pbase || {}).inverse());
+      if (pe._pm) m = pe._pm.multiply(m);
+      e._pm = m;
+      if (pe.opacity !== undefined) e.opacity = (e.opacity === undefined ? 1 : e.opacity) * pe.opacity;
+      if (pe.hidden) e.hidden = true;
     }
     return e;
   }
+  // each element's pivot as last drawn (a child turns about it when nothing else is saved)
+  const PIVOT = {};
+  const applyPm = (g, e) => { if (e && e._pm) { const m = e._pm; g.transform(m.a, m.b, m.c, m.d, m.e, m.f); } };
   function devBox(g, x, y, w, h, acc) {
     const m = g.getTransform();
     for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
@@ -964,18 +1038,28 @@ void main() {
       if (t < t0 || t >= t1) return;
       const tt = (def.t0 !== undefined && e.t0 !== undefined) ? t - e.t0 + def.t0 : t;
       const p = Object.assign({}, def, e);
+      if ((e.num !== undefined || e.prog !== undefined) && p.text !== undefined) p.text = numTexto(e, p.text);
       const ox = def.ox ?? def.x ?? 0, oy = def.oy ?? def.y ?? 0;
+      // anchor point: the element turns and grows about its pivot moved by (ax, ay)
+      const qx = ox + (e.ax || 0), qy = oy + (e.ay || 0);
+      PIVOT[id] = [qx, qy];
       g.save();
-      g.translate(ox + (e.dx || 0), oy + (e.dy || 0));
+      const ps = profShift(e, g.canvas.width, g.canvas.height);
+      if (ps) g.translate(ps[0], ps[1]);
+      applyPm(g, e);
+      g.translate(qx + (e.dx || 0), qy + (e.dy || 0));
       if (e.rot) g.rotate(e.rot * Math.PI / 180);
       const s = e.scale ?? 1;
       if (s !== 1) g.scale(s, s);
-      g.translate(-ox, -oy);
+      g.translate(-qx, -qy);
       if (e.opacity !== undefined) g.globalAlpha *= e.opacity;
       const b = track(g, () => draw(p, tt), !!e.hidden);
+      // how the text looks, so Linnea can write on the frame in the same letter
+      const km = g.getTransform(), kk = Math.hypot(km.a, km.b);
       g.restore();
       if (AUD && !e.hidden) { AUD.called.add(id); if (b) AUD.painted.add(id); if (!userEdits[id]) AUD.texts.set(id, [def.label || id, p.text]); }
-      if (b) BOXES.push({ id, label: def.label || p.text || id, x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, t0: def.t0, t1: def.t1, kind: p.text !== undefined ? 'text' : 'group', text: p.text, src: def.text, edited: !!userEdits[id], hidden: !!e.hidden, ...(base ? { clone: base } : {}) });
+      if (b) BOXES.push({ id, label: def.label || p.text || id, x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, t0: def.t0, t1: def.t1, kind: p.text !== undefined ? 'text' : 'group', px: qx, py: qy, text: p.text, src: def.text, edited: !!userEdits[id], hidden: !!e.hidden, ...(base ? { clone: base } : {}),
+        ...(p.text !== undefined ? { look: { font: `${p.italic ? 'italic ' : ''}${p.weight || 800} ${p.size || 64}px ${p.font || FONT}`, k: kk, fill: p.color || '#fff', stroke: p.stroke || '', sw: p.strokeWidth || (p.size || 64) * 0.12, align: p.align || 'center', lh: (p.size || 64) * (p.lineHeight || 1.15) } } : {}) });
     },
     /** A library puppet, editable like any element (move, size, turn, retime) plus its params and states.
      *  def: {use: 'pencil', x, y (centre), scale, t0, t1, params: {...}, states: [{state, t0}] (puppet seconds
@@ -993,7 +1077,8 @@ void main() {
       KE.group(g, id, t, Object.assign({ label: (pd && pd.label) || def.use, x, y }, def), (p, tt) => {
         pt = tt - (def.t0 || 0);
         g.save(); g.translate(x - px, y - py);
-        drawPuppet(g, def.use, params, pt, states, w, h);
+        quietText++;
+        try { drawPuppet(g, def.use, params, pt, states, w, h); } finally { quietText--; }
         g.restore();
       });
       if (pt !== null) for (const b of BOXES) if (b.id === id || b.clone === id) { b.kind = 'puppet'; b.puppet = def.use; b.params = params; b.states = states || []; b.pt = pt; }
@@ -1001,7 +1086,7 @@ void main() {
     /** An editable text with an optional box behind it. def: {text, x, y, size, weight, font, color,
      *  align, stroke, strokeWidth, shadow, bg, border, borderWidth, pad, radius, t0, t1, label}. */
     text(g, id, t, def) {
-      KE.group(g, id, t, def, p => {
+      KE.group(g, id, t, def, p => { quietText++; try {
         const size = p.size || 64;
         g.save();
         g.font = `${p.italic ? 'italic ' : ''}${p.weight || 800} ${size}px ${p.font || FONT}`;
@@ -1022,7 +1107,7 @@ void main() {
           g.fillStyle = p.color || '#fff'; g.fillText(ln, p.x, y);
         });
         g.restore();
-      });
+      } finally { quietText--; } });
     },
     /** One editable value: KE.v('title', 'color', '#fff') returns the user's choice or the default. */
     v(id, key, def) { const e = edits[id]; return e && e[key] !== undefined ? e[key] : def; },
@@ -1044,28 +1129,96 @@ void main() {
   (function () {
     const P = CanvasRenderingContext2D.prototype, ft = P.fillText, st = P.strokeText;
     const main = c => c === target();
+    // text drawn by the film's code, animated part by part (letters, words) like the text layers. The
+    // element's own `split` wins; else edits['ws:legenda'].split for the words the narration says (window.TEMPOS of
+    // films made with the film template). Its clock starts at the element's t0, or when the word is said (base 'palavra'), or when its
+    // phrase starts (base 'frase'). A word the phrase on screen does not say is drawn as it is.
+    const norm = s => String(s).toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    function falaDe(text) {
+      const T = window.TEMPOS, lista = Array.isArray(T) ? T : T && typeof T === 'object' ? Object.values(T) : null;
+      if (!lista) return null;
+      let fr = null;
+      for (const f of lista) if (f && f.palavras && f.ini !== undefined && f.ini <= curT + 1e-6 && (!fr || f.ini > fr.ini)) fr = f;
+      if (!fr) return null;
+      const k = norm(text);
+      if (!k) return null;
+      const ws = fr.palavras.filter(w => norm(w.w ?? w.word ?? w.text ?? '') === k);
+      if (!ws.length) return null;
+      const ja = ws.filter(w => (w.s ?? w.start) <= curT + 1e-6);
+      const w = ja.length ? ja[ja.length - 1] : ws[0];
+      return { s: w.s ?? w.start, ini: fr.ini };
+    }
+    function splitAuto(g, orig, txt, x, y, sp, lt) {
+      const by = sp.by === 'word' || sp.by === 'line' ? sp.by : 'char';
+      const size = +((g.font.match(/(\d+(?:\.\d+)?)px/) || [0, 16])[1]);
+      const all = String(txt), lw = g.measureText(all).width, al = g.textAlign;
+      const x0 = al === 'center' ? x - lw / 2 : (al === 'right' || al === 'end') ? x - lw : x;
+      const pieces = by === 'line' ? [all] : by === 'word' ? all.split(/(\s+)/) : Array.from(all);
+      const parts = []; let before = '';
+      for (const pc of pieces) { if (pc && !/^\s+$/.test(pc)) parts.push([pc, x0 + g.measureText(before).width, g.measureText(pc).width]); before += pc; }
+      const n = parts.length;
+      const dur = Math.max(0.01, sp.dur ?? 0.5), stagger = Math.max(0, sp.stagger ?? (by === 'char' ? 0.03 : 0.08)), start = sp.start || 0;
+      let turn = parts.map((_, i) => i);
+      if (sp.order === 'reverse') turn = turn.map(i => n - 1 - i);
+      else if (sp.order === 'center') turn = turn.map(i => Math.round(Math.abs(i - (n - 1) / 2)));
+      const anim = SPLIT_ANIMS.includes(sp.anim) ? sp.anim : 'rise';
+      parts.forEach(([pc, px, pw], i) => {
+        const k = clamp((lt - start - turn[i] * stagger) / dur, 0, 1);
+        if (k <= 0) return;
+        const e = 1 - Math.pow(1 - k, 3);
+        g.save();
+        g.globalAlpha *= anim === 'pop' || anim === 'spin' ? Math.min(1, k * 2) : e;
+        g.translate(px + pw / 2, y);
+        if (anim === 'rise') g.translate(0, (1 - e) * size * 0.6);
+        else if (anim === 'drop') g.translate(0, -(1 - e) * size * 0.6);
+        else if (anim === 'slide') g.translate((1 - e) * size * 0.8, 0);
+        else if (anim === 'pop') { const b = EASE.back(k); g.scale(0.2 + 0.8 * b, 0.2 + 0.8 * b); }
+        else if (anim === 'spin') { g.rotate(-(1 - e) * Math.PI / 2); g.scale(0.4 + 0.6 * e, 0.4 + 0.6 * e); }
+        else if (anim === 'blur' && k < 1) g.filter = `blur(${((1 - e) * 12).toFixed(2)}px)`;
+        else if (anim === 'wave') g.translate(0, (1 - e) * size * 0.4 + Math.sin((lt - turn[i] * stagger) * 5) * size * 0.08);
+        g.textAlign = 'center';
+        orig.call(g, pc, 0, 0);
+        g.restore();
+      });
+    }
     function auto(orig, isFill) {
       return function (text, x, y, mw) {
-        if (inGroup || !main(this.canvas)) return orig.apply(this, arguments);
+        if (quietText || !main(this.canvas)) return orig.apply(this, arguments);
         const id = 'txt:' + String(text).slice(0, 48);
         const e = edits[id] ? editsAt(id, curT) : null;
         if (e && ((e.t0 !== undefined && curT < e.t0) || (e.t1 !== undefined && curT >= e.t1))) return;
-        const txt = e && e.text !== undefined ? e.text : text;
+        let txt = e && e.text !== undefined ? e.text : text;
+        if (e && (e.num !== undefined || e.prog !== undefined)) txt = numTexto(e, txt);
+        const qx = x + ((e && e.ax) || 0), qy = y + ((e && e.ay) || 0);
+        PIVOT[id] = [qx, qy];
         this.save();
         if (e) {
-          this.translate(x + (e.dx || 0), y + (e.dy || 0));
+          const ps = profShift(e, this.canvas.width, this.canvas.height);
+          if (ps) this.translate(ps[0], ps[1]);
+          applyPm(this, e);
+          this.translate(qx + (e.dx || 0), qy + (e.dy || 0));
           if (e.rot) this.rotate(e.rot * Math.PI / 180);
           if (e.scale && e.scale !== 1) this.scale(e.scale, e.scale);
-          this.translate(-x, -y);
+          this.translate(-qx, -qy);
           if (e.opacity !== undefined) this.globalAlpha *= e.opacity;
           if (isFill && e.color) this.fillStyle = e.color;
         }
+        // animated by parts?
+        let sp = e && e.split && e.split.by ? e.split : null, lt = 0;
+        const leg = !sp && edits['ws:legenda'] && edits['ws:legenda'].split;
+        if (sp || leg) {
+          const f = falaDe(text);
+          if (sp) lt = e.t0 !== undefined ? curT - e.t0 : f ? curT - (sp.base === 'frase' ? f.ini : f.s) : Infinity;
+          else if (f) { sp = leg; lt = curT - (leg.base === 'frase' ? f.ini : f.s); }
+        }
         // hidden: not drawn, still measured below so Linnea can show where it is
-        const r = e && e.hidden ? undefined : mw === undefined ? orig.call(this, txt, x, y) : orig.call(this, txt, x, y, mw);
+        const r = e && e.hidden ? undefined : sp && lt !== Infinity ? splitAuto(this, orig, txt, x, y, sp, lt) : mw === undefined ? orig.call(this, txt, x, y) : orig.call(this, txt, x, y, mw);
         if (isFill) {
           const acc = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
           textBox(this, txt, x, y, acc);
-          if (isFinite(acc.x0) && !BOXES.some(b => b.id === id)) BOXES.push({ id, label: String(text), x: acc.x0, y: acc.y0, w: acc.x1 - acc.x0, h: acc.y1 - acc.y0, kind: 'auto', text: txt, src: String(text), edited: !!userEdits[id], hidden: !!(e && e.hidden) });
+          const km = this.getTransform(), fz = +((this.font.match(/(\d+(?:\.\d+)?)px/) || [0, 16])[1]);
+          if (isFinite(acc.x0) && !BOXES.some(b => b.id === id)) BOXES.push({ id, label: String(text), x: acc.x0, y: acc.y0, w: acc.x1 - acc.x0, h: acc.y1 - acc.y0, kind: 'auto', px: qx, py: qy, text: txt, src: String(text), edited: !!userEdits[id], hidden: !!(e && e.hidden),
+            look: { font: this.font, k: Math.hypot(km.a, km.b), fill: typeof this.fillStyle === 'string' ? this.fillStyle : '#fff', stroke: '', sw: 0, align: this.textAlign === 'start' ? 'left' : this.textAlign === 'end' ? 'right' : this.textAlign, lh: fz * 1.2 } });
         }
         this.restore();
         return r;
@@ -1119,18 +1272,21 @@ void main() {
       const e = edits[id] ? editsAt(id, curT) : null;
       let m = null;
       if (e) {
-        const cx = (acc.x0 + acc.x1) / 2, cy = (acc.y0 + acc.y1) / 2;
+        const cx = (acc.x0 + acc.x1) / 2 + (e.ax || 0), cy = (acc.y0 + acc.y1) / 2 + (e.ay || 0);
         m = new DOMMatrix().translate(cx + (e.dx || 0), cy + (e.dy || 0));
         if (e.rot) m = m.rotate(e.rot);
         if (e.scale && e.scale !== 1) m = m.scale(e.scale, e.scale);
         m = m.translate(-cx, -cy);
+        if (e._pm) m = e._pm.multiply(m);
+        const ps = profShift(e, W, H);
+        if (ps) m = new DOMMatrix().translate(ps[0], ps[1]).multiply(m);
       }
       if (!BOXES.some(b => b.id === id)) {
         // the box where it is now, moved by its edits
         const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         const I = m || new DOMMatrix();
         for (const [x, y] of [[acc.x0, acc.y0], [acc.x1, acc.y0], [acc.x0, acc.y1], [acc.x1, acc.y1]]) pt(I, x, y, b);
-        BOXES.push({ id, label, x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, kind: 'auto', edited: !!userEdits[id], hidden: !!(e && e.hidden), loose: true });
+        BOXES.push({ id, label, x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, kind: 'auto', px: (acc.x0 + acc.x1) / 2 + ((e && e.ax) || 0), py: (acc.y0 + acc.y1) / 2 + ((e && e.ay) || 0), edited: !!userEdits[id], hidden: !!(e && e.hidden), loose: true });
       }
       void W; void H;
       return e ? { e, m } : { e: null, m: null };

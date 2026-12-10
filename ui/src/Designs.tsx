@@ -59,6 +59,7 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
   const [cw, setCw] = useState(1080);
   const [ch, setCh] = useState(1080);
   const [pages, setPages] = useState(1);
+  const [novo, setNovo] = useState(false);   // the "new design" box stays closed so the list is at the top of the page
   const [resizing, setResizing] = useState<Json | null>(null);
   const stars = useStars("designs");
   const [q, setQ] = useState("");
@@ -78,9 +79,11 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
   return (
     <div className="page">
       <div className="wrap">
-        <div className="page-head">
+        <div className="page-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <h1>{tx("Designs")}</h1>
+          {all.length > 0 && <button className={`btn ${novo ? "" : "primary"}`} onClick={() => setNovo(!novo)}>{novo ? <X /> : <Plus />}{novo ? tx("Close") : tx("New design")}</button>}
         </div>
+        {(novo || (!all.length && !designs.loading)) && <>
         <div className="card" style={{ padding: 16, marginBottom: 24, display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 12, alignItems: "end" }}>
             <div className="field"><label>{tx("New design")}</label><input className="input" placeholder={tx("Title")} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && make()} /></div>
@@ -90,6 +93,7 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
           <SizePicker value={size} onPick={(s) => setSize(s.id)} custom={{ w: cw, h: ch, set: (w, h) => { setCw(w); setCh(h); } }} />
         </div>
         <p className="sec" style={{ marginBottom: 16, maxWidth: 780 }}>{tx("Designs are pictures written as code, like films: Claude draws each page in")} <span className="num">design.js</span>{tx(", every headline, shape and photo is an element you can move, resize, retype and recolour here, and Export writes PNG, JPG or WebP. Ask Claude Code, for example: \"in Linnea, make an Instagram carousel of five pages about …\".")}</p>
+        </>}
         {!all.length && !designs.loading && <div className="empty">{tx("No designs yet. Pick a size above, or ask Claude to make one.")}</div>}
         {all.length > 0 && <div className="rowx" style={{ marginBottom: 16 }}><ListTools q={q} setQ={setQ} sort={sort} setSort={setSort} placeholder={tx("Search designs")} /></div>}
         {all.length > 0 && !list.length && <div className="empty">{tx("Nothing matches")}</div>}

@@ -1,0 +1,305 @@
+/* the "Workshop" theme, rebuilt from the Craft apps.
+   Colours by role, after AniCraft's theme.rs (Graphite, Light, High contrast; contrast tested) with a FilmCraft
+   middle grey (theme.rs Medium); the frame after FilmCraft (square panels on a dark gap, an outline on the
+   active panel); numbers in the mono face, prose in the sans face (AniCraft ui-guidelines.md section 2);
+   control sizes on one scale (Craft Anything design-system.md). Ideas and values only, no code copied.
+   Rules below this block read only these variables: theme.test.mjs fails on a raw colour or size there. */
+
+/* ---------- the scale (sizes) ---------- */
+:root[data-theme="oficina"] {
+  --ws-gap: 4px;            /* between panels (FilmCraft) */
+  --ws-pad: 10px;           /* inside a panel */
+  --ws-h-sm: 24px;          /* toolbars, rows of a list, buttons on a layer row */
+  --ws-h: 28px;             /* buttons, fields (the least click target, WCAG 2.5.8) */
+  --ws-h-lg: 32px;          /* a dialog's buttons, the main action */
+  --ws-tab: 32px; --ws-top-h: 40px;           /* panel tabs (FilmCraft) */
+  --ws-icon: 16px;
+  --ws-icon-sm: 14px;
+  --ws-fs: 13px;            /* Body: names, list items, buttons */
+  --ws-lh: 19px;
+  --ws-fs-label: 12px;      /* Label: field labels, status messages */
+  --ws-fs-cap: 11px;        /* Caption: hints, explanations */
+  --ws-fs-head: 12.5px;     /* Heading: panel and section names */
+  --ws-fs-data: 12px;       /* Data, in the mono face: values and readouts */
+  --ws-fs-data-sm: 10px;    /* rulers */
+  --ws-r-ctl: 3px;          /* controls are softened */
+  --ws-r-menu: 6px;         /* menus, tooltips, floating cards */
+  --ws-r-win: 10px;         /* dialogs */
+  --ws-ring: 2px;           /* focus ring */
+  --r-ctl: var(--ws-r-ctl);
+  --r-card: var(--ws-r-menu);
+  --r-panel: 0px;           /* structure is square */
+  --gap: var(--ws-gap);
+}
+
+/* ---------- colours: Graphite (the default brightness) ---------- */
+:root[data-theme="oficina"] {
+  --bg: #0b0b0d;            /* the gap between panels (FilmCraft app_bg, near black) */
+  --ws-chrome: #131316;     /* header, status bar */
+  --surface: #1b1b1f;       /* panel */
+  --ws-panel-alt: #222227;  /* section headers, alternate rows */
+  --raised: #2c2c32;        /* a button at rest */
+  --hover: #3a3a42;
+  --ws-active: #4a4a53;
+  --sunken: #0e0e11;        /* fields, darker than the panel */
+  --line: #36363e;          /* borders between regions */
+  --line-2: #787882;        /* the edge of a checkbox or a field under the pointer (3:1) */
+  --ws-sep: #26262c;        /* fine lines inside a region */
+  --text: #eeeef0;
+  --text-2: #b0b0b8;
+  --text-3: #9898a2;
+  --accent: #2e66f0;
+  --accent-ink: #6f97ff;    /* text in the accent colour */
+  --on-accent: #ffffff;
+  --ws-accent-dim: #1f3570; /* a selected row */
+  --primary-bg: var(--accent);
+  --primary-fg: var(--on-accent);
+  --good: #5fe09a;
+  --bad: #ff6e60;
+  --ws-danger: #d8342a;     /* a destructive button */
+  --wave: #7cc4ff;
+  --take: #2e2e35;
+  --ws-ink: #0e0e10;        /* marks drawn on coloured timeline blocks */
+  --ws-span: #22c7a9;       /* a bar with artwork */
+  --ws-tween: #8a5cff;      /* moving between two keys */
+  --ws-motion: #4cb8f5;     /* property keys */
+  --ws-empty: #2e2e35;
+  --ws-playhead: #ff4d3d;
+  --ws-stage: #2a2a30;      /* round the picture */
+  --ws-focus-panel: #5794ec;/* the outline of the active panel (FilmCraft focus) */
+  color-scheme: dark;
+}
+
+/* ---------- middle grey (FilmCraft Medium, with text steps that pass the contrast test) ---------- */
+:root[data-theme="oficina"][data-brilho="medio"] {
+  --bg: #141414;
+  --ws-chrome: #262626;
+  --surface: #323232;
+  --ws-panel-alt: #383838;
+  --raised: #404040;
+  --hover: #4b4b4b;
+  --ws-active: #5a5a5a;
+  --sunken: #222222;
+  --line: #4a4a4a;
+  --line-2: #8c8c8c;
+  --ws-sep: #3c3c3c;
+  --text: #f0f0f0;
+  --text-2: #d2d2d2;
+  --text-3: #c2c2c2;
+  --accent: #5b8cf5;
+  --accent-ink: #8ab0ff;
+  --on-accent: #0e0e11;
+  --ws-accent-dim: #2a4373;
+  --ws-empty: #404046;
+  --take: #404046;
+  --ws-stage: #2a2a2a;
+}
+
+/* ---------- light (AniCraft Light) ---------- */
+:root[data-theme="oficina"][data-brilho="claro"] {
+  --bg: #c8c8cf;
+  --ws-chrome: #e1e1e6;
+  --surface: #f0f0f3;
+  --ws-panel-alt: #f8f8fa;
+  --raised: #e3e3e8;
+  --hover: #d5d5dc;
+  --ws-active: #d0dcfa;
+  --sunken: #ffffff;
+  --line: #c9c9d1;
+  --line-2: #7a7a85;
+  --ws-sep: #dfdfe5;
+  --text: #17171b;
+  --text-2: #44444d;
+  --text-3: #5c5c66;
+  --accent: #2457e0;
+  --accent-ink: #1d4ccc;
+  --on-accent: #ffffff;
+  --ws-accent-dim: #d3dffb;
+  --good: #126e3e;
+  --bad: #b8261c;
+  --ws-danger: #c42e26;
+  --wave: #1a5ca8;
+  --take: #dbdbe2;
+  --ws-ink: #101014;
+  --ws-span: #15957d;
+  --ws-tween: #8f6cf5;
+  --ws-motion: #2e8fcf;
+  --ws-empty: #dbdbe2;
+  --ws-playhead: #e8463a;
+  --ws-stage: #d2d2d9;
+  --ws-focus-panel: #2457e0;
+  color-scheme: light;
+}
+
+/* ---------- high contrast (AniCraft High contrast) ---------- */
+:root[data-theme="oficina"][data-brilho="contraste"] {
+  --bg: #000000;
+  --ws-chrome: #000000;
+  --surface: #000000;
+  --ws-panel-alt: #101010;
+  --raised: #1c1c1c;
+  --hover: #383838;
+  --ws-active: #4a4a4a;
+  --sunken: #000000;
+  --line: #9a9a9a;
+  --line-2: #c8c8c8;
+  --ws-sep: #444444;
+  --text: #ffffff;
+  --text-2: #e8e8e8;
+  --text-3: #c8c8c8;
+  --accent: #ffd81a;
+  --accent-ink: #ffd81a;
+  --on-accent: #000000;
+  --ws-accent-dim: #4d3d00;
+  --good: #5fe09a;
+  --bad: #ff8a7d;
+  --ws-danger: #ff6a5c;
+  --ws-ink: #000000;
+  --ws-span: #3df0cf;
+  --ws-tween: #b399ff;
+  --ws-motion: #6bd0ff;
+  --ws-empty: #262626;
+  --ws-playhead: #ff6a5c;
+  --ws-stage: #1c1c1c;
+  --ws-focus-panel: #ffd81a;
+}
+
+/* ---------- the Gold as the accent (dark brightness levels; light has its own darker gold) ---------- */
+:root[data-theme="oficina"][data-destaque="dourado"] {
+  --accent: #c9962b;
+  --accent-ink: #e0b04a;
+  --on-accent: #17130a;
+  --ws-accent-dim: #4a3810;
+  --ws-focus-panel: #d9a63a;
+}
+:root[data-theme="oficina"][data-destaque="dourado"][data-brilho="claro"] {
+  --accent: #8a6414;
+  --accent-ink: #7a5810;
+  --on-accent: #ffffff;
+  --ws-accent-dim: #f1e2bd;
+  --ws-focus-panel: #8a6414;
+}
+:root[data-theme="oficina"][data-destaque="dourado"][data-brilho="contraste"] {
+  --accent: #ffd81a;
+  --accent-ink: #ffd81a;
+  --on-accent: #000000;
+  --ws-accent-dim: #4d3d00;
+  --ws-focus-panel: #ffd81a;
+}
+
+/* ---------- Navy (block 2, 08/12/2026): the brand's own colours, navy #14213D, cream #F7F5EF, gold #C9962B;
+   the accent is always the gold (the blue one would not show on navy) ---------- */
+:root[data-theme="oficina"][data-brilho="marinho"],
+:root[data-theme="oficina"][data-brilho="marinho"][data-destaque="azul"],
+:root[data-theme="oficina"][data-brilho="marinho"][data-destaque="dourado"] {
+  --bg: #080f1d;
+  --ws-chrome: #0d1729;
+  --surface: #14213d;
+  --ws-panel-alt: #1a2a4b;
+  --raised: #22355d;
+  --hover: #2b416f;
+  --ws-active: #36508a;
+  --sunken: #0b1527;
+  --line: #2c3e66;
+  --line-2: #7d8fb5;
+  --ws-sep: #1d2e52;
+  --text: #f7f5ef;
+  --text-2: #cfd5e2;
+  --text-3: #aab4c9;
+  --accent: #c9962b;
+  --accent-ink: #e2b85c;
+  --on-accent: #14213d;
+  --ws-accent-dim: #4b3b17;
+  --take: #22355d;
+  --ws-empty: #22355d;
+  --ws-stage: #0d1729;
+  --ws-focus-panel: #d9a63a;
+  --ws-motion: #7fc4f5;
+  --wave: #9fd0ff;
+}
+
+/* =================== rules: only variables from here on =================== */
+/* prose in the sans face, data in the mono face */
+:root[data-theme="oficina"] body { font: 400 var(--ws-fs)/var(--ws-lh) var(--font); }
+:root[data-theme="oficina"] h2 { font-size: var(--ws-fs-head); line-height: var(--ws-lh); font-weight: 600; }
+:root[data-theme="oficina"] .num,
+:root[data-theme="oficina"] .tc,
+:root[data-theme="oficina"] .nf input,
+:root[data-theme="oficina"] input[type="number"] { font-family: var(--mono); font-size: var(--ws-fs-data); font-variant-numeric: tabular-nums; }
+:root[data-theme="oficina"] .muted { color: var(--text-3); }
+
+/* the frame: square panels on a dark gap, borders only between regions, the active panel outlined */
+:root[data-theme="oficina"] .ed { gap: var(--ws-gap); }
+:root[data-theme="oficina"] .ed-left,
+:root[data-theme="oficina"] .ed-right,
+:root[data-theme="oficina"] .stage,
+:root[data-theme="oficina"] .dock,
+:root[data-theme="oficina"] .page { border-radius: var(--r-panel); box-shadow: none; outline: 1px solid transparent; outline-offset: -1px; transition: outline-color var(--fast) var(--ease); }
+:root[data-theme="oficina"] .ed-left:focus-within,
+:root[data-theme="oficina"] .ed-right:focus-within,
+:root[data-theme="oficina"] .stage:focus-within,
+:root[data-theme="oficina"] .dock:focus-within { outline-color: var(--ws-focus-panel); }
+:root[data-theme="oficina"] .stage { background: var(--ws-stage); }
+:root[data-theme="oficina"] .ed-right,
+:root[data-theme="oficina"] .side-body { padding: var(--ws-pad); gap: calc(var(--ws-pad) + 2px); }
+:root[data-theme="oficina"] .tabs { padding: 0 var(--ws-gap); background: var(--surface); border-bottom: 1px solid var(--line); }
+:root[data-theme="oficina"] .tabs button { height: var(--ws-tab); padding: 0 var(--ws-pad); }
+
+/* controls: flat fills, no resting border, the pointer lightens; one height scale */
+:root[data-theme="oficina"] .btn { height: var(--ws-h); padding: 0 var(--ws-pad); gap: 6px; border-color: transparent; border-radius: var(--ws-r-ctl); }
+:root[data-theme="oficina"] .btn:hover { background: var(--hover); border-color: transparent; }
+:root[data-theme="oficina"] .btn:active { transform: none; background: var(--ws-active); }
+:root[data-theme="oficina"] .btn svg { width: var(--ws-icon); height: var(--ws-icon); }
+:root[data-theme="oficina"] .btn.sm { height: var(--ws-h-sm); padding: 0 8px; font-size: var(--ws-fs-label); border-radius: var(--ws-r-ctl); }
+:root[data-theme="oficina"] .btn.sm svg { width: var(--ws-icon-sm); height: var(--ws-icon-sm); }
+:root[data-theme="oficina"] .btn.icon { width: var(--ws-h); padding: 0; }
+:root[data-theme="oficina"] .btn.icon.sm { width: var(--ws-h-sm); padding: 0; }
+:root[data-theme="oficina"] .btn.primary { font-weight: 600; }
+:root[data-theme="oficina"] .btn.primary:hover { background: color-mix(in srgb, var(--primary-bg) 86%, var(--text)); }
+:root[data-theme="oficina"] .btn.ghost:hover { background: var(--hover); }
+:root[data-theme="oficina"] .input,
+:root[data-theme="oficina"] .select { height: var(--ws-h); padding: 0 8px; border-radius: var(--ws-r-ctl); border-color: var(--line); }
+:root[data-theme="oficina"] textarea.input { height: auto; padding: 6px 8px; }
+:root[data-theme="oficina"] .input:hover,
+:root[data-theme="oficina"] .select:hover { border-color: var(--line-2); }
+:root[data-theme="oficina"] .input:focus,
+:root[data-theme="oficina"] .select:focus,
+:root[data-theme="oficina"] textarea.input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+:root[data-theme="oficina"] .nf { height: var(--ws-h); border-radius: var(--ws-r-ctl); }
+:root[data-theme="oficina"] .nf:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+:root[data-theme="oficina"] .seg { border-radius: var(--ws-r-ctl); }
+:root[data-theme="oficina"] .seg button { height: var(--ws-h-sm); border-radius: var(--ws-r-ctl); }
+:root[data-theme="oficina"] .seg button.on { background: var(--ws-accent-dim); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+:root[data-theme="oficina"] :focus-visible { outline: var(--ws-ring) solid var(--accent); outline-offset: 1px; }
+
+/* sections: full-width header with a rule across the row (AniCraft theme::section) */
+:root[data-theme="oficina"] .sec2-h { height: var(--ws-h-sm); font-size: var(--ws-fs-head); font-weight: 600; color: var(--text); }
+:root[data-theme="oficina"] .sec2-h::after { content: ""; flex: 1; height: 1px; background: var(--ws-sep); margin-left: 8px; order: 9; }
+:root[data-theme="oficina"] .sec2-b { gap: 6px; padding: 4px 0 6px; }
+:root[data-theme="oficina"] .g2,
+:root[data-theme="oficina"] .g3 { gap: 6px; }
+:root[data-theme="oficina"] .tag { border-radius: var(--ws-r-ctl); background: var(--ws-accent-dim); color: var(--text); font-size: var(--ws-fs-cap); }
+
+/* the editor's header and the menus */
+:root[data-theme="oficina"] .ed { grid-template-rows: var(--ws-top-h) minmax(0, 1fr) auto; background: var(--bg); }
+:root[data-theme="oficina"] .menu,
+:root[data-theme="oficina"] .ctx { border-radius: var(--ws-r-menu); }
+
+/* selected rows: accent-dim fill with an accent edge bar */
+:root[data-theme="oficina"] .lrow.on { background: var(--ws-accent-dim); box-shadow: inset 2px 0 0 var(--accent); }
+/* a timeline lane can be tall (many rows): only the edge bar and the name in the text colour */
+:root[data-theme="oficina"] .tl-l.on { background: var(--ws-panel-alt); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+
+/* the timeline's playhead in the playhead colour */
+:root[data-theme="oficina"] .playhead { background: var(--ws-playhead); }
+
+/* the app's left rail */
+:root[data-theme="oficina"] .shell { gap: var(--ws-gap); background: var(--bg); }
+:root[data-theme="oficina"] .rail-nav button,
+:root[data-theme="oficina"] .rail-foot { border-radius: var(--ws-r-ctl); }
+:root[data-theme="oficina"] .rail-nav button.on { background: var(--ws-accent-dim); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+:root[data-theme="oficina"] .prail-b { border-radius: var(--ws-r-ctl); }
+:root[data-theme="oficina"] .prail-b.on { background: var(--ws-accent-dim); color: var(--text); }
+
+/* the brightness and accent choices in Settings */
+.ws-cor { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.45em; vertical-align: -0.05em; }

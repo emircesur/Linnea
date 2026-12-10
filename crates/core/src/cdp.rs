@@ -101,8 +101,8 @@ fn pid_alive(pid: u32) -> bool {
     }
 }
 
-/// The process id in a profile folder's name, which is exactly p<pid>-<n> (both numbers); None for any other name,
-/// so a folder that only looks like a profile is never removed.
+/// The process id in a profile folder's name, only when the whole name is p<pid>-<n> (digits on both sides):
+/// a half-written or unrelated folder is never taken for a profile.
 fn profile_pid(name: &str) -> Option<u32> {
     let (pid, n) = name.strip_prefix('p')?.split_once('-')?;
     let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
@@ -297,7 +297,7 @@ impl Page {
 mod profile_tests {
     use super::*;
 
-    /// Leftover browser profiles of dead processes go, the ones of running processes stay.
+    /// leftover browser profiles of dead processes go, the ones of running processes stay.
     #[test]
     fn sweep_removes_only_dead_profiles() {
         let home = std::env::temp_dir().join(format!("linnea-test-sweep-{}", std::process::id()));

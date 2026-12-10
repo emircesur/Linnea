@@ -78,6 +78,33 @@ const KEYS: [string, [string, string][]][] = [
   ]],
 ];
 
+// the keys that do something alone, drawn on a keyboard
+const FERR_KEYS: [string, string][] = [["V", "Selection tool"], ["H", "Hand tool"], ["Z", "Zoom tool"], ["T", "Type: adds a title"], ["R", "Rectangle: adds a box"], ["A", "Add a title, shape, picture or puppet"]];
+function Teclado() {
+  const mapa: Record<string, string[]> = {};
+  const poe = (k: string, d: string) => { (mapa[k] ||= []).includes(d) || mapa[k].push(d); };
+  for (const [, list] of KEYS) for (const [col, d] of list) {
+    const m = col.match(/^(\d)\s*[–-]\s*(\d)$/);
+    if (m) { for (let i = +m[1]; i <= +m[2]; i++) poe(String(i), tx(d)); continue; }
+    // each "a / b" part on its own: the parts with Ctrl, Alt, Shift or the mouse are not single keys
+    for (const parte of col.split(" / ")) {
+      if (/Ctrl|Alt|Shift|wheel|drag|click/i.test(parte)) continue;
+      if (/^Space/.test(parte)) poe("␣", tx(d));
+      for (const tok of parte.split(/\s+/)) if (tok.length === 1) poe(tok.toUpperCase(), tx(d));
+    }
+  }
+  for (const [k, d] of FERR_KEYS) poe(k, tx(d));
+  const [dica, setDica] = useState("");
+  const linhas = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM,."];
+  return (
+    <div className="ws-teclado" onMouseLeave={() => setDica("")}>
+      {linhas.map((l, i) => <div key={l} className="ws-tec-l" style={{ paddingLeft: i * 14 }}>{[...l].map((k) => <span key={k} className={`ws-tec${mapa[k] ? " on" : ""}`} onMouseEnter={() => setDica(mapa[k] ? `${k}: ${mapa[k].join(" · ")}` : "")}>{k}</span>)}</div>)}
+      <div className="ws-tec-l" style={{ paddingLeft: 90 }}><span className={`ws-tec ws-tec-espaco${mapa["␣"] ? " on" : ""}`} onMouseEnter={() => setDica(mapa["␣"] ? `${tx("Space")}: ${mapa["␣"].join(" · ")}` : "")}>{tx("Space")}</span></div>
+      <div className="ws-tec-dica">{dica || tx("Point at a key to see what it does")}</div>
+    </div>
+  );
+}
+
 export function Shortcuts({ close }: { close: () => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" || e.key === "?") { e.preventDefault(); close(); } };
@@ -85,9 +112,10 @@ export function Shortcuts({ close }: { close: () => void }) {
     return () => window.removeEventListener("keydown", k, true);
   }, [close]);
   return (
-    <div onClick={close} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", zIndex: 50, display: "grid", placeItems: "center" }}>
+    <div onClick={close} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", zIndex: 400, display: "grid", placeItems: "center" }}>
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ padding: 20, width: 860, maxWidth: "calc(100vw - 32px)", maxHeight: "86vh", overflow: "auto" }}>
         <h2 style={{ marginBottom: 12 }}>{tx("Keyboard shortcuts")}</h2>
+        <Teclado />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 24 }}>
           {KEYS.map(([g, list]) => (
             <div key={g}>
