@@ -113,7 +113,7 @@ fn t_sound(c: &Ctx, a: &Value) -> Result<Value> {
         let id = jsd(one, "id", "");
         let mut list = ja(&tw["audio"], "clips").to_vec();
         let Some(c) = list.iter_mut().find(|c| jsd(c, "id", "") == id) else { bail!("no sound clip with id {id}; hub_sound lists them") };
-        for k in ["gain", "mute", "at", "name", "from", "len", "speed"] {
+        for k in ["gain", "mute", "at", "name", "from", "len", "speed", "fadeIn", "fadeOut", "vol", "tipo", "fadeInCurva", "fadeOutCurva", "pan", "voz"] {
             if let Some(v) = one.get(k).filter(|v| !v.is_null()) {
                 c[k] = v.clone();
             }
@@ -161,11 +161,150 @@ fn t_sound(c: &Ctx, a: &Value) -> Result<Value> {
               "note": "sound = {levels: {layer: dB}, mute: [layer], solo: layer or clip id, removeMusic, duck: [{from, to, db}]}; clips = [{id, file, at, gain (dB), mute, name, from (s into the file), len (s of the file), speed (0.25..4), link (the video layer it belongs to)}]; clip={id, gain|mute|at|name|from|len|speed} changes one (apply=true rebuilds the mix at once). hub_sound_apply rebuilds the mix the preview and renders use."}))
 }
 
+/// FM: a clip's volume keys and fades as ffmpeg filters, applied after the trim and the speed (t = the clip's own
+/// playing second). The volume line goes straight between the keys in dB; before the first key and after the last it
+/// keeps their value. Empty when the clip has neither.
+/// FM: a line of volume keys ([{t, db}], straight between keys, held before the first and after the last) as an
+/// ffmpeg volume filter (",volume=..."); empty without keys. Used by each clip's line and by the master line.
+pub fn vol_keys_filter(keys: &[Value]) -> String {
+    // Levels are rounded to the 0.001 dB the filter is written with before the steps are taken, so the steps add up
+    // to exactly the last key's level however many keys there are.
+    let q = |d: f64| (d * 1000.0).round() / 1000.0;
+    let mut ks: Vec<(f64, f64)> = keys.iter().filter_map(|k| Some((jf(k, "t")?.max(0.0), q(jf(k, "db")?.clamp(-60.0, 12.0))))).collect();
+    ks.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    if ks.is_empty() {
+        return String::new();
+    }
+    // The line through the keys is the first value plus one clamped ramp per step (a jump for keys at the same
+    // time). FFmpeg's expression parser stops at about 90 terms, nested or added, so the ramps are split over
+    // several volume filters in a row: their dB add up, so the result is the same line for any number of keys.
+    let mut ramps: Vec<String> = vec![];
+    for w in ks.windows(2) {
+        let ((t0, d0), (t1, d1)) = (w[0], w[1]);
+        if (d1 - d0).abs() < 1e-9 {
+            continue;
+        }
+        ramps.push(if t1 - t0 < 1e-4 { format!("+({:.3})*gte(t,{t1:.4})", d1 - d0) } else { format!("+({:.3})*clip((t-{t0:.4})/{:.4},0,1)", d1 - d0, t1 - t0) });
+    }
+    let first = format!("{:.3}", ks[0].1);
+    if ramps.is_empty() {
+        return format!(",volume=volume='pow(10,({first})/20)':eval=frame");
+    }
+    ramps
+        .chunks(VOL_RAMPS_PER_FILTER)
+        .enumerate()
+        .map(|(i, ch)| format!(",volume=volume='pow(10,({}{})/20)':eval=frame", if i == 0 { first.as_str() } else { "0" }, ch.concat()))
+        .collect()
+}
+
+/// How many ramps one volume filter holds (FFmpeg rejects expressions of about 90 terms and more).
+const VOL_RAMPS_PER_FILTER: usize = 32;
+
+/// FM patch 23: "ready voice" on a speech clip (voz: {eq, porta, comp, deesser}, each on unless false): low cut and a
+/// little presence, a gate for the room noise between words, a gentle compressor and a de-esser, in that order.
+fn voz_pronta(cl: &Value) -> String {
+    let v = &cl["voz"];
+    if !v.is_object() || jb(v, "on") == Some(false) {
+        return String::new();
+    }
+    let liga = |k: &str| jb(v, k) != Some(false);
+    let mut o = String::new();
+    if liga("eq") {
+        o.push_str(",highpass=f=80,equalizer=f=250:t=q:w=1.2:g=-2,equalizer=f=3500:t=q:w=1:g=2.5");
+    }
+    if liga("porta") {
+        o.push_str(",agate=threshold=0.015:ratio=3:attack=3:release=150:range=0.1");
+    }
+    if liga("comp") {
+        o.push_str(",acompressor=threshold=0.1:ratio=3:attack=8:release=120:makeup=1.6");
+    }
+    if liga("deesser") {
+        o.push_str(",deesser=i=0.4:m=0.5:f=0.5");
+    }
+    o
+}
+
+/// FM patch 22: the shape of a fade (reta, potencia, s, exp, log) as ffmpeg's afade curve; nothing for the straight one.
+fn fade_curve(cl: &Value, k: &str) -> &'static str {
+    match jsd(cl, k, "") { "potencia" => ":curve=qsin", "s" => ":curve=hsin", "exp" => ":curve=exp", "log" => ":curve=log", _ => "" }
+}
+
+pub fn clip_envelope(cfg: &Config, file: &std::path::Path, cl: &Value) -> String {
+    let mut out = vol_keys_filter(&ja(cl, "vol"));
+    let fi = jfd(cl, "fadeIn", 0.0);
+    if fi > 0.005 {
+        out.push_str(&format!(",afade=t=in:d={fi:.3}{}", fade_curve(cl, "fadeInCurva")));
+    }
+    let fo = jfd(cl, "fadeOut", 0.0);
+    if fo > 0.005 {
+        let sp = jfd(cl, "speed", 1.0).max(0.05);
+        // The part of the file that really plays: the clip's length, but never more than the file has after `from`.
+        let avail = film::audio_len(cfg, file).map(|d| (d - jfd(cl, "from", 0.0)).max(0.0));
+        let len = match (jf(cl, "len"), avail) {
+            (Some(l), Some(a)) => Some(l.min(a)),
+            (l, a) => l.or(a),
+        };
+        if let Some(l) = len {
+            let d = l / sp;
+            out.push_str(&format!(",afade=t=out:st={:.3}:d={:.3}{}", (d - fo).max(0.0), fo.min(d), fade_curve(cl, "fadeOutCurva")));
+        }
+    }
+    out
+}
+
+/// FM: the kind of a sound clip (fala, musica, efeito, ambiente): its `tipo`, or what its name and file suggest
+/// (the same guess as the editor's Essential sound panel).
+pub fn grupo_do_clip(cl: &Value) -> String {
+    if let Some(t) = js(cl, "tipo").filter(|t| !t.is_empty()) {
+        return t.to_string();
+    }
+    let n = format!("{} {}", jsd(cl, "name", ""), jsd(cl, "file", "")).to_lowercase();
+    let fnum = n.split(|c: char| c == '/' || c == '\\' || c == ' ').any(|x| {
+        let b = x.trim_end_matches(".mp3").trim_end_matches(".wav");
+        b.len() > 1 && b.len() < x.len() && b.starts_with('f') && b[1..].chars().all(|c| c.is_ascii_digit())
+    });
+    let tem = |ks: &[&str]| ks.iter().any(|k| n.contains(k));
+    if fnum || tem(&["frase", "voz", "narra", "fala", "dialog", "voice"]) {
+        "fala".into()
+    } else if tem(&["trilha", "musica", "música", "music", "song"]) {
+        "musica".into()
+    } else if tem(&["ambien", "room", "chuva", "rain"]) {
+        "ambiente".into()
+    } else if tem(&["sfx", "whoosh", "pop", "ding", "click", "carimbo", "impact", "batida", "efeito"]) {
+        "efeito".into()
+    } else {
+        String::new()
+    }
+}
+
+/// FM track mixer: (is it heard, its group's level in dB) for a sound of group g; sound.grupos = {g: {db, mute, solo}}.
+fn grupo_nivel(s: &Value, g: &str) -> (bool, f64) {
+    let gs = &s["grupos"];
+    let algum_solo = gs.as_object().map(|o| o.values().any(|v| jb(v, "solo") == Some(true))).unwrap_or(false);
+    let me = &gs[g];
+    if jb(me, "mute") == Some(true) || (algum_solo && jb(me, "solo") != Some(true)) {
+        return (false, 0.0);
+    }
+    (true, jfd(me, "db", 0.0))
+}
+
+/// FM patch 24: left-right balance of a group strip plus the clip's own (-1 left .. 1 right) as a filter; nothing at 0.
+fn pan_filter(s: &Value, g: &str, own: f64) -> String {
+    let p = (jfd(&s["grupos"][g], "pan", 0.0) + own).clamp(-1.0, 1.0);
+    if p.abs() < 0.005 { String::new() } else { format!(",stereotools=balance_out={p:.3}") }
+}
+
 fn db_lin(db: f64) -> f64 {
     10f64.powf(db / 20.0)
 }
 
 pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
+    mix_to(cfg, c, f, None, None)
+}
+
+/// The mix as apply_sound makes it; FM patch 25: with `only` a group (fala, musica, efeito, ambiente) only that
+/// group's sounds go in, and with `out` it is written there (the film's mix.wav is not touched).
+fn mix_to(cfg: &Config, c: &Ctx, f: &Film, only: Option<&str>, out: Option<&Path>) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
     let info = film::info(cfg, f);
     let dur = jfd(&info, "dur", 10.0);
@@ -179,7 +318,7 @@ pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
     // Keep the untouched original once, as VideoHub does; a mix someone wrote since the last build is the
     // new original
     let orig = orig_of(&mix);
-    if mix.is_file() && !made_here(&mix) {
+    if out.is_none() && mix.is_file() && !made_here(&mix) {
         std::fs::copy(&mix, &orig)?;
     }
     let muted: Vec<String> = ja(s, "mute").iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect();
@@ -194,9 +333,18 @@ pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
         if muted.iter().any(|m| m == id) || (!solo.is_empty() && solo != id) || (kind == "music" && jb(s, "removeMusic") == Some(true)) {
             continue;
         }
+        // FM track mixer: stems follow their group (voice = fala, music = musica, sfx = efeito); the mix only the master
+        let gk = match kind { "voice" => "fala", "music" => "musica", "sfx" => "efeito", _ => "" };
+        let gl = if gk.is_empty() { (true, 0.0) } else { grupo_nivel(s, gk) };
+        if only.is_some_and(|o| o != gk) {
+            continue;
+        }
+        if !gl.0 {
+            continue;
+        }
         let file = if kind == "mix" && orig.is_file() { fwd(&orig) } else { jsd(l, "file", "").to_string() };
         args.extend(["-i".into(), file]);
-        let mut chain = format!("[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={:.4}", db_lin(jfd(&s["levels"], id, 0.0)));
+        let mut chain = format!("[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={:.4}{}", db_lin(jfd(&s["levels"], id, 0.0) + gl.1), if gk.is_empty() { String::new() } else { pan_filter(s, gk, 0.0) });
         if kind == "music" || (kind == "mix" && ls.len() == 1) {
             for d in ja(s, "duck") {
                 chain.push_str(&format!(",volume=enable='between(t,{:.3},{:.3})':volume={:.4}", jfd(d, "from", 0.0), jfd(d, "to", 0.0), db_lin(jfd(d, "db", -8.0))));
@@ -209,6 +357,13 @@ pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
     for cl in ja(&tw["audio"], "clips") {
         let p = f.dir.join(jsd(cl, "file", ""));
         if !p.is_file() || jb(cl, "mute") == Some(true) || (!solo.is_empty() && solo != jsd(cl, "id", "")) {
+            continue;
+        }
+        let gl = grupo_nivel(s, &grupo_do_clip(cl));
+        if only.is_some_and(|o| o != grupo_do_clip(cl)) {
+            continue;
+        }
+        if !gl.0 {
             continue;
         }
         // a video without a sound track has nothing to give the mix
@@ -234,7 +389,11 @@ pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
             pre.push_str(&format!("atempo={step:.4},"));
             sp /= step;
         }
-        g.push(format!("[{n}:a]{pre}aformat=sample_rates=48000:channel_layouts=stereo,volume={:.4},adelay={}:all=1[l{n}]", db_lin(jfd(cl, "gain", 0.0)), (jfd(cl, "at", 0.0) * 1000.0).round() as i64));
+        // FM: the clip's own volume line (vol: [{t: s from the clip start, db}]) and fades (fadeIn, fadeOut: s)
+        let env = clip_envelope(cfg, &p, cl);
+        let voz = voz_pronta(cl);
+        let pan = pan_filter(s, &grupo_do_clip(cl), jfd(cl, "pan", 0.0));
+        g.push(format!("[{n}:a]{pre}aformat=sample_rates=48000:channel_layouts=stereo{voz},volume={:.4}{env}{pan},adelay={}:all=1[l{n}]", db_lin(jfd(cl, "gain", 0.0) + gl.1), (jfd(cl, "at", 0.0) * 1000.0).round() as i64));
         labels.push(format!("[l{n}]"));
         n += 1;
     }
@@ -243,14 +402,72 @@ pub fn apply_sound(cfg: &Config, c: &Ctx, f: &Film) -> Result<Value> {
         g.push(format!("[{n}:a]anull[l{n}]"));
         labels.push(format!("[l{n}]"));
     }
-    g.push(format!("{}amix=inputs={}:normalize=0:duration=longest:dropout_transition=0,alimiter=limit=0.95,apad[out]", labels.concat(), labels.len()));
+    g.push(format!("{}amix=inputs={}:normalize=0:duration=longest:dropout_transition=0,volume={:.4}{},alimiter=limit=0.95,apad[out]", labels.concat(), labels.len(), db_lin(jfd(s, "geral", 0.0)), vol_keys_filter(&ja(s, "geralVol"))));
+    let mix = out.map(|o| o.to_path_buf()).unwrap_or(mix);
     std::fs::create_dir_all(mix.parent().unwrap())?;
     let tmp = mix.with_extension("tmp.wav");
     args.extend(["-filter_complex".into(), g.join(";"), "-map".into(), "[out]".into(), "-t".into(), format!("{dur:.3}"), "-c:a".into(), "pcm_s16le".into(), fwd(&tmp)]);
     proc::ffmpeg(&ff, &args, Some(&f.dir), 0.0, &proc::Rep::none(), "mix")?;
     std::fs::rename(&tmp, &mix)?;
+    if out.is_some() {
+        return Ok(json!({"file": fwd(&mix), "layers": n}));
+    }
     write_json(&made_of(&mix), &stamp(&mix))?;
     Ok(json!({"mix": fwd(&mix), "original": orig.is_file().then(|| fwd(&orig)), "layers": n, "note": "the preview and the next render use the rebuilt mix"}))
+}
+
+/// FM patch 25: loudness of a sound file: integrated LUFS, true peak, sample peak, range (ffmpeg loudnorm + volumedetect).
+fn mede_som(cfg: &Config, file: &Path) -> Result<Value> {
+    let ff = need_tool(cfg, "ffmpeg")?;
+    // two passes: volumedetect only takes 16-bit samples, so in front of loudnorm it would clip a float file's peaks
+    // before they are measured; the sample peak comes from astats, which reads the samples as they are
+    let err = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "loudnorm=print_format=json".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "loudness")?;
+    let picos = proc::ffmpeg(&ff, &["-i".into(), fwd(file), "-vn".into(), "-af".into(), "astats=measure_perchannel=none:measure_overall=Peak_level".into(), "-f".into(), "null".into(), "-".into()], None, 0.0, &proc::Rep::none(), "peak")?;
+    let j = err.rfind('{').and_then(|i| err[i..].find('}').map(|e| &err[i..=i + e])).ok_or_else(|| anyhow!("no loudness report"))?;
+    let v: Value = serde_json::from_str(j)?;
+    let num = |k: &str| v[k].as_str().and_then(|x| x.parse::<f64>().ok()).filter(|x| x.is_finite());
+    let pico = peak_level(&picos);
+    Ok(json!({"file": fwd(file), "lufs": num("input_i"), "true_peak": num("input_tp"), "lra": num("input_lra"), "peak": pico}))
+}
+
+/// The overall sample peak in dBFS from astats' log ("Peak level dB: 5.936"); above 0 for a float file that clips.
+fn peak_level(log: &str) -> Option<f64> {
+    log.rsplit("Peak level dB:").next().filter(|_| log.contains("Peak level dB:")).and_then(|x| x.trim().split_whitespace().next()).and_then(|x| x.parse::<f64>().ok()).filter(|x| x.is_finite())
+}
+
+fn t_sound_report(c: &Ctx, a: &Value) -> Result<Value> {
+    let f = film_of(c, a)?;
+    let alvo = jf(a, "target").unwrap_or(-14.0);
+    let file = js(a, "file").map(|p| { let p = Path::new(p); if p.is_absolute() { p.to_path_buf() } else { f.dir.join(p) } }).unwrap_or_else(|| f.dir.join("audio").join("mix.wav"));
+    if !file.is_file() {
+        bail!("no sound file to measure: {}", fwd(&file));
+    }
+    let main = mede_som(&c.cfg, &file)?;
+    let mut avisos: Vec<String> = vec![];
+    if let Some(l) = jf(&main, "lufs") {
+        if (l - alvo).abs() > 1.0 {
+            avisos.push(format!("loudness {l:.1} LUFS, target {alvo:.0}"));
+        }
+    }
+    if let Some(tp) = jf(&main, "true_peak") {
+        if tp > -1.0 {
+            avisos.push(format!("true peak {tp:.1} dBTP, above -1"));
+        }
+    }
+    let mut stems = json!({});
+    if jb(a, "stems") == Some(true) {
+        let tw = tweaks(&f);
+        // a kind gets a stem when a timeline clip or a sound layer of the film is of that kind
+        let (ls, _) = layers(c, &f);
+        let de_camada = |g: &str| ls.iter().any(|l| matches!((jsd(l, "kind", ""), g), ("voice", "fala") | ("music", "musica") | ("sfx", "efeito")));
+        let grupos: Vec<String> = ["fala", "musica", "efeito", "ambiente"].iter().map(|g| g.to_string()).filter(|g| de_camada(g) || ja(&tw["audio"], "clips").iter().any(|cl| &grupo_do_clip(cl) == g)).collect();
+        for g in grupos {
+            let out = f.dir.join("audio").join("stems").join(format!("{g}.wav"));
+            mix_to(&c.cfg, c, &f, Some(&g), Some(&out))?;
+            stems[g.as_str()] = mede_som(&c.cfg, &out)?;
+        }
+    }
+    Ok(json!({"mix": main, "target": alvo, "warnings": avisos, "stems": stems}))
 }
 
 fn t_sound_apply(c: &Ctx, a: &Value) -> Result<Value> {
@@ -574,7 +791,8 @@ const FO: (&str, &str, &str) = ("film", "string", "Film id; without it the share
 const FR: (&str, &str, &str) = ("film!", "string", "Film id");
 
 pub const TOOLS: &[Tool] = &[
-    Tool { name: "hub_sound", desc: "The film's sound: its layers (stems: voice, music, sfx, stems/*.wav; else its mix), the mixer settings and the sound clips on its timeline (each with id, file, at, gain dB, mute, name, dur), from tweaks.json. `set` merges mixer settings {levels: {layer: dB}, mute: [layer], solo: layer or clip id, removeMusic, duck: [{from, to, db}]}; `clip` changes one clip by id {id, gain, mute, at, name}; `clips` replaces the list. apply=true rebuilds the mix right after.", params: &[FR, ("set", "object", "Mixer settings to merge"), ("clip", "object", "One clip's changes: {id, gain, mute, at, name}"), ("clips", "array", "[{id, file, at, gain, mute, name}]"), ("apply", "boolean", "Rebuild the mix after the change")], long: false, app_only: false, run: t_sound },
+    Tool { name: "hub_sound", desc: "The film's sound: its layers (stems: voice, music, sfx, stems/*.wav; else its mix), the mixer settings and the sound clips on its timeline (each with id, file, at, gain dB, mute, name, dur), from tweaks.json. `set` merges mixer settings {levels: {layer: dB}, mute: [layer], solo: layer or clip id, removeMusic, duck: [{from, to, db}], grupos: {fala|musica|efeito|ambiente: {db, mute, solo, pan}}, geral: dB, geralVol: [{t, db}]}; `clip` changes one clip by id {id, gain, mute, at, name, tipo, vol: [{t, db}], fadeIn, fadeOut, fadeInCurva, fadeOutCurva (reta|potencia|s|exp|log), pan, voz: {on, eq, porta, comp, deesser}}; `clips` replaces the list. apply=true rebuilds the mix right after.", params: &[FR, ("set", "object", "Mixer settings to merge"), ("clip", "object", "One clip's changes: {id, gain, mute, at, name, tipo, vol, fades, pan, voz}"), ("clips", "array", "[{id, file, at, gain, mute, name}]"), ("apply", "boolean", "Rebuild the mix after the change")], long: false, app_only: false, run: t_sound },
+    Tool { name: "hub_sound_report", desc: "Loudness report of the film's sound (or of `file`, such as a render): integrated LUFS, true peak, sample peak, loudness range, with warnings against the target (-14 LUFS, true peak -1). stems=true also writes each kind of sound (fala, musica, efeito, ambiente) as audio/stems/<kind>.wav, measured too.", params: &[FR, ("file", "string", "A sound or video file (default audio/mix.wav)"), ("stems", "boolean", "Also write and measure the stems"), ("target", "number", "Target LUFS (default -14)")], long: false, app_only: false, run: t_sound_report },
     Tool { name: "hub_sound_apply", desc: "Rebuild audio/mix.wav from the sound layers, levels, mutes, ducking and clips (the original is kept once as <mix>.vhorig.wav). The preview and renders use the new mix.", params: &[FR], long: false, app_only: false, run: t_sound_apply },
     Tool { name: "hub_sound_clip", desc: "Put one sound on the film's timeline as its own clip, so the user can turn it up, down or off by itself in the app: sound=<library id> (whoosh, pop, ding... `library` lists them), or file= a file in the film folder (stays there) or anywhere (copied into vhaudio/). Add every effect, sting and music piece this way instead of mixing it into audio/mix.wav yourself. apply=true rebuilds the mix at once (else hub_sound_apply).", params: &[FR, ("sound", "string", "Library sound id"), ("file", "string", "Sound file (film folder or full path)"), ("at!", "number", "Second it starts"), ("gain", "number", "dB, 0 = as it is"), ("name", "string", "Label"), ("apply", "boolean", "Rebuild the mix now")], long: false, app_only: false, run: t_clip_add },
     Tool { name: "hub_2d", desc: "2D layers over the film (tweaks.json items2d): titles, labels, pictures, boxes, counters, arrows, lower thirds and library puppets, each with a time range, keyframes and an optional parent. The linnea2d.js hook draws them in the preview and in renders; install=true adds the hook to the page. `items` replaces the list; add_image copies a picture into vh2d/.", params: &[FR, ("items", "array", "The layers"), ("install", "boolean", "Add the hook to the page"), ("add_image", "string", "Picture to copy into vh2d/"), ("edits", "object", "The user's edits of elements the film draws through KE (or of plain text): {id: {dx, dy, scale, rot, opacity, hidden, t0, t1, text, color, size, keys}}"), ("markers", "array", "Replace the timeline markers: [{id, t (s), name, color: blue|green|yellow|orange|red|purple}]; the user sets them with M to point at moments")], long: false, app_only: false, run: t_2d },
@@ -585,3 +803,97 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_thumb_variant", desc: "Register an image made by the agent or another tool as a variant. It is copied into variants/ and shows up in the open editor at once.", params: &[FO, ("id!", "string", "Thumbnail id"), ("file!", "string", "Image path")], long: false, app_only: false, run: t_variant },
     Tool { name: "hub_thumb_note", desc: "A note on a variant (the user's change list), or with `note` an update of one (status, reply).", params: &[FO, ("id!", "string", "Thumbnail id"), ("variant", "string", "Variant file"), ("text", "string", "Note"), ("note", "string", "Note id to update"), ("status", "string", "open | fixed"), ("reply", "string", "Reply")], long: false, app_only: false, run: t_thumb_note },
 ];
+
+#[cfg(test)]
+mod mix_tests {
+    use super::*;
+
+    #[test]
+    fn volume_keys_become_one_filter() {
+        assert_eq!(vol_keys_filter(&[]), "");
+        let f = vol_keys_filter(&[json!({"t": 2.0, "db": -6.0}), json!({"t": 0.5, "db": 0.0})]);
+        // sorted by time: 0 dB until 0.5 s, a straight line to -6 dB at 2 s, held after
+        assert_eq!(f, ",volume=volume='pow(10,(0.000+(-6.000)*clip((t-0.5000)/1.5000,0,1))/20)':eval=frame");
+        // one key: a flat level; two keys at the same time: a jump
+        assert_eq!(vol_keys_filter(&[json!({"t": 1.0, "db": -3.0})]), ",volume=volume='pow(10,(-3.000)/20)':eval=frame");
+        assert!(vol_keys_filter(&[json!({"t": 1.0, "db": 0.0}), json!({"t": 1.0, "db": -9.0})]).contains("+(-9.000)*gte(t,1.0000)"));
+    }
+
+    /// Hundreds of keys never make an expression FFmpeg rejects: each volume filter holds a few ramps.
+    #[test]
+    fn many_volume_keys_stay_in_small_filters() {
+        let keys: Vec<Value> = (0..300).map(|i| json!({"t": i as f64 * 0.1, "db": if i % 2 == 0 { 0.0 } else { -6.0 }})).collect();
+        let f = vol_keys_filter(&keys);
+        let filtros: Vec<&str> = f.split(",volume=").skip(1).collect();
+        assert_eq!(filtros.len(), (299 + VOL_RAMPS_PER_FILTER - 1) / VOL_RAMPS_PER_FILTER);
+        for v in &filtros {
+            assert!(v.matches("clip(").count() <= VOL_RAMPS_PER_FILTER, "{v}");
+            assert!(!v.contains("if("), "{v}");
+        }
+    }
+
+    #[test]
+    fn volume_steps_end_on_the_last_key() {
+        // 1001 keys 0.01049 dB apart: each step rounded on its own would end near -2 dB instead of -1.510.
+        let keys: Vec<Value> = (0..1001).map(|i| json!({"t": i as f64 * 0.01, "db": -12.0 + i as f64 * 0.01049})).collect();
+        let f = vol_keys_filter(&keys);
+        let mut total = 0.0;
+        for v in f.split(",volume=").skip(1) {
+            let first: f64 = v.split("pow(10,(").nth(1).unwrap().split(['+', '/']).next().unwrap().parse().unwrap();
+            total += first;
+            for p in v.split("+(").skip(1) {
+                total += p.split(')').next().unwrap().parse::<f64>().unwrap();
+            }
+        }
+        assert!((total - (-12.0 + 1000.0 * 0.01049)).abs() < 1e-6, "{total}");
+    }
+
+    #[test]
+    fn peak_level_reads_astats() {
+        let log = "[Parsed_astats_0 @ 0x1] Overall\n[Parsed_astats_0 @ 0x1] Peak level dB: 5.936080\n";
+        assert_eq!(peak_level(log), Some(5.93608));
+        assert_eq!(peak_level("no numbers here"), None);
+    }
+
+    #[test]
+    fn fade_curves_map_to_afade() {
+        assert_eq!(fade_curve(&json!({}), "fadeInCurva"), "");
+        assert_eq!(fade_curve(&json!({"fadeInCurva": "potencia"}), "fadeInCurva"), ":curve=qsin");
+        assert_eq!(fade_curve(&json!({"fadeOutCurva": "s"}), "fadeOutCurva"), ":curve=hsin");
+        assert_eq!(fade_curve(&json!({"fadeOutCurva": "nonsense"}), "fadeOutCurva"), "");
+    }
+
+    #[test]
+    fn clips_fall_into_kinds() {
+        assert_eq!(grupo_do_clip(&json!({"file": "vhaudio/f3.mp3"})), "fala");
+        assert_eq!(grupo_do_clip(&json!({"file": "vhaudio/trilha.wav", "name": "Music and beats"})), "musica");
+        assert_eq!(grupo_do_clip(&json!({"file": "vhaudio/trilha.wav", "tipo": "efeito"})), "efeito");
+    }
+
+    #[test]
+    fn group_mute_solo_and_pan() {
+        let s = json!({"grupos": {"musica": {"db": -3.0, "pan": -1.0}, "fala": {"mute": true}}});
+        assert_eq!(grupo_nivel(&s, "musica"), (true, -3.0));
+        assert!(!grupo_nivel(&s, "fala").0);
+        let solo = json!({"grupos": {"efeito": {"solo": true}}});
+        assert!(!grupo_nivel(&solo, "musica").0);
+        assert!(grupo_nivel(&solo, "efeito").0);
+        assert_eq!(pan_filter(&s, "fala", 0.0), "");
+        assert_eq!(pan_filter(&s, "musica", 0.0), ",stereotools=balance_out=-1.000");
+        // the clip's own pan adds to its group's, held inside -1..1
+        assert_eq!(pan_filter(&s, "musica", -0.5), ",stereotools=balance_out=-1.000");
+        assert_eq!(pan_filter(&s, "musica", 1.5), ",stereotools=balance_out=0.500");
+    }
+
+    #[test]
+    fn voice_chain_parts_turn_off() {
+        assert_eq!(voz_pronta(&json!({})), "");
+        assert_eq!(voz_pronta(&json!({"voz": {"on": false}})), "");
+        let all = voz_pronta(&json!({"voz": {"on": true}}));
+        for f in ["highpass", "agate", "acompressor", "deesser"] {
+            assert!(all.contains(f), "{f} missing in {all}");
+        }
+        let no_gate = voz_pronta(&json!({"voz": {"on": true, "porta": false}}));
+        assert!(!no_gate.contains("agate") && no_gate.contains("deesser"), "{no_gate}");
+    }
+}
