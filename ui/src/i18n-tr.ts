@@ -338,7 +338,6 @@ export const TR: Record<string, string> = {
   "Still there": "Hâlâ var",
   "Done": "Tamam",
   "Won't fix": "Yapılmayacak",
-  "Example film": "Örnek film",
   "New film": "Yeni film",
   "Title": "Başlık",
   "Create": "Oluştur",

@@ -338,7 +338,6 @@ export const PT: Record<string, string> = {
   "Still there": "Ainda lá",
   "Done": "Feito",
   "Won't fix": "Não corrigir",
-  "Example film": "Filme de exemplo",
   "New film": "Filme novo",
   "Title": "Título",
   "Create": "Criar",

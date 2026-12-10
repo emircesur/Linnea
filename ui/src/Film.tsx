@@ -103,7 +103,6 @@ export function Films({ act, open, say }: { act: Activity; open: (id: string) =>
         <div className="page-head">
           <h1>{tx("Films")}</h1>
           <span className="grow" />
-          <button className="btn ghost" onClick={() => make({ title: "Hello, Linnea", example: "hello-film" })}>{tx("Example film")}</button>
         </div>
         <div className="card" style={{ padding: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "1fr auto auto auto", gap: 12, alignItems: "end" }}>
           <div className="field"><label>{tx("New film")}</label><input className="input" placeholder={tx("Title")} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && title && len >= 0.5 && make({ title, width: formats[fmt][1], height: formats[fmt][2], dur: len })} /></div>

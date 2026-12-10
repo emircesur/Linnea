@@ -786,7 +786,6 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
 
 pub fn new_film(cfg: &Config, a: &Value) -> Result<Value> {
     let title = jsd(a, "title", "New film").to_string();
-    let example = jsd(a, "example", "");
     let root = films_dir(cfg);
     std::fs::create_dir_all(&root)?;
     let base = slug(&title);
@@ -808,49 +807,22 @@ pub fn new_film(cfg: &Config, a: &Value) -> Result<Value> {
     }
     // even sizes: H.264 with yuv420p cannot encode an odd width or height
     let (w, h) = ((w as u32) & !1, (h as u32) & !1);
-    if !example.is_empty() {
-        if example.contains(['/', '\\']) || example.contains("..") {
-            bail!("no example '{example}'");
-        }
-        let src = library_dir().join("film-examples").join(example);
-        if !src.is_dir() {
-            bail!("no example '{example}'");
-        }
-        copy_dir(&src, &dir)?;
-        // the engine that makes every element editable, and what the app needs to know about the film
-        crate::layers::copy_if_changed(&library_dir().join("film-hooks").join("linnea2d.js"), &dir.join("linnea2d.js"))?;
-        let ex = read_json_or(&src.join("example.json"), json!({}));
-        let (ew, eh, efps, edur) = (jfd(&ex, "width", 1080.0), jfd(&ex, "height", 1920.0), jfd(&ex, "fps", 30.0), jfd(&ex, "dur", 10.0));
-        let pj = json!({"title": title, "status": "in-progress", "live": {"page": "index.html", "fps": efps, "dur": edur, "width": ew, "height": eh}, "render": {"env": {"DUR": format!("{edur}")}}});
-        write_json(&dir.join(".videohub").join("project.json"), &pj)?;
-        let _ = std::fs::remove_file(dir.join("example.json"));
-    } else {
-        copy_dir(&library_dir().join("film-template"), &dir)?;
-        // the title lands in an HTML <title>, a // comment and a '...' string: each wants its own escaping
-        let one_line: String = title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-        let html_title = one_line.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-        let js_title = one_line.replace('\\', "\\\\").replace('\'', "\\'").replace("</", "<\\/");
-        for (file, t) in [("index.html", &html_title), ("film.js", &js_title)] {
-            let p = dir.join(file);
-            let s = std::fs::read_to_string(&p)?.replace("__W__", &w.to_string()).replace("__H__", &h.to_string()).replace("__DUR__", &format!("{dur}")).replace("__FPS__", &format!("{fps}")).replace("__TITLE__", t);
-            std::fs::write(&p, s)?;
-        }
-        // the linnea2d.js hook reads tweaks.json; a missing one shows up as a load error in checks
-        write_json(&dir.join("tweaks.json"), &json!({}))?;
-        let pj = json!({"title": title, "status": "in-progress", "live": {"page": "index.html", "fps": fps, "dur": dur, "width": w, "height": h}, "render": {"env": {"DUR": format!("{dur}")}}});
-        write_json(&dir.join(".videohub").join("project.json"), &pj)?;
+    copy_dir(&library_dir().join("film-template"), &dir)?;
+    // the title lands in an HTML <title>, a // comment and a '...' string: each wants its own escaping
+    let one_line: String = title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let html_title = one_line.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let js_title = one_line.replace('\\', "\\\\").replace('\'', "\\'").replace("</", "<\\/");
+    for (file, t) in [("index.html", &html_title), ("film.js", &js_title)] {
+        let p = dir.join(file);
+        let s = std::fs::read_to_string(&p)?.replace("__W__", &w.to_string()).replace("__H__", &h.to_string()).replace("__DUR__", &format!("{dur}")).replace("__FPS__", &format!("{fps}")).replace("__TITLE__", t);
+        std::fs::write(&p, s)?;
     }
+    // the linnea2d.js hook reads tweaks.json; a missing one shows up as a load error in checks
+    write_json(&dir.join("tweaks.json"), &json!({}))?;
+    let pj = json!({"title": title, "status": "in-progress", "live": {"page": "index.html", "fps": fps, "dur": dur, "width": w, "height": h}, "render": {"env": {"DUR": format!("{dur}")}}});
+    write_json(&dir.join(".videohub").join("project.json"), &pj)?;
     let films = scan(cfg);
     let f = films.into_iter().find(|f| f.dir == dir).ok_or_else(|| anyhow!("the new film was not found after creating it"))?;
-    // an example's puppets come from the library, linked like any film's (so library updates reach them)
-    if !example.is_empty() {
-        let tw = read_json_or(&dir.join("tweaks.json"), json!({}));
-        for name in tw["puppets"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() {
-            if let Err(e) = crate::puppets::link_into(cfg, &f.id, &name) {
-                eprintln!("example puppet {name}: {e}");
-            }
-        }
-    }
     Ok(json!({"film": f.id, "dir": fwd(&f.dir), "files": ["index.html", "film.js"], "next": "edit film.js (window.renderOut(t) draws second t): replace the starter's three placeholder scenes with the film's own and delete every placeholder element you do not use (hub_live lists leftovers under checks.leftovers); draw every visible thing inside its own el() with an English id and label (anything outside el() is missing from the app's Layers panel), then hub_live to check it (it lists drawings outside el() under checks.not_editable) and show it to the user"}))
 }
 
@@ -1499,7 +1471,7 @@ const F: (&str, &str, &str) = ("film!", "string", "Film id, title or folder (see
 pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_workspace", desc: "Where this PC keeps its video work: the workspace, the films folder (make every new film there, one folder per film) and the outputs folder (finished renders; never write there).", params: &[], long: false, app_only: false, run: t_workspace },
     Tool { name: "hub_films", desc: "List the films: title, size, length, open notes, versions.", params: &[], long: false, app_only: false, run: t_films },
-    Tool { name: "hub_new_film", desc: "Start a new film written as code from the template: index.html with a fixed-size canvas and film.js where window.renderOut(t) draws second t. Default 1080x1920, 30 fps, 10 s. example=hello-film starts from Linnea's example film instead (every element editable, with puppets and a layer).", params: &[("title!", "string", "Film title"), ("width", "number", "Width px"), ("height", "number", "Height px"), ("fps", "number", "Frames per second"), ("dur", "number", "Length in seconds"), ("example", "string", "hello-film")], long: false, app_only: false, run: t_new },
+    Tool { name: "hub_new_film", desc: "Start a new film written as code from the template: index.html with a fixed-size canvas and film.js where window.renderOut(t) draws second t. Default 1080x1920, 30 fps, 10 s.", params: &[("title!", "string", "Film title"), ("width", "number", "Width px"), ("height", "number", "Height px"), ("fps", "number", "Frames per second"), ("dur", "number", "Length in seconds")], long: false, app_only: false, run: t_new },
     Tool { name: "hub_project", desc: "A film's contract as Linnea reads it (page, size, fps, length, sound, words, scenes, chunks), its versions and note counts. `set` merges into .videohub/project.json (title, status, live {page, fps, dur, width, height, audio}, render {env {DUR}, mux, workers}, transcript {file, offset}).", params: &[F, ("set", "object", "Keys to merge")], long: false, app_only: false, run: t_project },
     Tool { name: "hub_live", desc: "Open the film in Linnea's live preview WITHOUT RENDERING: it plays from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. First it loads the page headless and reports problems: READY never set, renderOut missing or throwing, console errors, the canvas size. Call it as soon as a new film (or a big change) plays, then stop and wait for the user's notes. It also lists anything drawn outside el() / KE (checks.not_editable): such drawings are not in the Layers panel, so fix them before stopping.", params: &[F, ("t", "number", "Second to show")], long: false, app_only: false, run: t_live },
     Tool { name: "hub_anim", desc: "The film's last recorded version (or a stretch of it) as an animated GIF, WebP or PNG (APNG), or a sequence of PNG pictures, into the film's exports/ folder. For posts and WhatsApp. Needs one recorded version.", params: &[F, ("format", "string", "gif (default) | webp | apng | png-seq"), ("from", "number", "Start second, default 0"), ("to", "number", "End second, default the end"), ("fps", "number", "Pictures per second, default 12 (GIF) or 15"), ("width", "number", "Width in pixels, default 480"), ("quality", "number", "WebP quality 1..100, default 75")], long: true, app_only: false, run: t_anim },
