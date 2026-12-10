@@ -1130,12 +1130,12 @@ void main() {
     const P = CanvasRenderingContext2D.prototype, ft = P.fillText, st = P.strokeText;
     const main = c => c === target();
     // text drawn by the film's code, animated part by part (letters, words) like the text layers. The
-    // element's own `split` wins; else edits['ws:caption'].split for the words the narration says (window.TEMPOS of
+    // element's own `split` wins; else edits['ws:caption'].split for the words the narration says (window.TIMINGS of
     // films made with the film template). Its clock starts at the element's t0, or when the word is said (base 'word'), or when its
     // phrase starts (base 'phrase'). A word the phrase on screen does not say is drawn as it is.
     const norm = s => String(s).toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
     function voiceOf(text) {
-      const T = window.TEMPOS, list = Array.isArray(T) ? T : T && typeof T === 'object' ? Object.values(T) : null;
+      const T = window.TIMINGS, list = Array.isArray(T) ? T : T && typeof T === 'object' ? Object.values(T) : null;
       if (!list) return null;
       let fr = null;
       for (const f of list) if (f && f.words && f.start !== undefined && f.start <= curT + 1e-6 && (!fr || f.start > fr.start)) fr = f;

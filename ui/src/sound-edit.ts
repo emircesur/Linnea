@@ -43,9 +43,9 @@ export function fitToBeats(c: Json, beats: number[], DUR: number): { clips: Json
   const B = beats.filter((b) => b >= from - 1e-3 && b <= len + 1e-3);
   if (need <= 0.5 || B.length < 9) return { clips: [c], times: 0, error: "beats" };
   const fade = (l: number) => r2(Math.min(1.5, l / 4));
-  const antesDe = (lim: number, list: number[]) => { let b = list[0]; for (const x of list) if (x <= lim + 1e-3) b = x; return b; };
+  const lastAtOrBefore = (lim: number, list: number[]) => { let b = list[0]; for (const x of list) if (x <= lim + 1e-3) b = x; return b; };
   if (len - from >= need) {
-    const end = antesDe(from + need, B), l = r2(end - from);
+    const end = lastAtOrBefore(from + need, B), l = r2(end - from);
     return { clips: [{ ...c, len: l, fadeOut: fade(l) }], times: 0 };
   }
   // the repeated part: from the first bar line after the first beat to the last whole bar

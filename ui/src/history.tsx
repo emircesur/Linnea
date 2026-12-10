@@ -8,7 +8,7 @@ import type { Reg } from "./Elements";
 type Json = any;
 export type State = { edits: Json; items: Json[] };
 
-const CAMPOS: [string[], string][] = [
+const FIELDS: [string[], string][] = [
   [["dx", "dy", "x", "y"], "position"],
   [["scale", "w", "h", "size"], "size"],
   [["rot"], "turn"],
@@ -23,7 +23,7 @@ const equal = (a: Json, b: Json) => JSON.stringify(a) === JSON.stringify(b);
 function whatChanged(a: Json = {}, b: Json = {}) {
   const ks = new Set([...Object.keys(a || {}), ...Object.keys(b || {})].filter((k) => !equal(a?.[k], b?.[k])));
   const names: string[] = [];
-  for (const [cs, n] of CAMPOS) if (cs.some((c) => ks.has(c))) { names.push(tx(n)); cs.forEach((c) => ks.delete(c)); }
+  for (const [cs, n] of FIELDS) if (cs.some((c) => ks.has(c))) { names.push(tx(n)); cs.forEach((c) => ks.delete(c)); }
   if (ks.size) names.push(tx("other settings"));
   return names.join(", ");
 }

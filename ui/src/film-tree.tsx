@@ -14,7 +14,7 @@ export function TreeFilm({ scenes, reg, items, clips, markers, t, seek, pickEl, 
   scenes: Json[]; reg: Reg[]; items: Json[]; clips: Json[]; markers: Json[]; t: number; seek: (t: number) => void;
   pickEl: (id: string, t0: number, t1: number) => void; pickLayer: (id: string, t0: number) => void; selEl: string; chosen: string[];
 }) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ scenes: true, layers: true, sons: true, flags: false });
+  const [open, setOpen] = useState<Record<string, boolean>>({ scenes: true, layers: true, soundList: true, flags: false });
   const [q, setQ] = useState("");
   const turn = (k: string) => setOpen({ ...open, [k]: !open[k] });
   const fits = (s: string) => !q || s.toLowerCase().includes(q.toLowerCase());
@@ -34,7 +34,7 @@ export function TreeFilm({ scenes, reg, items, clips, markers, t, seek, pickEl, 
   const withoutScene = els.filter((r) => !scenes.some((s) => (r.t0 ?? 0) >= s.t0 - 0.01 && (r.t0 ?? 0) < s.t1));
   const root = items.filter((x) => !x.parent && fits(x.label || x.text || x.kind));
   const kids = (id: string) => items.filter((x) => x.parent === id);
-  const sons = clips.filter((c) => fits(c.name || c.file || ""));
+  const soundList = clips.filter((c) => fits(c.name || c.file || ""));
   const now = (r: Json) => t >= (r.t0 ?? 0) && t < (r.t1 ?? Infinity);
   return (
     <div className="ws-tree">
@@ -61,9 +61,9 @@ export function TreeFilm({ scenes, reg, items, clips, markers, t, seek, pickEl, 
           </div>
         ))}
       </Group>
-      <Group k="sons" name={tx("Sounds")} n={clips.length}>
+      <Group k="soundList" name={tx("Sounds")} n={clips.length}>
         {[...KINDS, ["", "Other sounds", "#8a93a6"] as const].map(([tp, name, color]) => {
-          const cs = sons.filter((c) => kindOf(c) === tp);
+          const cs = soundList.filter((c) => kindOf(c) === tp);
           return cs.length ? <div key={tp}>
             <Line name={`${tx(name)} (${cs.length})`} color={color} onClick={() => seek((cs[0].at || 0) + 0.01)} />
             {cs.map((c, i) => <Line key={c.id || i} level={1} name={c.name || c.file} startT={c.at || 0} on={t >= (c.at || 0) && t < (c.at || 0) + (c.dur || 0)} onClick={() => seek((c.at || 0) + 0.01)} />)}

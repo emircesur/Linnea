@@ -11,7 +11,7 @@ import { CurveEditor, CurveIcon, curveName } from "./Curve";
 import { curve } from "./Motion";
 import { Json, tool } from "./api";
 import { dropOnFrame } from "./Layers";
-import { valorEm, curveOfValue } from "./motion-editor";
+import { valueAt, curveOfValue } from "./motion-editor";
 import { snapFit, LinesSnap } from "./frame-handles";
 import type { GuideLines } from "./frame-handles";
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical } from "lucide-react";
@@ -177,7 +177,7 @@ function upsertKey(e: Json, t: number, p: Json) {
   const old = (e.keys || []).find((k: Json) => Math.abs(k.t - t) <= 0.02) || { t: r2(t), ease: "inOut" };
   // a new key takes the values the element has at this second (before: the plain offset, so it jumped)
   const r3 = (x: number) => Math.round(x * 1000) / 1000;
-  const here = { dx: r2(valorEm(e, "dx", t)), dy: r2(valorEm(e, "dy", t)), scale: r3(valorEm(e, "scale", t)), rot: r2(valorEm(e, "rot", t)), opacity: r3(valorEm(e, "opacity", t)) };
+  const here = { dx: r2(valueAt(e, "dx", t)), dy: r2(valueAt(e, "dy", t)), scale: r3(valueAt(e, "scale", t)), rot: r2(valueAt(e, "rot", t)), opacity: r3(valueAt(e, "opacity", t)) };
   return [...keys, { ...here, ...old, ...p }].sort((a: Json, b: Json) => a.t - b.t);
 }
 
@@ -205,7 +205,7 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, snap
     const [x0, y0] = [ev.clientX, ev.clientY];
     const e = E.edits[b.id] || {};
     const anim = !!e.keys?.length;
-    const cur = (k: "dx" | "dy" | "scale" | "rot") => (anim ? valorEm(e, k, t) : e[k] ?? (k === "scale" ? 1 : 0));
+    const cur = (k: "dx" | "dy" | "scale" | "rot") => (anim ? valueAt(e, k, t) : e[k] ?? (k === "scale" ? 1 : 0));
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     const ang = (m: { clientX: number; clientY: number }) => (Math.atan2((m.clientY - r.top) * f - cy, (m.clientX - r.left) * f - cx) * 180) / Math.PI;
     const a0 = ang(ev);
@@ -304,7 +304,7 @@ export function ElementOverlay({ boxes, E, sel, setSel, t, W, H, L, onMenu, snap
         if (!b || b.px == null || b.py == null || editing) return null;
         const e = E.edits[sel] || {};
         const an = !!e.keys?.length;
-        const x = b.px + (an ? valorEm(e, "dx", t) : e.dx || 0), y = b.py + (an ? valorEm(e, "dy", t) : e.dy || 0);
+        const x = b.px + (an ? valueAt(e, "dx", t) : e.dx || 0), y = b.py + (an ? valueAt(e, "dy", t) : e.dy || 0);
         const r = hs * 0.7;
         return (
           <div className="ws-anchor" title={tx("Anchor point: drag it; the element turns and grows about it")} onPointerDown={(ev) => start(ev, b, "anchor")}
@@ -355,9 +355,9 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, all, boxOf
   };
   const nf = (k: string, label: string, step: number, def: number, extra: Json = {}) => {
     const animate = animatable.includes(k);
-    const valor = animate && keyList.length ? (here ? here[k] ?? def : e[k] ?? def) : e[k] ?? def;
+    const fieldValue = animate && keyList.length ? (here ? here[k] ?? def : e[k] ?? def) : e[k] ?? def;
     return (
-      <NumField key={k} label={label} value={valor} step={step} {...extra}
+      <NumField key={k} label={label} value={fieldValue} step={step} {...extra}
         onChange={(v) => animate && keyList.length ? E.set(id, { keys: upsertKey(e, t, { [k]: v === undefined ? def : r2(v) }) }) : E.set(id, { [k]: v === undefined || v === def ? undefined : r2(v) })}
         {...(animate ? { keyState: here ? "on" : keyList.length ? "anim" : "", onKey: () => (here ? removeKey() : keyHere()),
           onPrev: keyBefore && seek ? () => seek(keyBefore.t) : undefined, onNext: after && seek ? () => seek(after.t) : undefined } : {})} />
@@ -384,7 +384,7 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, all, boxOf
           {nf("opacity", tx("Opacity"), 0.05, 1, { min: 0, max: 1, wide: true })}
         </div>
         {/* the keys in time, beside the values */}
-        <MiniKeyList e={e} t={t} a={t1 > t0 ? t0 : 0} b={t1 > t0 ? t1 : Math.max(t + 2, 2)} seek={seek} setKeys={(keys) => (keys ? E.set(id, { keys }) : (() => { const u = keyList[0] || {}; E.set(id, { keys: undefined, ...Object.fromEntries(animatable.map((k) => [k, u[k] === undefined || u[k] === (k === "scale" || k === "opacity" ? 1 : 0) ? undefined : u[k]])) }); })())} novaEm={(x) => upsertKey(e, x, {})} />
+        <MiniKeyList e={e} t={t} a={t1 > t0 ? t0 : 0} b={t1 > t0 ? t1 : Math.max(t + 2, 2)} seek={seek} setKeys={(keys) => (keys ? E.set(id, { keys }) : (() => { const u = keyList[0] || {}; E.set(id, { keys: undefined, ...Object.fromEntries(animatable.map((k) => [k, u[k] === undefined || u[k] === (k === "scale" || k === "opacity" ? 1 : 0) ? undefined : u[k]])) }); })())} onAddAt={(x) => upsertKey(e, x, {})} />
       </Section>
       {/* place and size first, then the look, then the motion */}
       {textual && (
@@ -435,8 +435,8 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, all, boxOf
               const ddx = k === "e" ? -box.x : k === "cx" ? W / 2 - (box.x + box.w / 2) : k === "d" ? W - (box.x + box.w) : 0;
               const ddy = k === "c" ? -box.y : k === "cy" ? H / 2 - (box.y + box.h / 2) : k === "b" ? H - (box.y + box.h) : 0;
               const anim = !!e.keys?.length, p: Json = {};
-              if (ddx) p.dx = Math.round((anim ? valorEm(e, "dx", t) : e.dx || 0) + ddx);
-              if (ddy) p.dy = Math.round((anim ? valorEm(e, "dy", t) : e.dy || 0) + ddy);
+              if (ddx) p.dx = Math.round((anim ? valueAt(e, "dx", t) : e.dx || 0) + ddx);
+              if (ddy) p.dy = Math.round((anim ? valueAt(e, "dy", t) : e.dy || 0) + ddy);
               if (Object.keys(p).length) E.set(id, anim ? { keys: upsertKey(e, t, p) } : p);
             }}><I /></button>
           ))}
@@ -464,11 +464,11 @@ export function ElementPanel({ id, box, reg, E, t, close, seek, W, H, all, boxOf
             if (e.parent && !e.pbase && !e.keys?.length) {
               // an old child (made before pbase): the offset it took from the old parent is put back
               const pe = E.edits[e.parent];
-              if (pe) { p.dx = Math.round((e.dx || 0) + (valorEm(pe, "dx", t) || 0)) || undefined; p.dy = Math.round((e.dy || 0) + (valorEm(pe, "dy", t) || 0)) || undefined; }
+              if (pe) { p.dx = Math.round((e.dx || 0) + (valueAt(pe, "dx", t) || 0)) || undefined; p.dy = Math.round((e.dy || 0) + (valueAt(pe, "dy", t) || 0)) || undefined; }
             }
             if (fresh) {
               const pe = E.edits[fresh] || {};
-              const v = { dx: valorEm(pe, "dx", t) || 0, dy: valorEm(pe, "dy", t) || 0, rot: valorEm(pe, "rot", t) || 0, scale: valorEm(pe, "scale", t) || 1 };
+              const v = { dx: valueAt(pe, "dx", t) || 0, dy: valueAt(pe, "dy", t) || 0, rot: valueAt(pe, "rot", t) || 0, scale: valueAt(pe, "scale", t) || 1 };
               p.pbase = v;
               const bx = boxOf?.(fresh) as (Box & { px?: number; py?: number }) | undefined;
               if (bx) p.ppiv = bx.px != null && bx.py != null ? [bx.px, bx.py] : [Math.round(bx.x + bx.w / 2 - v.dx), Math.round(bx.y + bx.h / 2 - v.dy)];

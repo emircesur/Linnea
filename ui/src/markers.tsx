@@ -8,11 +8,11 @@ import { useState } from "react";
 import { Bookmark, BookmarkPlus, Copy, ListOrdered, Trash2 } from "lucide-react";
 import { Json } from "./api";
 
-export const CORES_MARC: Record<string, string> = { blue: "#4c8dff", green: "#3fcf8e", yellow: "#f5c84a", orange: "#f08c3a", red: "#e5484d", purple: "#b48cff" };
+export const MARKER_COLOR_NAMES: Record<string, string> = { blue: "#4c8dff", green: "#3fcf8e", yellow: "#f5c84a", orange: "#f08c3a", red: "#e5484d", purple: "#b48cff" };
 const NAMES_COLOR: Record<string, string> = { blue: "Blue", green: "Green", yellow: "Yellow", orange: "Orange", red: "Red", purple: "Purple" };
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 export const newMarker = (t: number, extra: Json = {}): Json => ({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: r3(t), color: extra.kind === "chapter" ? "purple" : "blue", ...extra });
-export const anterior = (ms: Json[], t: number) => [...ms].reverse().find((m) => m.t < t - 0.01) || ms[ms.length - 1];
+export const markerBefore = (ms: Json[], t: number) => [...ms].reverse().find((m) => m.t < t - 0.01) || ms[ms.length - 1];
 export function timeText(t: number, fps = 30) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60), f = Math.round((t - Math.floor(t)) * fps);
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}:${String(Math.min(f, fps - 1)).padStart(2, "0")}`;
@@ -23,20 +23,20 @@ export function PanelMarkers({ markers, setMarkers, t, fps, seek, range, dur, sa
   const [open, setOpen] = useState("");
   const modify = (id: string, p: Json) => setMarkers(markers.map((m) => (m.id === id ? Object.fromEntries(Object.entries({ ...m, ...p }).filter(([, v]) => v !== undefined && v !== "")) : m)));
   const list = markers.filter((m) => !filter || (filter === "chapter" ? m.kind === "chapter" : filter === "range" ? !!m.dur : m.color === filter));
-  const poe = (m: Json) => { setMarkers([...markers.filter((x) => Math.abs(x.t - m.t) > 0.01 || x.kind !== m.kind), m]); setOpen(m.id); };
+  const putMarker = (m: Json) => { setMarkers([...markers.filter((x) => Math.abs(x.t - m.t) > 0.01 || x.kind !== m.kind), m]); setOpen(m.id); };
   return (
     <div className="ws-marc">
       <div className="ws-marc-actions">
-        <button className="btn sm" title={tx("A marker at the playhead (M)")} onClick={() => poe(newMarker(t))}><BookmarkPlus />{tx("Marker")}</button>
-        <button className="btn sm" disabled={!range} title={range ? tx("A marker over the selected range") : tx("Select a range on the timeline first (Shift+drag on the ruler)")} onClick={() => range && poe(newMarker(range[0], { dur: r3(range[1] - range[0]) }))}><BookmarkPlus />{tx("Range")}</button>
-        <button className="btn sm" title={tx("A chapter at the playhead (for the YouTube chapters)")} onClick={() => poe(newMarker(t, { kind: "chapter", name: tx("Chapter {0}", markers.filter((m) => m.kind === "chapter").length + 1) }))}><ListOrdered />{tx("Chapter")}</button>
+        <button className="btn sm" title={tx("A marker at the playhead (M)")} onClick={() => putMarker(newMarker(t))}><BookmarkPlus />{tx("Marker")}</button>
+        <button className="btn sm" disabled={!range} title={range ? tx("A marker over the selected range") : tx("Select a range on the timeline first (Shift+drag on the ruler)")} onClick={() => range && putMarker(newMarker(range[0], { dur: r3(range[1] - range[0]) }))}><BookmarkPlus />{tx("Range")}</button>
+        <button className="btn sm" title={tx("A chapter at the playhead (for the YouTube chapters)")} onClick={() => putMarker(newMarker(t, { kind: "chapter", name: tx("Chapter {0}", markers.filter((m) => m.kind === "chapter").length + 1) }))}><ListOrdered />{tx("Chapter")}</button>
       </div>
       <div className="ws-marc-filter">
         <select className="select" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">{tx("All ({0})", markers.length)}</option>
           <option value="chapter">{tx("Chapters")}</option>
           <option value="range">{tx("Ranges")}</option>
-          {Object.keys(CORES_MARC).map((c) => <option key={c} value={c}>{tx(NAMES_COLOR[c])}</option>)}
+          {Object.keys(MARKER_COLOR_NAMES).map((c) => <option key={c} value={c}>{tx(NAMES_COLOR[c])}</option>)}
         </select>
         <span className="muted" style={{ fontSize: 11 }}>{tx("Shift+M next · Ctrl+Shift+M before")}</span>
       </div>
@@ -47,8 +47,8 @@ export function PanelMarkers({ markers, setMarkers, t, fps, seek, range, dur, sa
         return (
           <div key={m.id} className={`ws-marc-i${inside ? " here" : ""}`}>
             <div className="ws-marc-l">
-              <button className="ws-marc-color" style={{ background: CORES_MARC[m.color] || CORES_MARC.blue }} title={tx("Colour: click for the next")}
-                onClick={() => { const cs = Object.keys(CORES_MARC); modify(m.id, { color: cs[(cs.indexOf(m.color) + 1) % cs.length] }); }}>{m.kind === "chapter" ? <ListOrdered size={10} /> : <Bookmark size={10} />}</button>
+              <button className="ws-marc-color" style={{ background: MARKER_COLOR_NAMES[m.color] || MARKER_COLOR_NAMES.blue }} title={tx("Colour: click for the next")}
+                onClick={() => { const cs = Object.keys(MARKER_COLOR_NAMES); modify(m.id, { color: cs[(cs.indexOf(m.color) + 1) % cs.length] }); }}>{m.kind === "chapter" ? <ListOrdered size={10} /> : <Bookmark size={10} />}</button>
               <button className="linkish num" onClick={() => seek(m.t)} title={tx("Go to it")}>{timeText(m.t, fps)}</button>
               <input className="input ws-marc-n" placeholder={m.kind === "chapter" ? tx("Chapter name") : tx("Marker name")} defaultValue={m.name || ""} key={m.id + (m.name || "")}
                 onBlur={(e) => e.target.value.trim() !== (m.name || "") && modify(m.id, { name: e.target.value.trim() || undefined })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />

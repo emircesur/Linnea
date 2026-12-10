@@ -27,6 +27,7 @@ pub mod publish;
 pub mod project;
 pub mod puppets;
 pub mod render;
+pub mod security;
 pub mod server;
 pub mod sfx;
 pub mod styles;

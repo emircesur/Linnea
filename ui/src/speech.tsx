@@ -1,7 +1,7 @@
 // the spoken text.
 // A tab in the left panel with what the film says, phrase by phrase and word by word: the word being said lights up,
 // a click takes the playhead to it, a search finds a word. The text comes, in this order, from the film's own times
-// (window.TEMPOS of films made with the film template: the narration measured by Whisper), from the film's words file (Linnea's transcript)
+// (window.TIMINGS of films made with the film template: the narration measured by Whisper), from the film's words file (Linnea's transcript)
 // or from the caption layers. Out of it: the captions as an .srt file (download or copy), one caption per phrase or
 // split every N words. Nothing in the film changes.
 import { tx } from "./i18n";
@@ -39,7 +39,7 @@ export function phrasesOf(ps: Word[]): Phrase[] {
 /** The film's spoken text and where it came from. */
 export async function loadSpoken(win: any, info: Json, items2d: Json[]): Promise<{ phrases: Phrase[]; font: string }> {
   try {
-    const T = win?.TEMPOS;
+    const T = win?.TIMINGS;
     const list = Array.isArray(T) ? T : T && typeof T === "object" ? Object.keys(T).sort((a, b) => +a - +b).map((k) => T[k]) : null;
     if (list?.length && list.some((f: Json) => f?.words?.length)) {
       const phrases = list.filter((f: Json) => f?.words?.length).map((f: Json) => {

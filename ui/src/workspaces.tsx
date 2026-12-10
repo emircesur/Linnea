@@ -140,7 +140,7 @@ export function commandBetween(a: Json, b: Json, name: string): SavedCommand | n
     if (k === "keys" || equal(e0[k], e1[k])) continue;
     if (SUM.includes(k)) { const d = (e1[k] || 0) - (e0[k] || 0); if (Math.abs(d) > 1e-6) patch[k] = { sum: d }; }
     else if (k === "scale") patch[k] = { times: (e1[k] ?? 1) / (e0[k] || 1) };
-    else patch[k] = { poe: e1[k] ?? null };
+    else patch[k] = { to: e1[k] ?? null };
   }
   const k0: Json[] = e0.keys || [], k1: Json[] = e1.keys || [];
   const newKeys = k1.filter((k) => !k0.some((q) => equal(q, k)));
@@ -154,8 +154,8 @@ export function applyCommand(c: SavedCommand, e: Json, t: number): Json {
   for (const [k, v] of Object.entries<Json>(c.patch || {})) {
     if ("sum" in v) out[k] = Math.round(((out[k] || 0) + v.sum) * 1000) / 1000;
     else if ("times" in v) out[k] = Math.round((out[k] ?? 1) * v.times * 1000) / 1000;
-    else if (v.poe === null) delete out[k];
-    else out[k] = v.poe;
+    else if (v.to === null) delete out[k];
+    else out[k] = v.to;
   }
   if (c.newKeys?.length) {
     const ks = [...(out.keys || [])];

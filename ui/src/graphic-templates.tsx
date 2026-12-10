@@ -80,7 +80,7 @@ export const TEMPLATES: Template[] = [
 ];
 
 /** The template's layers put into the film's list (grouped when there is more than one); the new ids. */
-export function poeTemplate(items: Item[], md: Template, v: Json, color: Variant, b: { t: number; dur: number; W: number; H: number }): { items: Item[]; ids: string[] } {
+export function putTemplate(items: Item[], md: Template, v: Json, color: Variant, b: { t: number; dur: number; W: number; H: number }): { items: Item[]; ids: string[] } {
   const t = Math.max(0, Math.min(b.t, Math.max(0, b.dur - md.dur)));
   const added = md.make(v, color, { t, W: b.W, H: b.H }).map((x) => ({ ...x, t1: r2(Math.min(b.dur, x.t1)) }));
   const everything = [...items, ...added];
@@ -97,7 +97,7 @@ export function GraphicTemplates({ items, t, dur, W, H, ready, sample }: {
   const [vals, setVals] = useState<Record<string, Json>>({});
   const md = TEMPLATES.find((x) => x.id === which)!;
   const v: Json = Object.fromEntries(md.inputs.map(([k, , d]) => [k, vals[md.id]?.[k] ?? d]));
-  const make = () => poeTemplate(items, md, v, color, { t, dur, W, H });
+  const make = () => putTemplate(items, md, v, color, { t, dur, W, H });
   const ver = () => { const r = make(); const t0 = Math.max(0, Math.min(t, Math.max(0, dur - md.dur))); sample?.({ l: r.items, a: t0 + 0.2, b: t0 + Math.min(md.dur, 1.6) }); };
   return (
     <div className="ws-mod">

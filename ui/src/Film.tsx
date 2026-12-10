@@ -2,7 +2,7 @@
 import { OutputsLight } from "./light-exports";
 import { resolutionPreview } from "./preview-res";
 import { HEIGHT_Q, saveModeQ, loadModeQ, flagDrawing, ModeFrames, FramesScene, SelectorFrames, useFrames } from "./scene-thumbs";
-import { anterior, CORES_MARC, newMarker, PanelMarkers } from "./markers";
+import { markerBefore, MARKER_COLOR_NAMES, newMarker, PanelMarkers } from "./markers";
 import { lang, tx, DEC } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Redo2, SendHorizontal } from "lucide-react";
@@ -655,7 +655,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "M" || e.key === "m")) {
         // the marker before (back to the last before the first)
         e.preventDefault();
-        const pv = markersRef.current.length ? anterior(markersRef.current, tRef.current) : null;
+        const pv = markersRef.current.length ? markerBefore(markersRef.current, tRef.current) : null;
         if (pv) seek(pv.t);
         return;
       }
@@ -1129,7 +1129,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     "-",
     { label: tx("Add a marker"), keys: "M", run: () => { const tt = Math.round(tRef.current * 1000) / 1000; if (!markers.some((m) => Math.abs(m.t - tt) < 0.01)) setMarkers([...markers, { id: "m" + Date.now().toString(36), t: tt, color: "blue" }]); } },
     { label: tx("Next marker"), keys: "Shift+M", disabled: !markers.length, run: () => { const nx = markers.find((m) => m.t > tRef.current + 0.01) || markers[0]; if (nx) seek(nx.t); } },
-    { label: tx("Marker before"), keys: "Ctrl+Shift+M", disabled: !markers.length, run: () => { const pv = anterior(markers, tRef.current); if (pv) seek(pv.t); } },
+    { label: tx("Marker before"), keys: "Ctrl+Shift+M", disabled: !markers.length, run: () => { const pv = markerBefore(markers, tRef.current); if (pv) seek(pv.t); } },
     { label: tx("Add a range marker (the selected range)"), disabled: !range, run: () => { if (range) setMarkers([...markers, newMarker(range[0], { dur: Math.round((range[1] - range[0]) * 1000) / 1000 })]); } },
     { label: tx("Add a chapter marker"), run: () => setMarkers([...markers, newMarker(tRef.current, { kind: "chapter", name: tx("Chapter {0}", markers.filter((m) => m.kind === "chapter").length + 1) })]) },
     { label: tx("Markers: list, ranges, chapters"), run: () => showLeft("marc") },
@@ -2077,7 +2077,7 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
   const [open, setOpen] = useState(false);
   // the picture's quality (high, medium, light) and other films in the same queue
   const [level, setLevel] = useState<string>(() => { try { return localStorage.getItem("ws.level") || "high"; } catch { return "high"; } });
-  const poeLevel = (v: string) => { setLevel(v); try { localStorage.setItem("ws.level", v); } catch { /* private window */ } };
+  const putLevel = (v: string) => { setLevel(v); try { localStorage.setItem("ws.level", v); } catch { /* private window */ } };
   const [others, setOthers] = useState<Json[] | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const openOthers = () => { if (others) { setOthers(null); return; } tool("hub_films", {}).then((r: Json) => setOthers((r.films || []).filter((x: Json) => x.id !== film && x.kind !== "design"))).catch(() => setOthers([])); };
@@ -2116,7 +2116,7 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
           <div className="grid2" style={{ padding: 8 }}>
             <div className="field"><label>{tx("Encoder")}</label><select className="select" value={enc} onChange={(e) => setEnc(e.target.value)}><option value="auto">{tx("Automatic")}</option><option value="nvenc">NVIDIA (NVENC)</option><option value="amf">AMD (AMF)</option><option value="qsv">Intel (QSV)</option><option value="x264">{tx("CPU (x264)")}</option></select></div>
             <div className="field"><label>{tx("Size (whole film)")}</label><select className="select" value={scale} onChange={(e) => setScale(+e.target.value)}><option value={1}>%100</option><option value={0.75}>%75</option><option value={0.5}>%50</option></select></div>
-            <div className="field"><label>{tx("Quality (whole film)")}</label><select className="select" value={level} onChange={(e) => poeLevel(e.target.value)}>{LEVELS.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select></div>
+            <div className="field"><label>{tx("Quality (whole film)")}</label><select className="select" value={level} onChange={(e) => putLevel(e.target.value)}>{LEVELS.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select></div>
           </div>
           <div className="ws-outputs">
             <b>{tx("Ready outputs")}</b>

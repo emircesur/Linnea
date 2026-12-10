@@ -1,5 +1,5 @@
 import { Update, UpdateNote, UpdateSettings, useUpdate } from "./Update";
-import { applyLook, LookCampos } from "./tools";
+import { applyLook, LookFields } from "./tools";
 import { BRAND, lang, setLang, tx } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Film as FilmIcon, ImageIcon, FolderOpen, Library as LibIcon, Link2, ListVideo, Play, Settings as Cog, Shapes, Square, Trash2, Upload } from "lucide-react";
@@ -10,6 +10,7 @@ import { TabsFilms, rememberOpen } from "./home";
 import { ThumbStudio } from "./Studio";
 import { Designs } from "./Designs";
 import { Palette } from "lucide-react";
+import { SecurityLog } from "./security-panel";
 import { PuppetsPage } from "./PuppetsPage";
 import { KeysEditor } from "./Ai";
 import { arrange, CardActions, deleteItem, ListTools, renameItem, useStars } from "./Manage";
@@ -518,7 +519,7 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
               </button>
             ))}
           </div>
-          {s.ui.theme === "workshop" && <div style={{ marginTop: 14 }}><LookCampos /></div>}
+          {s.ui.theme === "workshop" && <div style={{ marginTop: 14 }}><LookFields /></div>}
         </section>
         <section>
           <h2>{tx("Watched film folders")}</h2>
@@ -548,6 +549,7 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
             <button className="btn" onClick={async () => { const r = await tool("pick_file", { folder: true }); if (r.path) set({ workspace: r.path }); }}><FolderOpen />{tx("Change")}</button>
           </div>
         </section>
+        <SecurityLog />
       </div>
     </div>
   );

@@ -2135,4 +2135,12 @@ export const PT: Record<string, string> = {
   "Close the thumbnails (B)": "Fechar as miniaturas (B)",
   "Check sheet": "Ficha de conferência",
   "Not checked yet. A check-sheet.json in the film folder (from your checking script or an agent) shows here.": "Ainda não conferido. Um check-sheet.json na pasta do filme (do seu script de conferência ou de um agente) aparece aqui.",
+  "Security": "Segurança",
+  "What the app's pages asked for: posting videos, files outside Linnea's folders, settings, imports, exports and renders. Posting a video, and a file outside Linnea's folders that was not chosen in a file window, are asked about in a system window first.": "O que as páginas do app pediram: publicar vídeos, arquivos fora das pastas do Linnea, configurações, importações, exportações e renderizações. Publicar um vídeo, e um arquivo fora das pastas do Linnea que não foi escolhido numa janela de arquivos, são perguntados antes numa janela do sistema.",
+  "Only what was blocked, declined or came from a film": "Só o que foi bloqueado, recusado ou veio de um filme",
+  "{0} entries": "{0} registros",
+  "Nothing yet": "Nada ainda",
+  "Blocked": "Bloqueado",
+  "Declined": "Recusado",
+  "Allowed after asking": "Permitido após perguntar",
 };

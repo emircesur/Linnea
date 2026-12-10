@@ -82,18 +82,18 @@ const KEYS: [string, [string, string][]][] = [
 const TOOL_KEYS: [string, string][] = [["V", "Selection tool"], ["H", "Hand tool"], ["Z", "Zoom tool"], ["T", "Type: adds a title"], ["R", "Rectangle: adds a box"], ["A", "Add a title, shape, picture or puppet"]];
 function Keyboard() {
   const map: Record<string, string[]> = {};
-  const poe = (k: string, d: string) => { (map[k] ||= []).includes(d) || map[k].push(d); };
+  const pushKey = (k: string, d: string) => { (map[k] ||= []).includes(d) || map[k].push(d); };
   for (const [, list] of KEYS) for (const [col, d] of list) {
     const m = col.match(/^(\d)\s*[–-]\s*(\d)$/);
-    if (m) { for (let i = +m[1]; i <= +m[2]; i++) poe(String(i), tx(d)); continue; }
+    if (m) { for (let i = +m[1]; i <= +m[2]; i++) pushKey(String(i), tx(d)); continue; }
     // each "a / b" part on its own: the parts with Ctrl, Alt, Shift or the mouse are not single keys
     for (const part of col.split(" / ")) {
       if (/Ctrl|Alt|Shift|wheel|drag|click/i.test(part)) continue;
-      if (/^Space/.test(part)) poe("␣", tx(d));
-      for (const tok of part.split(/\s+/)) if (tok.length === 1) poe(tok.toUpperCase(), tx(d));
+      if (/^Space/.test(part)) pushKey("␣", tx(d));
+      for (const tok of part.split(/\s+/)) if (tok.length === 1) pushKey(tok.toUpperCase(), tx(d));
     }
   }
-  for (const [k, d] of TOOL_KEYS) poe(k, tx(d));
+  for (const [k, d] of TOOL_KEYS) pushKey(k, tx(d));
   const [hint, setHint] = useState("");
   const lines = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM,."];
   return (

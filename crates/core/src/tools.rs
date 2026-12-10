@@ -512,31 +512,18 @@ fn open(c: &Ctx, a: &Value) -> Result<Value> {
     Ok(json!({"opened": p.id(), "note": "the Linnea window shows this project now, if it is running"}))
 }
 
-/// The folder last chosen in the system's folder dialog. A page may make only this folder the workspace or a
-/// film folder (server.rs), so a film's code cannot point Linnea at a folder the user did not choose.
-static PICKED_FOLDER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-
-/// Whether `path` is the folder just chosen in the dialog; it counts once.
-pub fn take_picked_folder(path: &str) -> bool {
-    let Ok(mut g) = PICKED_FOLDER.lock() else { return false };
-    if g.as_deref() == Some(path) {
-        *g = None;
-        return true;
-    }
-    false
-}
-
 fn pick_file(_c: &Ctx, a: &Value) -> Result<Value> {
     let d = rfd::FileDialog::new();
-    let path = if jb(a, "folder") == Some(true) {
-        let p = d.pick_folder();
-        if let (Some(p), Ok(mut g)) = (&p, PICKED_FOLDER.lock()) {
-            *g = Some(fwd(p));
-        }
-        p
+    let folder = jb(a, "folder") == Some(true);
+    let path = if folder {
+        d.pick_folder()
     } else {
         d.add_filter("Video", &["mp4", "mov", "mkv", "webm", "m4v", "avi"]).add_filter("All files", &["*"]).pick_file()
     };
+    // what the person chose here a page may use (security.rs)
+    if let Some(p) = &path {
+        crate::security::note_pick(&fwd(p), folder);
+    }
     Ok(json!({"path": path.map(|p| fwd(&p))}))
 }
 
@@ -845,7 +832,7 @@ const T: &[Tool] = &[
 /// Every tool: the film tools (hub_*, VideoHub's surface) and the footage editor's.
 pub fn all() -> &'static [&'static Tool] {
     static A: std::sync::OnceLock<Vec<&'static Tool>> = std::sync::OnceLock::new();
-    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(T.iter()).collect())
+    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(T.iter()).collect())
 }
 
 fn summarize(name: &str, a: &Value, v: &Value) -> String {

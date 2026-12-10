@@ -2139,4 +2139,12 @@ export const TR: Record<string, string> = {
   "Close the thumbnails (B)": "Küçük resimleri kapat (B)",
   "Check sheet": "Kontrol listesi",
   "Not checked yet. A check-sheet.json in the film folder (from your checking script or an agent) shows here.": "Henüz kontrol edilmedi. Film klasöründeki bir check-sheet.json (kendi kontrol betiğinizden veya bir ajandan) burada görünür.",
+  "Security": "Güvenlik",
+  "What the app's pages asked for: posting videos, files outside Linnea's folders, settings, imports, exports and renders. Posting a video, and a file outside Linnea's folders that was not chosen in a file window, are asked about in a system window first.": "Uygulamanın sayfalarının istedikleri: video paylaşma, Linnea klasörleri dışındaki dosyalar, ayarlar, içe ve dışa aktarmalar, render'lar. Video paylaşmak ve dosya penceresinde seçilmemiş, Linnea klasörleri dışındaki bir dosya önce bir sistem penceresinde sorulur.",
+  "Only what was blocked, declined or came from a film": "Yalnızca engellenen, reddedilen ya da bir filmden gelen",
+  "{0} entries": "{0} kayıt",
+  "Nothing yet": "Henüz bir şey yok",
+  "Blocked": "Engellendi",
+  "Declined": "Reddedildi",
+  "Allowed after asking": "Sorulup izin verildi",
 };

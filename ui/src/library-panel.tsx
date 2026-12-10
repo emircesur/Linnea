@@ -8,7 +8,7 @@
 import { tx, DEC } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Bookmark, Captions, Repeat, Replace, Search, Trash2 } from "lucide-react";
-import { valorEm } from "./motion-editor";
+import { valueAt } from "./motion-editor";
 import { GraphicTemplates } from "./graphic-templates";
 import { DadosTable } from "./data-panel";
 import { evalItem } from "./Motion";
@@ -74,18 +74,18 @@ export function movInElement(m: Motion, e: Json, T: number): Json {
   const a = T, b = T + (end - start);
   // where the element is without the keys the movement replaces
   const outside = { ...(e || {}), keys: keysOutside(e?.keys || [], a, b) };
-  const base = (p: any, tt: number) => valorEm(outside, p, tt);
-  const usa = inputs(m);
+  const base = (p: any, tt: number) => valueAt(outside, p, tt);
+  const usedKeys = inputs(m);
   const newKeys = m.keys.map((k, i) => {
     const tt = r3(T + k.t - start);
     // the first and the last key hold every value the movement uses; a key in the middle only its own
     const everything = i === 0 || i === m.keys.length - 1;
     const out: Json = { t: tt };
-    if (usa.dx && (everything || k.dx !== undefined)) out.dx = r3(base("dx", tt) + (k.dx || 0));
-    if (usa.dy && (everything || k.dy !== undefined)) out.dy = r3(base("dy", tt) + (k.dy || 0));
-    if (usa.s && (everything || k.s !== undefined)) out.scale = r3(base("scale", tt) * (k.s ?? 1));
-    if (usa.r && (everything || k.r !== undefined)) out.rot = r3(base("rot", tt) + (k.r || 0));
-    if (usa.o && (everything || k.o !== undefined)) out.opacity = r3(base("opacity", tt) * (k.o ?? 1));
+    if (usedKeys.dx && (everything || k.dx !== undefined)) out.dx = r3(base("dx", tt) + (k.dx || 0));
+    if (usedKeys.dy && (everything || k.dy !== undefined)) out.dy = r3(base("dy", tt) + (k.dy || 0));
+    if (usedKeys.s && (everything || k.s !== undefined)) out.scale = r3(base("scale", tt) * (k.s ?? 1));
+    if (usedKeys.r && (everything || k.r !== undefined)) out.rot = r3(base("rot", tt) + (k.r || 0));
+    if (usedKeys.o && (everything || k.o !== undefined)) out.opacity = r3(base("opacity", tt) * (k.o ?? 1));
     if (k.ease) out.ease = k.ease;
     if (k.bez) out.bez = k.bez;
     return out;
@@ -97,17 +97,17 @@ export function movInLayer(m: Motion, items: Json[], it: Json, T: number): Json 
   const start = Math.min(...m.keys.map((k) => k.t)), end = Math.max(...m.keys.map((k) => k.t));
   const outside = { ...it, keys: keysOutside(it.keys || [], T, T + end - start) };
   const list = items.map((x) => (x.id === it.id ? outside : x));
-  const usa = inputs(m);
+  const usedKeys = inputs(m);
   const newKeys = m.keys.map((k, i) => {
     const tt = r3(T + k.t - start);
     const v = evalItem(list, outside, tt) || {};
     const everything = i === 0 || i === m.keys.length - 1;
     const out: Json = { t: tt };
-    if (usa.dx && (everything || k.dx !== undefined)) out.x = r3((v.x ?? it.x ?? 0) + (k.dx || 0));
-    if (usa.dy && (everything || k.dy !== undefined)) out.y = r3((v.y ?? it.y ?? 0) + (k.dy || 0));
-    if (usa.s && (everything || k.s !== undefined)) out.scale = r3((v.scale ?? 1) * (k.s ?? 1));
-    if (usa.r && (everything || k.r !== undefined)) out.rot = r3((v.rot ?? 0) + (k.r || 0));
-    if (usa.o && (everything || k.o !== undefined)) out.opacity = r3((v.opacity ?? 1) * (k.o ?? 1));
+    if (usedKeys.dx && (everything || k.dx !== undefined)) out.x = r3((v.x ?? it.x ?? 0) + (k.dx || 0));
+    if (usedKeys.dy && (everything || k.dy !== undefined)) out.y = r3((v.y ?? it.y ?? 0) + (k.dy || 0));
+    if (usedKeys.s && (everything || k.s !== undefined)) out.scale = r3((v.scale ?? 1) * (k.s ?? 1));
+    if (usedKeys.r && (everything || k.r !== undefined)) out.rot = r3((v.rot ?? 0) + (k.r || 0));
+    if (usedKeys.o && (everything || k.o !== undefined)) out.opacity = r3((v.opacity ?? 1) * (k.o ?? 1));
     if (k.ease) out.ease = k.ease;
     if (k.bez) out.bez = k.bez;
     return out;
@@ -118,10 +118,10 @@ export function movInLayer(m: Motion, items: Json[], it: Json, T: number): Json 
 export function movOfElement(name: string, e: Json): Motion | null {
   const ks = [...(e?.keys || [])].sort((a, b) => a.t - b.t);
   if (ks.length < 2) return null;
-  const k0 = ks[0], v0 = (p: any) => valorEm(e, p, k0.t);
+  const k0 = ks[0], v0 = (p: any) => valueAt(e, p, k0.t);
   return { name, kind: "playhead", keys: ks.map((k) => {
     const out: KM = { t: r3(k.t - k0.t) };
-    const d = (p: any) => valorEm(e, p, k.t);
+    const d = (p: any) => valueAt(e, p, k.t);
     if (Math.abs(d("dx") - v0("dx")) > 1e-3) out.dx = r3(d("dx") - v0("dx"));
     if (Math.abs(d("dy") - v0("dy")) > 1e-3) out.dy = r3(d("dy") - v0("dy"));
     if (Math.abs(d("rot") - v0("rot")) > 1e-3) out.r = r3(d("rot") - v0("rot"));
@@ -135,7 +135,7 @@ export function movOfElement(name: string, e: Json): Motion | null {
 
 // ---------- text styles ----------
 export type Style = { name: string; s: Json };
-const CAMPOS_TEXT = ["font", "size", "weight", "italic", "align", "spacing", "lineHeight", "upper", "color", "stroke", "strokeWidth", "bg", "bg2", "gradAngle", "radius", "border", "borderWidth", "shadow", "shadowBlur", "shadowX", "shadowY"];
+const TEXT_FIELDS = ["font", "size", "weight", "italic", "align", "spacing", "lineHeight", "upper", "color", "stroke", "strokeWidth", "bg", "bg2", "gradAngle", "radius", "border", "borderWidth", "shadow", "shadowBlur", "shadowX", "shadowY"];
 export const STYLES_FACTORY: Style[] = [
   { name: "Title", s: { font: "Rubik", weight: 800, size: 96, color: "#F7F5EF", align: "center", lineHeight: 1.05, shadow: "rgba(0,0,0,0.35)", shadowBlur: 14, shadowY: 4 } },
   { name: "Caption", s: { font: "Rubik", weight: 700, size: 54, color: "#FFFFFF", align: "center", lineHeight: 1.15, shadow: "rgba(0,0,0,0.6)", shadowBlur: 10, shadowY: 2 } },
@@ -144,9 +144,9 @@ export const STYLES_FACTORY: Style[] = [
 ];
 const NAMES_STYLE: Record<string, string> = { "Title": "Title", "Caption": "Caption", "Accent": "Highlight", "Label": "Label" };
 const nameStyle = (e: Style) => (NAMES_STYLE[e.name] && STYLES_FACTORY.includes(e) ? tx(NAMES_STYLE[e.name]) : e.name);
-export const styleOf = (name: string, it: Json): Style => ({ name, s: Object.fromEntries(CAMPOS_TEXT.filter((k) => it[k] !== undefined).map((k) => [k, it[k]])) });
+export const styleOf = (name: string, it: Json): Style => ({ name, s: Object.fromEntries(TEXT_FIELDS.filter((k) => it[k] !== undefined).map((k) => [k, it[k]])) });
 /** The layer with the style: the style's fields set, the other text fields cleared (so it looks the same every time). */
-export const withStyle = (it: Json, e: Style) => { const o = { ...it }; for (const k of CAMPOS_TEXT) delete o[k]; return { ...o, ...e.s }; };
+export const withStyle = (it: Json, e: Style) => { const o = { ...it }; for (const k of TEXT_FIELDS) delete o[k]; return { ...o, ...e.s }; };
 
 // ---------- ready text animations, on what linnea2d.js already draws:
 // `split` {by, anim, dur, stagger, order, out} and `typing` + `reveal`. One click sets them on the chosen text layers.

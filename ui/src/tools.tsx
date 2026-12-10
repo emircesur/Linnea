@@ -16,7 +16,7 @@ export function applyLook() {
   r.dataset.shade = load("ws.shade3", "graphite");
   r.dataset.accent = load("ws.accent2", "blue");
 }
-export function LookCampos() {
+export function LookFields() {
   const nameB: Record<string, string> = { graphite: tx("Graphite"), medium: tx("Middle grey"), light: tx("Light"), contrast: tx("High contrast"), navy: tx("Navy") };
   const nameD: Record<string, string> = { blue: tx("Blue"), gold: tx("Gold") };
   const colorD: Record<string, string> = { blue: "#2e66f0", gold: "#c9962b" };

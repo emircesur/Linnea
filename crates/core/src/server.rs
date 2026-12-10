@@ -150,7 +150,7 @@ fn page_settings(cfg: &Config, mut args: Value) -> Result<Value, String> {
         return Err("tool paths are set in the settings file or with the linnea command, not from a page".into());
     }
     if let Some(w) = set.get("workspace") {
-        let ok = w.as_str().map(|w| w == cfg.str("workspace") || tools::take_picked_folder(w)).unwrap_or(false);
+        let ok = w.as_str().map(|w| w == cfg.str("workspace") || crate::security::take_picked_folder(w)).unwrap_or(false);
         if !ok {
             return Err("choose the workspace with the Change button".into());
         }
@@ -160,7 +160,7 @@ fn page_settings(cfg: &Config, mut args: Value) -> Result<Value, String> {
         let roots = films.get("roots").and_then(|r| r.as_array()).cloned().unwrap_or_default();
         for r in &roots {
             let p = jsd(r, "path", "");
-            if !old.iter().any(|o| o == p) && !tools::take_picked_folder(p) {
+            if !old.iter().any(|o| o == p) && !crate::security::take_picked_folder(p) {
                 return Err("add a film folder with its button".into());
             }
         }
@@ -172,6 +172,34 @@ fn page_settings(cfg: &Config, mut args: Value) -> Result<Value, String> {
         }
     }
     Ok(args)
+}
+
+/// Who asked, from the page the request came from: the app, a film page (`film <id>`) or a layer page. A page can
+/// make its request look as if the app sent it, so this is a hint for the record, not a proof.
+fn caller(referer: Option<&str>) -> String {
+    let Some(r) = referer else { return "unknown".into() };
+    let path = r.splitn(4, '/').nth(3).map(|p| format!("/{p}")).unwrap_or_default();
+    if let Some(rest) = path.strip_prefix("/live/") {
+        return format!("film {}", pct_decode(rest.split('/').next().unwrap_or("")));
+    }
+    if path.starts_with("/overlay/") {
+        return "overlay".into();
+    }
+    "app".into()
+}
+
+/// The arguments in short, for the record: the names and short values (no long text or pictures).
+fn brief(args: &Value) -> String {
+    let Some(o) = args.as_object() else { return String::new() };
+    o.iter()
+        .filter(|(k, _)| !k.starts_with('_'))
+        .map(|(k, v)| match v {
+            Value::String(s) if s.len() <= 120 => format!("{k}={s}"),
+            Value::Number(_) | Value::Bool(_) => format!("{k}={v}"),
+            _ => k.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn handle(mut req: Request, port: u16) {
@@ -186,6 +214,7 @@ fn handle(mut req: Request, port: u16) {
         return;
     }
     let cfg = Config::load();
+    let referer = header("Referer");
     if let Some(name) = path.strip_prefix("/api/tool/") {
         if req.method() != &Method::Post {
             return json_resp(req, 405, &json!({"ok": false, "error": "POST only"}));
@@ -206,18 +235,44 @@ fn handle(mut req: Request, port: u16) {
                 _ => return json_resp(req, 200, &json!({"ok": false, "error": "the tool arguments are not a JSON object"})),
             }
         };
+        let name = name.to_string();
+        let caller = caller(referer.as_deref());
         let args = if name == "settings" {
             match page_settings(&cfg, args) {
                 Ok(a) => a,
-                Err(e) => return json_resp(req, 200, &json!({"ok": false, "error": e})),
+                Err(e) => {
+                    crate::security::log(&caller, &name, "blocked", &e);
+                    return json_resp(req, 200, &json!({"ok": false, "error": e}));
+                }
             }
         } else {
             args
         };
+        let asked = match crate::security::check(&cfg, &name, &args) {
+            crate::security::Verdict::Free => None,
+            crate::security::Verdict::Allowed(what) => Some(what),
+            crate::security::Verdict::Declined(what) => {
+                crate::security::log(&caller, &name, "declined", &what);
+                return json_resp(req, 200, &json!({"ok": false, "error": format!("not done: the request to {what} was declined (or no one was there to answer)")}));
+            }
+        };
         let origin = jsd(&args, "_origin", "app").to_string();
         let inline = jb(&args, "_inline") == Some(true);
-        let name = name.to_string();
-        let out = match tools::call(&origin, &name, &args, !inline) {
+        let res = tools::call(&origin, &name, &args, !inline);
+        if asked.is_some() || caller.starts_with("film") || caller.starts_with("overlay") || crate::security::worth_logging(&name, &args) {
+            let outcome = match (&res, &asked) {
+                (Err(_), _) => "failed",
+                (Ok(_), Some(_)) => "allowed after asking",
+                _ => "ok",
+            };
+            let detail = match (&res, &asked) {
+                (Err(e), _) => e.to_string(),
+                (_, Some(what)) => what.clone(),
+                _ => brief(&args),
+            };
+            crate::security::log(&caller, &name, outcome, &detail);
+        }
+        let out = match res {
             Ok(v) => json!({"ok": true, "result": v}),
             Err(e) => json!({"ok": false, "error": e.to_string()}),
         };
@@ -341,6 +396,14 @@ mod tests {
         for bad in ["/etc/passwd", "\\\\server\\share", "../x", "a/../../x", "a\\..\\x", "C:/Windows/win.ini", "C:x", "f.txt:stream"] {
             assert!(!inside(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_record_names_who_asked() {
+        assert_eq!(caller(Some("http://127.0.0.1:7790/live/my%20film/index.html")), "film my film");
+        assert_eq!(caller(Some("http://127.0.0.1:7790/overlay/p/main/")), "overlay");
+        assert_eq!(caller(Some("http://127.0.0.1:7790/")), "app");
+        assert_eq!(caller(None), "unknown");
     }
 
     #[test]

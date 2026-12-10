@@ -22,7 +22,7 @@ const DEF: Record<P, number> = { dx: 0, dy: 0, scale: 1, rot: 0, opacity: 1 };
 const rd = (x: number, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
 
 /** The value of p at second t, as linnea2d.js editsAt works it out. */
-export function valorEm(e: Json, p: P, t: number): number {
+export function valueAt(e: Json, p: P, t: number): number {
   const ks = (e.keys || []).filter((k: Json) => k[p] !== undefined).sort((a: Json, b: Json) => a.t - b.t);
   if (!ks.length) return e[p] ?? DEF[p];
   if (t <= ks[0].t) return ks[0][p];
@@ -39,7 +39,7 @@ export const curveOfValue = (k: Json, p: string): Json => (k.easeP && k.easeP[p]
 /** how fast p changes at second t (units per second), for the speed graph. */
 export function speedAt(e: Json, p: P, t: number): number {
   const h = 1 / 240;
-  return (valorEm(e, p, t + h) - valorEm(e, p, t - h)) / (2 * h);
+  return (valueAt(e, p, t + h) - valueAt(e, p, t - h)) / (2 * h);
 }
 /** Easy Ease (F9): slow out of the last key and slow into this one. */
 export const SUAVE = [0.33, 0, 0.67, 1];
@@ -48,7 +48,7 @@ const isHold = (k: Json) => k.ease === "hold" && !k.bez;
 /** A key at t with every value as the element has it at t (so adding a key changes nothing on screen). */
 function keyframeAt(e: Json, t: number): Json {
   const v: Json = { t };
-  for (const [p] of PROPS) v[p] = rd(valorEm(e, p, t), p === "scale" || p === "opacity" ? 3 : 2);
+  for (const [p] of PROPS) v[p] = rd(valueAt(e, p, t), p === "scale" || p === "opacity" ? 3 : 2);
   const near = (e.keys || []).find((k: Json) => Math.abs(k.t - t) <= 0.02);
   return { ...v, ease: near?.ease ?? "inOut", ...(near?.bez ? { bez: near.bez } : {}) };
 }
@@ -75,10 +75,10 @@ export function EditorMotion({ id, label, e, set, preview, t, seek, t0, t1, dur,
   const [curves, setCurves0] = useState<Curve[]>(loadCurves);
   const setCurves = (c: Curve[]) => { setCurves0(c); try { localStorage.setItem("ws.curves", JSON.stringify(c)); } catch { /* private window */ } };
   useEffect(() => { setEsc([]); setDraft(null); setCurveOpen(false); }, [id]);
-  const [mode, setMode0] = useState<"valor" | "speed">(() => { try { return localStorage.getItem("ws.mov.mode") === "speed" ? "speed" : "valor"; } catch { return "valor"; } });
-  const setMode = (m: "valor" | "speed") => { setMode0(m); try { localStorage.setItem("ws.mov.mode", m); } catch { /* private window */ } };
+  const [mode, setMode0] = useState<"value" | "speed">(() => { try { return localStorage.getItem("ws.mov.mode") === "speed" ? "speed" : "value"; } catch { return "value"; } });
+  const setMode = (m: "value" | "speed") => { setMode0(m); try { localStorage.setItem("ws.mov.mode", m); } catch { /* private window */ } };
   const speed = mode === "speed";
-  const f = (ee0: Json, p: P, s: number) => (speed ? speedAt(ee0, p, s) : valorEm(ee0, p, s));
+  const f = (ee0: Json, p: P, s: number) => (speed ? speedAt(ee0, p, s) : valueAt(ee0, p, s));
 
   const ks = draft || keys;
   const ee = draft ? { ...e, keys: draft } : e;
@@ -133,7 +133,7 @@ export function EditorMotion({ id, label, e, set, preview, t, seek, t0, t1, dur,
     // the chosen keys move as a block, between the keys that stay and the film's ends
     const before = Math.max(0, ...others.filter((s) => s < minT).map((s) => s + 1 / fps));
     const after = Math.min(dur || Infinity, ...others.filter((s) => s > maxT).map((s) => s - 1 / fps));
-    const v0 = p ? k[p] ?? valorEm(e, p, k.t) : 0;
+    const v0 = p ? k[p] ?? valueAt(e, p, k.t) : 0;
     const scale = (tb - ta) / Math.max(1, W - PADX * 2);
     let end: Json[] | null = null, newEsc = group;
     const mv = (m: PointerEvent) => {
@@ -174,14 +174,14 @@ export function EditorMotion({ id, label, e, set, preview, t, seek, t0, t1, dur,
     const rest = keys.filter((k) => !esc.some((s) => Math.abs(s - k.t) < 1e-4));
     if (!rest.length) {
       // the last key going away leaves the values of this second as the plain offset, so the element stays put
-      const v: Json = {}; for (const [p] of PROPS) { const x = valorEm(e, p, t); v[p] = Math.abs(x - DEF[p]) < 1e-6 ? undefined : x; }
+      const v: Json = {}; for (const [p] of PROPS) { const x = valueAt(e, p, t); v[p] = Math.abs(x - DEF[p]) < 1e-6 ? undefined : x; }
       set({ keys: undefined, ...v });
     } else set({ keys: rest });
     setEsc([]);
   };
   // "only this value": the curve goes to the value in focus alone (easeP), the others keep the key's
   const [onlyValue, setOnlyValue] = useState(false);
-  const poeCurve = (c: { ease?: string; bez?: number[] }) => set({ keys: keys.map((k) => {
+  const putCurve = (c: { ease?: string; bez?: number[] }) => set({ keys: keys.map((k) => {
     if (!esc.some((s) => Math.abs(s - k.t) < 1e-4)) return k;
     const newEase = c.bez ? { bez: c.bez } : { ease: c.ease };
     if (onlyValue) { const ep = { ...(k.easeP || {}), [focusProp]: newEase }; return { ...k, easeP: ep }; }
@@ -189,8 +189,8 @@ export function EditorMotion({ id, label, e, set, preview, t, seek, t0, t1, dur,
     return { ...rest, ease: c.bez ? undefined : c.ease, bez: c.bez };
   }) });
   // Easy Ease (F9) and the hold key (Ctrl+Alt+H): the value stays, then jumps at the key
-  const suave = () => poeCurve({ bez: SUAVE });
-  const hold = () => { const every = picked.length > 0 && picked.every(isHold); poeCurve(every ? { ease: "inOut" } : { ease: "hold" }); };
+  const suave = () => putCurve({ bez: SUAVE });
+  const hold = () => { const every = picked.length > 0 && picked.every(isHold); putCurve(every ? { ease: "inOut" } : { ease: "hold" }); };
 
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
@@ -221,14 +221,14 @@ export function EditorMotion({ id, label, e, set, preview, t, seek, t0, t1, dur,
               <button className="ws-mov-color" style={{ background: ver[p] ? color : "transparent", borderColor: color }} title={ver[p] ? tx("Hide this curve") : tx("Show this curve")} onClick={(ev) => { ev.stopPropagation(); setVer({ ...ver, [p]: !ver[p] }); }} />
               <span className="ws-mov-pn">{tx(rot)}</span>
               <span className={`ws-mov-st ${here ? "on" : ""}`}>{here ? tx("keyed") : ks.some((k) => k[p] !== undefined) ? tx("animated") : ""}</span>
-              <span className="num ws-mov-v">{rd(valorEm(ee, p, t), p === "scale" || p === "opacity" ? 2 : 1)}{un ? " " + un : ""}</span>
+              <span className="num ws-mov-v">{rd(valueAt(ee, p, t), p === "scale" || p === "opacity" ? 2 : 1)}{un ? " " + un : ""}</span>
             </div>
           );
         })}
         <div className="ws-mov-actions">
           <button className="btn sm" title={tx("A key at the playhead with the values of this second (double-click on the graph does the same)")} onClick={() => byKey(t)}><Diamond />{tx("Key here")}</button>
           <div className="seg ws-mov-mode" style={{ marginTop: 6 }}>
-            <button className={!speed ? "on" : ""} title={tx("The graph shows each value over time")} onClick={() => setMode("valor")}>{tx("Value")}</button>
+            <button className={!speed ? "on" : ""} title={tx("The graph shows each value over time")} onClick={() => setMode("value")}>{tx("Value")}</button>
             <button className={speed ? "on" : ""} title={tx("The graph shows how fast each value changes (per second): a smooth move rises and falls, a jump is a spike")} onClick={() => setMode("speed")}>{tx("Speed")}</button>
           </div>
         </div>
@@ -277,7 +277,7 @@ export function EditorMotion({ id, label, e, set, preview, t, seek, t0, t1, dur,
             <span className="num">{picked.length === 1 ? `${rd(single!.t, 2)} ${tx("s")}` : tx("{0} keys chosen", picked.length)}</span>
             <span style={{ position: "relative" }}>
               <button className="ws-curve" title={tx("Ease into the chosen keys. Click to change")} onClick={() => setCurveOpen(!curveOpen)}><CurveIcon k={onlyValue ? curveOfValue(picked[0], focusProp) : picked[0]} size={22} /><span>{nameCurve(picked[0])}</span></button>
-              {curveOpen && <div className="ws-mov-pop"><CurveEditor value={onlyValue ? curveOfValue(picked[0], focusProp) : picked[0]} close={() => setCurveOpen(false)} onChange={poeCurve} /></div>}
+              {curveOpen && <div className="ws-mov-pop"><CurveEditor value={onlyValue ? curveOfValue(picked[0], focusProp) : picked[0]} close={() => setCurveOpen(false)} onChange={putCurve} /></div>}
             </span>
             <label className="ws-mov-only" title={tx("The curve goes only to the value in focus (the others keep theirs): for example, moves smoothly and turns in one go")}>
               <input type="checkbox" checked={onlyValue} onChange={(ev) => setOnlyValue(ev.target.checked)} />{tx("Only {0}", name(focusProp))}
@@ -287,7 +287,7 @@ export function EditorMotion({ id, label, e, set, preview, t, seek, t0, t1, dur,
             <span className="ws-mov-sep" />
             <span className="muted">{tx("Saved curves")}</span>
             {curves.map((c, i) => (
-              <span key={c.name + i} className="chip ws-mov-chip" title={tx("Use this curve on the chosen keys")} onClick={() => poeCurve(c)}>
+              <span key={c.name + i} className="chip ws-mov-chip" title={tx("Use this curve on the chosen keys")} onClick={() => putCurve(c)}>
                 <CurveIcon k={c} size={14} />{c.name}
                 <XIcon className="ws-mov-x" onClick={(ev) => { ev.stopPropagation(); if (window.confirm(tx("Remove the curve \"{0}\" from the list?", c.name))) setCurves(curves.filter((_, j) => j !== i)); }} />
               </span>

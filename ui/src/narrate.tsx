@@ -66,7 +66,7 @@ export function RecordNarration({ film, t, play, onStop, clips, saveClips, say, 
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); if (state === "recording") finish(); else close(); } };
     window.addEventListener("keydown", k, true); return () => window.removeEventListener("keydown", k, true);
   }, [state]);
-  const usa = async () => {
+  const takeIt = async () => {
     if (!blob) return;
     try {
       const n = clips.filter((c) => /^Narration|^Narration/.test(c.name || "")).length + 1;
@@ -96,7 +96,7 @@ export function RecordNarration({ film, t, play, onStop, clips, saveClips, say, 
       {state === "done" && <>
         <audio src={url} controls style={{ width: "100%" }} />
         <div className="ws-narrate-l">
-          <button className="btn primary sm" onClick={usa}>{tx("Use it")}</button>
+          <button className="btn primary sm" onClick={takeIt}>{tx("Use it")}</button>
           <button className="btn sm ghost" onClick={() => { setBlob(null); setUrl(""); setSeg(0); setState("ready"); }}>{tx("Record again")}</button>
           <span className="grow" /><button className="btn sm ghost" onClick={close}>{tx("Discard")}</button>
         </div>

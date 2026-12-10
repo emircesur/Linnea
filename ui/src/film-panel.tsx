@@ -24,7 +24,7 @@ export function FilmSummary({ info, W, H, fps, duration, scenes, elements, layer
   const byKind: Record<string, number> = {};
   for (const c of clips || []) { const k = kindOf(c) || "other"; byKind[k] = (byKind[k] || 0) + 1; }
   const names: Record<string, string> = { voice: tx("voice"), music: tx("music"), sfx: tx("effects"), ambience: tx("ambience"), other: tx("other") };
-  const sons = Object.entries(byKind).map(([k, n]) => `${n} ${names[k] || k}`).join(" · ");
+  const soundList = Object.entries(byKind).map(([k, n]) => `${n} ${names[k] || k}`).join(" · ");
   const missing = sheet?.sheet ? sheet.sheet.filter((x: Json) => x.note < x.meta) : [];
   return (
     <div className="insp ws-film">
@@ -42,7 +42,7 @@ export function FilmSummary({ info, W, H, fps, duration, scenes, elements, layer
           <span>{tx("Scenes")}</span><span className="num">{scenes}</span>
           <span>{tx("Code elements")}</span><span className="num">{elements}</span>
           <span>{tx("Layers")}</span><span className="num">{layers}</span>
-          <span>{tx("Sounds")}</span><span>{sons || (info?.audio ? tx("only the film's sound") : tx("none"))}</span>
+          <span>{tx("Sounds")}</span><span>{soundList || (info?.audio ? tx("only the film's sound") : tx("none"))}</span>
           <span>{tx("Open notes")}</span><span className="num">{notes}</span>
           <span>{tx("Last render")}</span><span className="num">{version ? `v${version.v}` : tx("not yet")}</span>
         </div>

@@ -17,9 +17,9 @@ const LINES: [string, string, string][] = [
 ];
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export function MiniKeyList({ e, t, a, b, fps = 30, seek, setKeys, novaEm }: {
+export function MiniKeyList({ e, t, a, b, fps = 30, seek, setKeys, onAddAt }: {
   e: Json; t: number; a: number; b: number; fps?: number;
-  seek?: (t: number) => void; setKeys: (keys: Json[] | undefined) => void; novaEm: (t: number) => Json[];
+  seek?: (t: number) => void; setKeys: (keys: Json[] | undefined) => void; onAddAt: (t: number) => Json[];
 }) {
   const keyList: Json[] = (e.keys || []).slice().sort((x: Json, y: Json) => x.t - y.t);
   const start = Math.min(a, keyList[0]?.t ?? a), end = Math.max(b, keyList[keyList.length - 1]?.t ?? b, start + 0.5);
@@ -61,7 +61,7 @@ export function MiniKeyList({ e, t, a, b, fps = 30, seek, setKeys, novaEm }: {
           <span className="ws-mc-n" style={{ color: k ? color : undefined }}>{tx(l)}</span>
           <div className="ws-mc-t" ref={k ? undefined : rail}
             onPointerDown={(ev) => { if (ev.button === 0 && seek && rail.current) seek(frame(timeOf(ev.clientX))); }}
-            onDoubleClick={(ev) => { if (rail.current) setKeys(novaEm(frame(timeOf(ev.clientX)))); }}>
+            onDoubleClick={(ev) => { if (rail.current) setKeys(onAddAt(frame(timeOf(ev.clientX)))); }}>
             {a < b && <div className="ws-mc-life" style={{ left: pct(a), width: `${((b - a) / width) * 100}%` }} />}
             {keyList.map((c, i) => (k === "" || c[k] !== undefined) && (
               <span key={i} className={`ws-mc-k${Math.abs(c.t - t) <= 0.02 ? " here" : ""}${arr?.i === i ? " arr" : ""}`}
