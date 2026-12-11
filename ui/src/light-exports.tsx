@@ -4,6 +4,7 @@
 // - This frame as SVG: the second under the playhead redrawn as vector drawing (ws-vector).
 // - Lottie: the selected stretch (or 3 s from the playhead) as a vector flip book a site plays; texts and pictures stay
 //   out (a site writes its own text). All into exports/, which never counts as a change to the film.
+import type { FilmPage } from "./page";
 import { tx, DEC } from "./i18n";
 import { useState } from "react";
 import { tool } from "./api";
@@ -13,32 +14,8 @@ type Json = any;
 const vg = (x: number) => x.toFixed(1).replace(".", DEC);
 const kb = (n: number) => (n > 1e6 ? `${vg(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
-/** The film's own letters, put inside the SVG (only the families its texts use), so it looks the same anywhere. */
-async function fontsUsed(win: any, families: Set<string>): Promise<string> {
-  const out: string[] = [];
-  const clean = (s: string) => s.replace(/["']/g, "").trim().toLowerCase();
-  for (const sh of [...win.document.styleSheets]) {
-    let rules: any[] = [];
-    try { rules = [...sh.cssRules]; } catch { continue; }
-    for (const r of rules) {
-      if (r.constructor?.name !== "CSSFontFaceRule" && r.type !== 5) continue;
-      const fam = clean(r.style.getPropertyValue("font-family"));
-      if (!families.has(fam)) continue;
-      const m = /url\(["']?([^"')]+)["']?\)/.exec(r.style.getPropertyValue("src"));
-      if (!m) continue;
-      try {
-        const url = new URL(m[1], sh.href || win.document.baseURI).href;
-        const b = await (await fetch(url)).blob();
-        const d = await new Promise<string>((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.readAsDataURL(b); });
-        out.push(`@font-face{font-family:'${r.style.getPropertyValue("font-family").replace(/["']/g, "")}';src:url(${d});font-weight:${r.style.getPropertyValue("font-weight") || "normal"};font-style:${r.style.getPropertyValue("font-style") || "normal"}}`);
-      } catch { /* that letter stays as the system's */ }
-    }
-  }
-  return out.join("");
-}
-
-export function OutputsLight({ film, latest, run, win, t, range, dur, say, dismiss }: {
-  film: string; latest: Json; run: (label: string, name: string, args: Json) => Promise<Json>; win: () => any; t: number;
+export function OutputsLight({ film, latest, run, url, getPage, W, H, t, range, dur, say, dismiss }: {
+  film: string; latest: Json; run: (label: string, name: string, args: Json) => Promise<Json>; url: string; getPage: () => FilmPage | null; W: number; H: number; t: number;
   range: [number, number] | null; dur: number; say: (s: string) => void; dismiss: () => void;
 }) {
   const [fmt, setFmt] = useState(() => { try { return localStorage.getItem("ws.anim.fmt") || "gif"; } catch { return "gif"; } });
@@ -54,32 +31,32 @@ export function OutputsLight({ film, latest, run, win, t, range, dur, say, dismi
   };
   const save = async (name: string, text: string) => tool("hub_2d", { film, export: { name, text } });
   const svg = async () => {
-    const w = win(); if (!w?.renderOut) { say(tx("The preview is not ready")); return; }
+    if (!getPage()?.info?.renderOut) { say(tx("The preview is not ready")); return; }
     setBusy("svg");
-    let g: { win: any; dismiss: () => void } | null = null;
+    let g: { page: FilmPage; dismiss: () => void } | null = null;
     try {
-      g = await openRecordable(w.location.href);
-      const q = await recordFrame(g.win, t);
+      g = await openRecordable(url, W, H);
+      const q = await recordFrame(g.page, t);
       const fams = new Set<string>();
       const join = (fs: any[]) => fs.forEach((f) => { if (f.k === "group") join(f.shapes); else if (f.k === "text") { const m = /\d(?:\.\d+)?px(?:\s*\/\s*\S+)?\s+(.+)$/.exec(f.font); m?.[1].split(",").forEach((x: string) => fams.add(x.replace(/["']/g, "").trim().toLowerCase())); } });
       join(q.shapes);
-      const r = await save(`frame_${vg(t)}s.svg`, toSVG(q, await fontsUsed(g.win, fams)));
+      const r = await save(`frame_${vg(t)}s.svg`, toSVG(q, await g.page.fontsUsed([...fams])));
       say(tx("Saved: {0} ({1}, {2} drawings)", r.file.split("/").pop(), kb(r.bytes), q.shapes.length) + (q.outside.length ? " · " + tx("left out: {0}", q.outside.join(", ")) : ""));
     } catch (e: any) { console.error("ws-outputs", e); say(e?.message || String(e)); }
     g?.dismiss();
     setBusy("");
   };
   const lottie = async () => {
-    const w = win(); if (!w?.renderOut) { say(tx("The preview is not ready")); return; }
+    if (!getPage()?.info?.renderOut) { say(tx("The preview is not ready")); return; }
     const a = range ? range[0] : t, b = range ? range[1] : Math.min(dur, t + 3);
     const f = Math.min(fps, 24), n = Math.max(1, Math.round((b - a) * f));
     if (n > 240) { say(tx("Too long for a Lottie: choose up to {0} s (Shift+drag on the ruler)", Math.floor(240 / f))); return; }
     setBusy("lottie");
-    let g: { win: any; dismiss: () => void } | null = null;
+    let g: { page: FilmPage; dismiss: () => void } | null = null;
     try {
-      g = await openRecordable(w.location.href);
+      g = await openRecordable(url, W, H);
       const qs = [];
-      for (let i = 0; i < n; i++) qs.push(await recordFrame(g.win, a + i / f));
+      for (let i = 0; i < n; i++) qs.push(await recordFrame(g.page, a + i / f));
       const L = toLottie(qs, f, film);
       const r = await save(`${film}_${vg(a)}-${vg(b)}s.lottie.json`, JSON.stringify(L.json));
       say(tx("Saved: {0} ({1}, {2} frames)", r.file.split("/").pop(), kb(r.bytes), n) + (L.texts || L.images ? " · " + tx("texts and pictures left out ({0})", L.texts + L.images) : ""));

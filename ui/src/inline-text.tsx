@@ -7,23 +7,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 /** How a text looks, in frame pixels (`k` multiplies the font size when the text is drawn scaled). */
 export type Visual = { font: string; k?: number; fill?: string; stroke?: string; sw?: number; align?: string; lh?: number; pad?: number; upper?: boolean; spacing?: number; italic?: boolean };
 
-/** The film's own letters (its @font-face rules) copied into the editor page, so the cursor writes in them. */
-function fontsOfFilm() {
-  try {
-    const f = document.querySelector("iframe[title=film]") as HTMLIFrameElement | null;
-    const d = f?.contentDocument; if (!d) return;
-    const base = d.baseURI, rules: string[] = [];
-    for (const ss of Array.from(d.styleSheets)) {
-      let rs: CSSRuleList; try { rs = ss.cssRules; } catch { continue; }
-      for (const r of Array.from(rs)) if (r instanceof (f!.contentWindow as any).CSSFontFaceRule || r.constructor?.name === "CSSFontFaceRule")
-        rules.push(r.cssText.replace(/url\((["']?)([^)"']+)["']?\)/g, (_m: string, _q: string, u: string) => `url("${new URL(u, base).href}")`));
-    }
-    let el = document.getElementById("ws-fonts-film");
-    if (!el) { el = document.createElement("style"); el.id = "ws-fonts-film"; document.head.appendChild(el); }
-    const txt = rules.join(" ");
-    if (el.textContent !== txt) el.textContent = txt;
-  } catch { /* the film is reloading */ }
-}
 
 /** The font with its size multiplied by k ("800 64px Rubik" → "800 128px Rubik"). */
 function scale(font: string, k: number) {
@@ -31,7 +14,7 @@ function scale(font: string, k: number) {
 }
 
 /** Where the cursor goes for a click at (rx, ry) inside a box of size bw × bh: the index in `text`. */
-export function caretDe(text: string, font: string, lh: number, align: string, pad: number, bw: number, bh: number, rx: number, ry: number) {
+export function caretAt(text: string, font: string, lh: number, align: string, pad: number, bw: number, bh: number, rx: number, ry: number) {
   const c = document.createElement("canvas").getContext("2d")!;
   c.font = font;
   const lines = text.split("\n");
@@ -62,10 +45,10 @@ export function WriteInFrame({ text, look, bw, bh, clique, accent = "#7fb0ff", l
   const done = useRef(false);
   const lines = v.split("\n").length;
   useLayoutEffect(() => {
-    fontsOfFilm();
+    // the film's letters are already in this page (Film.tsx puts them in through the bridge: installFilmFonts)
     const el = ref.current; if (!el) return;
     el.focus();
-    const i = clique ? caretDe(text, font, lh, align, pad, bw, bh, clique[0], clique[1]) : text.length;
+    const i = clique ? caretAt(text, font, lh, align, pad, bw, bh, clique[0], clique[1]) : text.length;
     el.setSelectionRange(i, i);
   }, []);
   const end = (s: string | null) => { if (done.current) return; done.current = true; onDone(s === text ? null : s); };

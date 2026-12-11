@@ -12,11 +12,11 @@ const dur = (s: number) => { const m = Math.floor(s / 60), r = Math.round((s - m
 
 export function FilmSummary({ info, W, H, fps, duration, scenes, elements, layers, clips, notes, version, background, hints }: {
   info: Json; W: number; H: number; fps: number; duration: number; scenes: number; elements: number; layers: number;
-  clips: Json[]; notes: number; version?: Json; background: () => string; hints: any;
+  clips: Json[]; notes: number; version?: Json; background: () => Promise<string>; hints: any;
 }) {
   const [color, setColor] = useState("");
   const [sheet, setSheet] = useState<Json>(null);
-  useEffect(() => { const k = setTimeout(() => setColor(background()), 600); return () => clearTimeout(k); }, [info?.dir]);
+  useEffect(() => { let live = true; const k = setTimeout(() => background().then((c) => { if (live) setColor(c); }), 600); return () => { live = false; clearTimeout(k); }; }, [info?.dir]);
   useEffect(() => {
     if (!info?.dir) return;
     fetch(fileUrl(`${info.dir}/check-sheet.json`, Date.now())).then((r) => (r.ok ? r.json() : null)).then(setSheet).catch(() => setSheet(null));

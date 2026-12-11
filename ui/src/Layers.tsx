@@ -4,7 +4,7 @@
 import { WriteInFrame } from "./inline-text";
 import { tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
-import { Json, tool } from "./api";
+import { filmUrl, Json, tool } from "./api";
 import { evalItem, Item } from "./Motion";
 import { copyItems, duplicate, group, hasClip, hideThenRemove, layerName, pasteItems, r2, remove, reorder, replace, setProp, shift, split, topOf, trim, uid, ungroup, withInside } from "./LayerOps";
 import { groupsOf } from "./Motion";
@@ -110,7 +110,7 @@ export async function dropOnFrame(e: React.DragEvent, px: number, py: number, L:
   } else if (f.type.startsWith("video/")) {
     if (f.size > 400e6) return;
     const src = await L.upload(f);
-    const it = await videoItem(src, f.name.replace(/\.[^.]+$/, ""), t, t + 600, W, H, L.url.replace(/[^/]*$/, ""));
+    const it = await videoItem(src, f.name.replace(/\.[^.]+$/, ""), t, t + 600, W, H, filmUrl(L.url).replace(/[^/]*$/, ""));
     const pl = { ...it, x: Math.round(px - it.w / 2), y: Math.round(py - it.h / 2) };
     L.update([...L.items, pl]);
     select?.(pl.id);

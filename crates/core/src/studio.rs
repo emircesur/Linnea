@@ -634,6 +634,7 @@ fn t_2d(c: &Ctx, a: &Value) -> Result<Value> {
         if !p.is_file() {
             bail!("no such picture: {src}");
         }
+        crate::layers::media_file(src)?;
         let dir = f.dir.join("vh2d");
         std::fs::create_dir_all(&dir)?;
         let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();

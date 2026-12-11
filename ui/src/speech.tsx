@@ -4,6 +4,7 @@
 // (window.TIMINGS of films made with the film template: the narration measured by Whisper), from the film's words file (Linnea's transcript)
 // or from the caption layers. Out of it: the captions as an .srt file (download or copy), one caption per phrase or
 // split every N words. Nothing in the film changes.
+import type { FilmPage } from "./page";
 import { tx } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Download, RefreshCw, Search, Upload } from "lucide-react";
@@ -37,9 +38,9 @@ export function phrasesOf(ps: Word[]): Phrase[] {
 }
 
 /** The film's spoken text and where it came from. */
-export async function loadSpoken(win: any, info: Json, items2d: Json[]): Promise<{ phrases: Phrase[]; font: string }> {
+export async function loadSpoken(page: FilmPage | null, info: Json, items2d: Json[]): Promise<{ phrases: Phrase[]; font: string }> {
   try {
-    const T = win?.TIMINGS;
+    const T = page ? await page.timings() : null;
     const list = Array.isArray(T) ? T : T && typeof T === "object" ? Object.keys(T).sort((a, b) => +a - +b).map((k) => T[k]) : null;
     if (list?.length && list.some((f: Json) => f?.words?.length)) {
       const phrases = list.filter((f: Json) => f?.words?.length).map((f: Json) => {
@@ -99,7 +100,7 @@ export function srtOf(phrases: Phrase[], n0 = 0): string {
   return blocks.map(([a, b, s], i) => `${i + 1}\n${srtT(a)} --> ${srtT(Math.max(b, a + 0.3))}\n${s}\n`).join("\n");
 }
 
-export function TextSpoken({ win, info, items2d, t, seek, say, name, onImport }: { win: () => any; info: Json; items2d: Json[]; t: number; seek: (t: number) => void; say: (s: string) => void; name: string; onImport?: (c: { t0: number; t1: number; text: string }[]) => void }) {
+export function TextSpoken({ getPage, info, items2d, t, seek, say, name, onImport }: { getPage: () => FilmPage | null; info: Json; items2d: Json[]; t: number; seek: (t: number) => void; say: (s: string) => void; name: string; onImport?: (c: { t0: number; t1: number; text: string }[]) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const bringSrt = (f: File) => f.text().then((s) => {
     const c = loadSrt(s);
@@ -110,7 +111,7 @@ export function TextSpoken({ win, info, items2d, t, seek, say, name, onImport }:
   const [q, setQ] = useState("");
   const [n, setN] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  const le = () => loadSpoken(win(), info, items2d).then(setData);
+  const le = () => loadSpoken(getPage(), info, items2d).then(setData);
   useEffect(() => { le(); const id = setTimeout(le, 2500); return () => clearTimeout(id); }, [info?.id]);
   const phrases = data?.phrases || [];
   const found = useMemo(() => { const k = q.trim().toLowerCase(); return k ? phrases.filter((f) => f.text.toLowerCase().includes(k)).length : 0; }, [q, phrases]);

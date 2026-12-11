@@ -1,6 +1,5 @@
 // Films written as code: live preview from the page itself, notes drawn on frames, the check tour, manual renders.
 import { OutputsLight } from "./light-exports";
-import { resolutionPreview } from "./preview-res";
 import { HEIGHT_Q, saveModeQ, loadModeQ, flagDrawing, ModeFrames, FramesScene, SelectorFrames, useFrames } from "./scene-thumbs";
 import { markerBefore, MARKER_COLOR_NAMES, newMarker, PanelMarkers } from "./markers";
 import { lang, tx, DEC } from "./i18n";
@@ -13,7 +12,8 @@ import { TreeFilm } from "./film-tree";
 import { RecordNarration } from "./narrate";
 import { isTemplate, HomeScreen, swapTemplate } from "./home";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, Copy, FolderOpen, Image as ImageIcon, MousePointer2, Pause, Pen, Play, Plus, RefreshCw, Repeat, Square, Trash2, Undo2, X } from "lucide-react";
-import { Activity, dur, fetchJson, fileUrl, Json, runJob, tc, tool, useLoad } from "./api";
+import { Activity, dur, fetchJson, fileUrl, filmUrl, Json, runJob, tc, tool, useLoad } from "./api";
+import { FILM_SANDBOX, FilmPage, installFilmFonts, linkFrame, shotCanvas } from "./page";
 import { SoundPanel } from "./Studio";
 import { evalItem, LayerOverlay, useLayerKeys, useLayers } from "./Layers";
 import { Scopes } from "./Scopes";
@@ -78,7 +78,7 @@ const STATUS: Record<string, string> = { open: tx("Open"), claude: "Claude'da", 
 const formats: [string, number, number][] = [["9:16", 1080, 1920], ["16:9", 1920, 1080], ["1:1", 1080, 1080], ["4:5", 1080, 1350]];
 
 export function Films({ act, open, say }: { act: Activity; open: (id: string) => void; say: (s: string) => void }) {
-  const films = useLoad(() => tool("hub_films"), [act.events.length]);
+  const films = useLoad(() => tool("hub_films"), [act.seen]);
   const [title, setTitle] = useState("");
   const [fmt, setFmt] = useState(0);
   const [len, setLen] = useState(15);
@@ -111,7 +111,7 @@ export function Films({ act, open, say }: { act: Activity; open: (id: string) =>
           <button className="btn primary" disabled={!title || !(len >= 0.5)} onClick={() => make({ title, width: formats[fmt][1], height: formats[fmt][2], dur: len })}><Plus />{tx("Create")}</button>
         </div>
         <p className="sec" style={{ marginBottom: 16, maxWidth: 760 }}>{tx("Films are written as code: Claude draws every second in")} <span className="num">film.js</span> {tx("and Linnea plays it live without rendering. You leave notes on frames, Claude fixes them and the preview reloads by itself. You render when you are ready.")}</p>
-        {!all.length && !films.loading && <div className="empty">{tx("No films yet. Ask Claude to \"make a film in Linnea\", or open a blank template here. Folder:")} <span className="num">{films.data?.folder}</span></div>}
+        {!all.length && !!films.data && <div className="empty">{tx("No films yet. Ask Claude to \"make a film in Linnea\", or open a blank template here. Folder:")} <span className="num">{films.data?.folder}</span></div>}
         <HomeScreen films={all} open={open} say={say} reload={films.reload} />
         {all.length > 0 && <div className="rowx" style={{ marginBottom: 16 }}><ListTools q={q} setQ={setQ} sort={sort} setSort={setSort} placeholder={tx("Search films")} /></div>}
         {all.length > 0 && !list.length && <div className="empty">{tx("Nothing matches")}</div>}
@@ -183,6 +183,8 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const [watch, setWatch] = useState<Json | null>(null);
   const [busy, setBusy] = useState<{ label: string; p: number } | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  // the link to the page in the preview, made again at each load (the page has its own origin: see page.ts)
+  const page = useRef<FilmPage | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const tRef = useRef(0);
 
@@ -247,22 +249,14 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const PAGES = still ? Math.max(1, Math.round(DUR)) : 0;
   useEffect(() => { STILL.on = still; return () => { STILL.on = false; }; }, [still]);
   scenesRef.current = scenes.length ? scenes : info?.scenes || [];
-  const win = () => frame.current?.contentWindow as any;
   // the camera layer is seen through while playing and in the camera view (C); otherwise it steps aside, so what
   // the person drags on the frame sits where they see it
   const camOff = useRef(true);
   const draw = useCallback((x: number) => {
-    const w = win();
-    if (!w || !w.renderOut) return;
-    w.VH2D_CAMERA_OFF = camOff.current;
-    try {
-      const t0 = performance.now();
-      const r = w.renderOut(x);
-      if (r && r.then) r.then(() => flagDrawing(performance.now() - t0, false), () => {}); else flagDrawing(performance.now() - t0, false);
-      if (r && r.catch) r.catch((e: any) => setPageErr(String(e?.message || e)));
-    } catch (e: any) {
-      setPageErr(String(e?.message || e));
-    }
+    const p = page.current;
+    if (!p) return;
+    const t0 = performance.now();
+    p.render(x, { cam: camOff.current }).then(() => flagDrawing(performance.now() - t0, false), (e: any) => { if (page.current === p && e?.message !== "the page is gone") setPageErr(String(e?.message || e)); });
   }, []);
   const [side, setSide] = useState<"props" | "sound" | "langs" | "ai" | "versions" | "post" | "exports">("props");
   const showSide = (k: "props" | "sound" | "langs" | "ai" | "versions" | "post" | "exports") => { setSide(k); setPane((p) => (p.r ? p : { ...p, r: true })); };
@@ -354,9 +348,13 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   // F1 help and the interface zoom (help-panel.tsx)
   useEffect(() => { applyZoomUI(); return enableHelp((s) => say(s)); }, []);
   const [boxes, setBoxes] = useState<Box[]>([]);
+  // puppets as the page knows them (KE_PUPPET), by name; `asked` holds the names already asked for
+  const [puppets, setPuppets] = useState<Record<string, Json | null>>({});
+  const asked = useRef(new Set<string>());
   const [reg, setReg] = useState<Reg[]>([]);
   const [selEl, setSelEl] = useState("");
-  const refreshBoxes = () => setTimeout(() => { try { setBoxes([...((frame.current?.contentWindow as any)?.KE_BOXES || [])]); } catch { /* loading */ } }, 40);
+  // the boxes of the frame drawn last (the page answers once the draw in progress is done)
+  const refreshBoxes = () => { const p = page.current; p?.boxes().then((b) => { if (page.current === p) setBoxes(b); }, () => { /* loading */ }); };
   // undo / redo over both the element edits and the layers
   const hist = useRef<{ past: Json[]; future: Json[] }>({ past: [], future: [] });
   const snap = useRef<{ edits: Json; items: Json[]; ok?: boolean }>({ edits: {}, items: [] });
@@ -367,37 +365,37 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     hist.current.future = [];
     setHistV((v) => v + 1);
   };
-  const E = useElements("hub_2d", { film: id }, () => frame.current?.contentWindow, () => { draw(tRef.current); refreshBoxes(); }, () => draw(tRef.current),
+  const E = useElements("hub_2d", { film: id }, () => page.current, () => { draw(tRef.current); refreshBoxes(); }, () => draw(tRef.current),
     (prev) => remember({ edits: prev, items: snap.current.items }));
   const [clips, setClips] = useState<Json[]>([]);
   const [push, setPush] = useState(loadPush);
   const [sel2d, setSel2d] = useState("");
   const [pathFor, setPathFor] = useState("");
   const L = useLayers("hub_2d", { film: id }, (items) => {
-    const w = win();
-    if (w?.VH2D) w.VH2D.set(items).then(() => draw(tRef.current));
+    page.current?.items(items).then((has) => { if (has) draw(tRef.current); }, () => {});
   }, (prev) => remember({ edits: snap.current.edits, items: prev }));
   snap.current = { edits: E.edits, items: L.items, ok: E.loaded && L.loaded };
   // labels whose box follows the text, measured in the film's own page (its fonts)
   useEffect(() => {
-    const w = win(); if (!w?.document || !L.loaded || !L.items.some((x: Json) => x.hug)) return;
-    const jump = () => { const n = hugItems(w.document, L.items); if (n) L.update(n, true); };
-    jump(); w.document.fonts?.ready?.then(jump, () => {});
-  }, [L.items, L.loaded]);
+    const p = page.current; if (!p || !ready || !L.loaded || !L.items.some((x: Json) => x.hug)) return;
+    let live = true;
+    p.fonts().then(installFilmFonts).then(() => { if (!live || page.current !== p) return; const n = hugItems(document, L.items); if (n) L.update(n, true); });
+    return () => { live = false; };
+  }, [L.items, L.loaded, ready]);
   // a look before applying (Library hover): the change is drawn, playing around its seconds, and nothing is saved
   const amRaf = useRef(0), amTime = useRef(0), playingRef = useRef(false);
   playingRef.current = playing;
   const sample = (q: Sample | null) => {
-    const w = win(); cancelAnimationFrame(amRaf.current); const time = ++amTime.current;
-    if (!w) return;
+    const p = page.current; cancelAnimationFrame(amRaf.current); const time = ++amTime.current;
+    if (!p) return;
     if (!q) {
-      try { w.KE?.setEdits(snap.current.edits); } catch { /* reloading */ }
-      Promise.resolve(w.VH2D ? w.VH2D.set(snap.current.items) : 0).then(() => { if (time === amTime.current && !playingRef.current) draw(tRef.current); }, () => {});
+      p.edits(snap.current.edits).catch(() => { /* reloading */ });
+      p.items(snap.current.items).then(() => { if (time === amTime.current && !playingRef.current) draw(tRef.current); }, () => {});
       return;
     }
     if (playingRef.current) return;
-    try { if (q.e) w.KE?.setEdits(q.e); } catch { /* reloading */ }
-    Promise.resolve(q.l && w.VH2D ? w.VH2D.set(q.l) : 0).then(() => {
+    if (q.e) p.edits(q.e).catch(() => { /* reloading */ });
+    Promise.resolve(q.l ? p.items(q.l) : 0).then(() => {
       if (time !== amTime.current) return;
       if (q.b - q.a < 0.05) { draw(q.a); return; }
       const a = Math.max(0, q.a - 0.25), b = q.b + 0.45, start = performance.now();
@@ -442,9 +440,9 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const undoRef = useRef({ undo, redo });
   undoRef.current = { undo, redo };
   useEffect(() => {
-    const w = win();
-    if (!ready || !w?.KE?.setLang) return;
-    w.KE.setLang(viewLang?.code || "", viewLang?.texts);
+    const p = page.current;
+    if (!ready || !p?.info?.lang) return;
+    p.lang(viewLang?.code || "", viewLang?.texts).catch(() => {});
     draw(tRef.current);
     refreshBoxes();
   }, [viewLang, ready]);
@@ -464,45 +462,43 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   // what the film paints outside every element, at nine seconds (from the same hidden page as the scan)
   const [loose, setLoose] = useState<{ t: number; loose: number[][]; share: number }[]>([]);
   const scanFrame = useRef<HTMLIFrameElement>(null);
+  const scanPage = useRef<FilmPage | null>(null);
   const scanKey = `${id}@${rev}`;
   useEffect(() => {
     if ((left !== "layers" && side !== "langs" && side !== "props") || !ready || !info) return;
-    const w = frame.current?.contentWindow as any;
-    if (!w?.KE) return;
+    if (!page.current?.info?.ke) return;
     const known = REGISTRY.get(scanKey);
     if (known) { setReg(known); setLoose(LOOSE.get(scanKey) || []); }
     else setScanning(true);
   }, [side, left, ready, rev]);
   const onScanLoad = () => {
-    const w = scanFrame.current?.contentWindow as any;
+    const p = (scanPage.current = linkFrame(scanFrame.current, scanPage.current));
+    if (!p) return;
     const key = scanKey;
-    const alive = () => scanFrame.current?.contentWindow === w && key === scanKeyRef.current;
-    const t0 = Date.now();
-    const wait = () => {
+    const alive = () => scanPage.current === p && key === scanKeyRef.current;
+    p.ready().then((i) => {
       if (!alive()) return;
-      if (w?.READY !== true) {
-        if (Date.now() - t0 < 30000) setTimeout(wait, 100);
-        else setScanning(false);
-        return;
-      }
-      try { w.KE?.setEdits(snap.current.edits); } catch { /* an older page */ }
-      scanRegistry(w, info?.dur || 10, 0.5, (r) => alive() && setReg((prev) => (r.length >= prev.length ? r : prev)), alive).then((r) => {
+      if (!i.ready) { setScanning(false); return; }
+      p.edits(snap.current.edits).catch(() => { /* an older page */ });
+      scanRegistry(p, info?.dur || 10, 0.5, (r) => alive() && setReg((prev) => (r.length >= prev.length ? r : prev)), alive).then((r) => {
         if (!alive()) return;
         REGISTRY.set(key, r);
         if (REGISTRY.size > 20) REGISTRY.delete(REGISTRY.keys().next().value!);
         setReg(r);
         const d = info?.dur || 10;
         const times = Array.from({ length: 9 }, (_, k) => Math.round(((d * (k + 0.5)) / 9) * 100) / 100);
-        Promise.resolve(w.KE_AUDIT ? w.KE_AUDIT(times) : null).catch(() => null).then((a: Json) => {
+        (i.audit ? p.audit(times) : Promise.resolve(null)).catch(() => null).then((a: Json) => {
           const found = ((a?.frames || []) as Json[]).filter((f) => f.loose?.length);
           LOOSE.set(key, found);
           if (alive()) setLoose(found);
           setScanning(false);
         });
       });
-    };
-    wait();
+    });
   };
+  // the hidden copy is gone once the scan ends; so is its link (and the preview's, when the film closes)
+  useEffect(() => { if (!scanning) { scanPage.current?.close(); scanPage.current = null; } }, [scanning]);
+  useEffect(() => () => { page.current?.close(); scanPage.current?.close(); }, []);
   const scanKeyRef = useRef(scanKey);
   scanKeyRef.current = scanKey;
   const seek = useCallback((x: number) => {
@@ -517,31 +513,30 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const onLoad = () => {
     setReady(false);
     setPageErr("");
-    const w = win();
-    if (!w) return;
-    w.addEventListener("error", (e: any) => setPageErr(`${e.message} (${String(e.filename || "").split("/").pop()}:${e.lineno})`));
-    const t0 = Date.now();
-    const wait = () => {
-      if (w.READY === true) {
-        setReady(true);
-        // the page read tweaks.json when it loaded; a layer or edit made in the last moment may not be saved
-        // yet, so the app's own state (once it has loaded) goes in again
-        if (snap.current.ok) {
-          try {
-            w.KE?.setEdits(snap.current.edits);
-            const p = w.VH2D?.set(snap.current.items);
-            if (p?.then) p.then(() => draw(tRef.current));
-          } catch { /* an older page without the hook */ }
-        }
-        let s = w.VH_SCENES;
-        if (typeof s === "function") s = s();
-        setScenes(Array.isArray(s) ? s : []);
-        if (resRef.current !== 1) resolutionPreview(w, resRef.current);
-        draw(tRef.current);
-      } else if (Date.now() - t0 < 30000) setTimeout(wait, 60);
-      else setPageErr(typeof w.renderOut === "function" ? tx("window.READY never became true") : tx("window.renderOut is not defined"));
-    };
-    wait();
+    const p = (page.current = linkFrame(frame.current, page.current));
+    asked.current.clear();
+    setPuppets({});
+    if (!p) return;
+    p.onError = (e) => setPageErr(`${e.message} (${String(e.file || "").split("/").pop()}:${e.line})`);
+    p.ready().then((i) => {
+      if (page.current !== p) return;
+      if (!i.ready) {
+        setPageErr(!i.answered ? tx("The film page does not answer") : i.renderOut ? tx("window.READY never became true") : tx("window.renderOut is not defined"));
+        return;
+      }
+      setReady(true);
+      // the page read tweaks.json when it loaded; a layer or edit made in the last moment may not be saved
+      // yet, so the app's own state (once it has loaded) goes in again
+      if (snap.current.ok) {
+        if (i.ke) p.edits(snap.current.edits).catch(() => {});
+        if (i.vh2d) p.items(snap.current.items).then(() => draw(tRef.current), () => {});
+      }
+      setScenes(i.scenes);
+      if (resRef.current !== 1) p.res(resRef.current).catch(() => {});
+      // the film's letters in this page too: writing on the frame and labels that follow their text use them
+      p.fonts().then(installFilmFonts);
+      draw(tRef.current);
+    });
   };
   // Playback: the audio is the clock when there is sound.
   useEffect(() => {
@@ -553,8 +548,8 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       a.play().catch(() => {});
     }
     // video layers play along while the preview plays, and seek to the exact frame when it stops
-    const pw = win();
-    if (pw) pw.VH2D_PLAYING = true;
+    const pw = page.current;
+    pw?.set({ VH2D_PLAYING: true }).catch(() => {});
     let raf = 0;
     let pending = false;
     const loopFn = () => {
@@ -572,18 +567,12 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       }
       tRef.current = x;
       setT(x);
-      const w = win();
-      if (w?.renderOut && !pending) {
-        try {
-          const t0 = performance.now();
-          const r = w.renderOut(x);
-          if (r && r.then) {
-            pending = true;
-            r.finally(() => { pending = false; flagDrawing(performance.now() - t0, true); });
-          } else flagDrawing(performance.now() - t0, true);
-        } catch (e: any) {
-          setPageErr(String(e?.message || e));
-        }
+      // one frame at a time: the next second is asked for once the page has drawn this one
+      const p = page.current;
+      if (p && !pending) {
+        pending = true;
+        const t0 = performance.now();
+        p.render(x, { cam: camOff.current }).catch((e: any) => { if (page.current === p && e?.message !== "the page is gone") setPageErr(String(e?.message || e)); }).finally(() => { pending = false; flagDrawing(performance.now() - t0, true); });
       }
       raf = requestAnimationFrame(loopFn);
     };
@@ -591,7 +580,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     return () => {
       cancelAnimationFrame(raf);
       a?.pause();
-      if (pw) { pw.VH2D_PLAYING = false; draw(tRef.current); }
+      if (pw) { pw.set({ VH2D_PLAYING: false }).catch(() => {}); draw(tRef.current); }
     };
     // eslint-disable-next-line
   }, [playing, loop, range, info?.audio, DUR]);
@@ -1211,7 +1200,20 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
       },
     } as Lane,
   ].filter((ln) => ln.key !== "elements" || reg.length > 0);
-  const puppetInfo = (name: string) => win()?.KE_PUPPET?.(name) || null;
+  // what the page knows of a puppet (KE_PUPPET), asked once per page load and kept; one it did not have yet is
+  // asked again after a moment (it may have been linked since)
+  const puppetInfo = (name: string) => {
+    const p = page.current;
+    if (name && p && ready && !asked.current.has(name)) {
+      asked.current.add(name);
+      p.puppet(name).then((x) => {
+        if (page.current !== p) return;
+        setPuppets((m) => ({ ...m, [name]: x || null }));
+        if (!x) setTimeout(() => asked.current.delete(name), 2000);
+      }, () => asked.current.delete(name));
+    }
+    return puppets[name] || null;
+  };
   // where one is, above the frame: Film › Scene › parents › the chosen one.
   // A click goes back up a level (Film = nothing chosen; the scene = its start).
   const motionPath: [string, () => void][] = (() => {
@@ -1307,8 +1309,8 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const modifyRes = (v: number) => {
     setRes(v); resRef.current = v;
     try { localStorage.setItem("ws.preview", String(v)); } catch { /* private window */ }
-    if (!resolutionPreview(win(), v) && v !== 1) say(tx("This film draws without a 2D canvas: its preview stays at full size"));
-    draw(tRef.current);
+    const p = page.current;
+    (p ? p.res(v) : Promise.resolve(false)).then((ok) => { if (!ok && v !== 1) say(tx("This film draws without a 2D canvas: its preview stays at full size")); draw(tRef.current); }, () => {});
   };
   // in the compact arrangement the frame keeps a small pill (zoom, safe areas,
   // rulers) and the other view tools go into its "⋯" menu, so the picture gets the room
@@ -1407,7 +1409,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         {openNotes.length > 0 && (
           <button className="btn" onClick={() => copy(tx("The film \"{0}\" ({1}) in Linnea has {2} notes. Read them with hub_notes (look at images.crop first), fix them, and for each one write hub_note_update status=fixed with a short reply. Do not render.", info.title, id, openNotes.length), tx("Message for Claude copied"))}><Copy />{tx("Send to Claude")}</button>
         )}
-        {still ? <ExportMenu design={id} page={Math.min(PAGES - 1, Math.floor(t))} pages={PAGES} disabled={!!busy} say={say} done={() => setExportRev(Date.now())} /> : <RenderMenu film={id} disabled={!!busy} latest={latest} fixed={toCheck.length + notes.filter((n) => n.status === "done" && !n.version).length} run={run} lang={viewLang?.code || ""} dur={DUR} W={W} H={H} win={win} t={t} range={range} say={say} />}
+        {still ? <ExportMenu design={id} page={Math.min(PAGES - 1, Math.floor(t))} pages={PAGES} disabled={!!busy} say={say} done={() => setExportRev(Date.now())} /> : <RenderMenu film={id} disabled={!!busy} latest={latest} fixed={toCheck.length + notes.filter((n) => n.status === "done" && !n.version).length} run={run} lang={viewLang?.code || ""} dur={DUR} W={W} H={H} url={info ? filmUrl(info.url) : ""} getPage={() => page.current} t={t} range={range} say={say} />}
       </div>
 
       {railEl && createPortal(<>
@@ -1448,7 +1450,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
           {left === "add" && <AddPanel L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => { select(ids); }} addSound={addSound}
             scenes={<SceneGrid film={id} L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => select(ids)} />}
             puppets={(dropRef: any) => <PuppetGrid film={id} L={L} t={t} W={W} H={H} dur={DUR} say={say} select={(ids) => select(ids)} dropRef={dropRef} makeFromImage={puppetFromImage} />} />}
-          {left === "spoken" && <TextSpoken win={win} info={info} items2d={items2d} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} name={id}
+          {left === "spoken" && <TextSpoken getPage={() => page.current} info={info} items2d={items2d} t={t} seek={(x) => { setPlaying(false); seek(x); }} say={say} name={id}
             onImport={(c) => {
               // the .srt becomes caption layers, as "Captions" makes them from the voice (replacing those)
               const had = items2d.some((x) => x.captions);
@@ -1484,10 +1486,10 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             <VersionPlayer v={watch} t={t} onTime={(x: number) => setT(x)} close={() => setWatch(null)} note={async (tt: number, text: string) => { await tool("hub_note_add", { film: id, t: tt, text, video: watch.file }); load(); say(tx("Note left on the version")); }} />
           ) : (
             <>
-              <iframe ref={frame} key={rev} src={`${info.url}?r=${rev}`} onLoad={onLoad} style={{ width: W, height: H, border: 0, display: "block", background: "#000", pointerEvents: "none", opacity: outlines ? 0.14 : 1 }} title="film" />
+              <iframe ref={frame} key={rev} src={`${filmUrl(info.url)}?r=${rev}`} sandbox={FILM_SANDBOX} onLoad={onLoad} style={{ width: W, height: H, border: 0, display: "block", background: "#000", pointerEvents: "none", opacity: outlines ? 0.14 : 1 }} title="film" />
               {outlines && <Outlines boxes={boxes.filter((b) => !E.edits[b.id]?.deleted && !E.edits[b.id]?.hidden)} items={L.items} t={t} W={W} H={H} />}
               {stepsOn && <Steps close={() => setStepsOn(false)} />}
-              {checkOn && !still && <Verify latest={latest} t={t} canvas={() => { try { return win()?.document.querySelector("canvas") || null; } catch { return null; } }} close={() => setCheckOn(false)} />}
+              {checkOn && !still && <Verify latest={latest} t={t} canvas={() => (page.current ? page.current.shot(128, Math.max(1, Math.round((H / W) * 128))).then(shotCanvas, () => null) : Promise.resolve(null))} close={() => setCheckOn(false)} />}
               {onionOn && !playing && !still && <SkinOnion url={`${info.url}?r=${rev}`} W={W} H={H} t={t} fps={FPS} edits={E.edits} />}
               {guides && <FrameGuides W={W} H={H} kind={guides} />}
               {mode === "live" && <NotesInFrame notes={notes} t={t} W={W} H={H} openIt={(n) => { setPlaying(false); seek(n.t); showLeft("notes"); }} />}
@@ -1500,10 +1502,8 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             </>
           )}
         </Viewer>
-        {scopes && !watch && <Scopes film={id} t={t} playing={playing} close={() => setScopes(false)} source={() => {
-          try { const d = frame.current?.contentDocument; return d ? [...d.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0] || null : null; } catch { return null; }
-        }} />}
-        {scanning && info && <iframe ref={scanFrame} key={scanKey} src={`${info.url}?r=${rev}&scan=1`} onLoad={onScanLoad} title="scan" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -20000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />}
+        {scopes && !watch && <Scopes film={id} t={t} playing={playing} close={() => setScopes(false)} source={(w, h) => (page.current ? page.current.shot(w, h) : Promise.resolve(null))} />}
+        {scanning && info && <iframe ref={scanFrame} key={scanKey} src={`${filmUrl(info.url)}?r=${rev}&scan=1`} sandbox={FILM_SANDBOX} onLoad={onScanLoad} title="scan" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -20000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />}
         <div id="note-host" style={{ width: "100%", maxWidth: 680 }} />
         {!ready && !watch && <div className="muted" style={{ fontSize: 12 }}>{pageErr ? <span className="err">{pageErr}</span> : tx("Loading the page")}</div>}
         {ready && pageErr && <div className="err" style={{ fontSize: 12 }}>{pageErr}</div>}
@@ -1553,11 +1553,11 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         {side === "props" && !one && selEl && <ElementPanel id={selEl} box={boxes.find((b) => b.id === selEl)} reg={reg.find((r) => r.id === selEl)} all={reg.filter((r) => !r.id.includes("~")).map((r) => ({ id: r.id, label: r.label || r.id }))} boxOf={(i) => boxes.find((b) => b.id === i)} E={E} t={t} W={W} H={H} close={() => setSelEl("")} seek={(x) => { setPlaying(false); seek(x); }} />}
         {side === "props" && !one && selEl && (() => {
           const b = boxes.find((x) => x.id === selEl);
-          if (b?.kind === "puppet") return <PuppetFields info={win()?.KE_PUPPET?.(b.puppet) || null} params={E.edits[selEl]?.params ?? b.params ?? {}} states={E.edits[selEl]?.states ?? b.states ?? []} localT={b.pt ?? 0} onParams={(params) => E.set(selEl, { params })} onStates={(states) => E.set(selEl, { states })} onLipsync={lip} />;
+          if (b?.kind === "puppet") return <PuppetFields info={puppetInfo(b.puppet || "")} params={E.edits[selEl]?.params ?? b.params ?? {}} states={E.edits[selEl]?.states ?? b.states ?? []} localT={b.pt ?? 0} onParams={(params) => E.set(selEl, { params })} onStates={(states) => E.set(selEl, { states })} onLipsync={lip} />;
           return <button className="btn sm" onClick={() => navigator.clipboard.writeText(tx("In the film \"{0}\" in Linnea, turn the element \"{1}\" (id {2}) into a puppet: save its drawing code to the library with puppet_save (things that may change, like colour or text, become params; if it animates, make it a rich puppet with states), draw it in the film with KE.puppet, keep the current edits, then hub_live.", id, b?.label || selEl, selEl)).then(() => say(tx("Message for Claude copied")))}>{tx("Have Claude make it a puppet")}</button>;
         })()}
         {side === "props" && !one && !selEl && !still && <FilmSummary info={info} W={W} H={H} fps={FPS} duration={DUR} scenes={scenesRef.current.length} elements={reg.filter((r) => !r.id.includes("~")).length} layers={L.items.length}
-          clips={clips} notes={openNotes.length} version={latest} background={() => { try { const c = win()?.document.querySelector("canvas") as HTMLCanvasElement | null; const x = c?.getContext("2d"); if (!x) return ""; const d = x.getImageData(2, 2, 1, 1).data; return "#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase(); } catch { return ""; } }}
+          clips={clips} notes={openNotes.length} version={latest} background={() => (page.current ? page.current.pixel(2, 2).then((d) => (d ? "#" + d.map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase() : "")) : Promise.resolve(""))}
           hints={<div className="kv tips">
               <span className="kbd">A</span><span>{tx("Add a title, shape, picture or puppet")}</span>
               <span className="kbd">Shift</span><span>{tx("Click to select several")}</span>
@@ -2072,7 +2072,7 @@ function NotesList({ notes, fps, seek, update }: Json) {
   );
 }
 
-function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 1080, H = 1920, win, t = 0, range = null, say = () => {} }: Json) {
+function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 1080, H = 1920, url = "", getPage = () => null, t = 0, range = null, say = () => {} }: Json) {
   const [open, setOpen] = useState(false);
   // the picture's quality (high, medium, light) and other films in the same queue
   const [level, setLevel] = useState<string>(() => { try { return localStorage.getItem("ws.level") || "high"; } catch { return "high"; } });
@@ -2125,7 +2125,7 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
             ))}
             <button className="btn sm" disabled={!outputs.length} onClick={recordOutputs}>{tx("Render the chosen ones ({0}), one after the other", outputs.length)}</button>
           </div>
-          <OutputsLight film={film} latest={latest} run={run} win={win} t={t} range={range} dur={dur} say={say} dismiss={() => setOpen(false)} />
+          <OutputsLight film={film} latest={latest} run={run} url={url} getPage={getPage} W={W} H={H} t={t} range={range} dur={dur} say={say} dismiss={() => setOpen(false)} />
           <div className="ws-outputs">
             <button className="btn sm ghost" onClick={openOthers}>{others ? tx("Hide the other films") : tx("Other films in the queue…")}</button>
             {others && (!others.length ? <span className="muted">{tx("No other films")}</span> : <>

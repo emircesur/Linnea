@@ -7,7 +7,7 @@ import {
   ArrowUpRight, Bookmark, Circle, CircleDot, Diamond, Eye, EyeOff, Gauge, GripVertical, Hash, Image as ImageIcon, Keyboard, Link2, Lock, PenLine, Plus, Rows3, Search,
   Smartphone, Sparkles, Square, Subtitles, FolderClosed, Film, Music, ChevronRight, Trash2, Type, TypeOutline, Unlock, X, Blend, PanelBottom, MessageSquareText, Clapperboard,
 } from "lucide-react";
-import { Json, tool } from "./api";
+import { filmUrl, Json, tool } from "./api";
 import { DROP, evalItem, Item, Layers, newItem, videoItem } from "./Layers";
 import { deletePreset, fromPreset, hideThenDeleteEls, hideThenRemove, kindLabel, layerName, moveTo, myPresets, r2, uid } from "./LayerOps";
 import { LayerInspector, MultiInspector } from "./Inspector";
@@ -52,7 +52,7 @@ export function AddPanel({ L, t, W, H, dur, select, say, puppets, addSound, scen
       const r = await tool("pick_file");
       if (!r.path) return;
       const src = await L.addImage(r.path);
-      let v = await videoItem(src, String(r.path).split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || tx("Video"), t, dur, W, H, L.url.replace(/[^/]*$/, ""));
+      let v = await videoItem(src, String(r.path).split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || tx("Video"), t, dur, W, H, filmUrl(L.url).replace(/[^/]*$/, ""));
       v = placeAt(v, x, y);
       st.current.L.update([...st.current.L.items, v]);
       select([v.id]);

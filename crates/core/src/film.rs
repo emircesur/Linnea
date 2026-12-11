@@ -272,8 +272,10 @@ pub fn close_pages() {
     }
 }
 
+/// Where the renderer and the checks open the film: the film pages' own listener of this process (never the
+/// interface's port, where the page's code could reach the tools), else the file itself.
 pub fn page_url(cfg: &Config, f: &Film, info: &Value) -> String {
-    let port = read_json_or(&config_dir().join("server.json"), json!({}))["port"].as_u64().filter(|_| crate::server::running()).unwrap_or(0);
+    let port = crate::server::film_port();
     if port > 0 {
         format!("http://127.0.0.1:{port}{}", jsd(info, "url", ""))
     } else {

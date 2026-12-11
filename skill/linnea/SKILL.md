@@ -245,6 +245,9 @@ frame top/bottom when two react together.
 - No em dashes in on-screen text. Light accents need dark text on them (`brand.onAccent`).
 - Fix every warning `build` prints, or say why it stays.
 - When the user corrects an edit decision, fix the reel AND record it: `taste add="<their words>"`.
+- Tool paths (`tools.*`), API keys, `llm.base_url`, the workspace and the agent switches (`render.agent`,
+  `publish.agent`) are the user's to change, in Linnea's Settings or a terminal: `settings` refuses them from
+  an agent. Ask the user instead. A film's own code runs in its own origin and cannot call the tools.
 
 ## The reel (reel_set patches it; null deletes a key, arrays replace)
 

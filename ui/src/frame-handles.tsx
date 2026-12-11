@@ -4,6 +4,8 @@
 // Only the screen: nothing here is saved in the film (the guides are kept in this computer, one list per film).
 import { tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
+import { filmUrl } from "./api";
+import { FilmPage, hiddenPage } from "./page";
 
 export type GuideLines = { v: number[]; h: number[] };
 export const loadGuideLines = (film: string): GuideLines => { try { const g = JSON.parse(localStorage.getItem("ws.guideLines." + film) || "null"); return g && Array.isArray(g.v) && Array.isArray(g.h) ? g : { v: [], h: [] }; } catch { return { v: [], h: [] }; } };
@@ -88,27 +90,35 @@ export function Rulers({ W, H, scale, guideLines, setGuideLines }: { W: number; 
 /** Onion skin: what moves in the few frames before (red) and after (green), faded over the frame (half size, enough to see). It draws in a hidden
  * copy of the page, only while paused, and stops when the second changes. */
 export function SkinOnion({ url, W, H, t, fps, edits, step = 3, n = 2 }: { url: string; W: number; H: number; t: number; fps: number; edits: any; step?: number; n?: number }) {
-  const fr = useRef<HTMLIFrameElement>(null);
   const screen = useRef<HTMLCanvasElement>(null);
+  const pg = useRef<FilmPage | null>(null);
   const [ready, setReady] = useState(false);
   const time = useRef(0);
   const [ms, setMs] = useState(0);
+  // a hidden copy of the page from the film's own origin, through the bridge (page.ts)
+  useEffect(() => {
+    let alive = true, close = () => {};
+    hiddenPage(filmUrl(url) + (url.includes("?") ? "&" : "?") + "onion=1", W, H).then((o) => {
+      close = o.close;
+      if (!alive) { o.close(); return; }
+      pg.current = o.page;
+      setReady(true);
+    }, () => {});
+    return () => { alive = false; pg.current = null; setReady(false); close(); };
+  }, [url, W, H]);
   useEffect(() => {
     if (!ready) return;
     const my = ++time.current;
     const id = setTimeout(async () => {
-      const w: any = fr.current?.contentWindow; const c = screen.current; if (!w || !c) return;
-      try { w.KE?.setEdits?.(edits); } catch { /* old page */ }
+      const p = pg.current; const c = screen.current; if (!p || !c) return;
+      p.edits(edits).catch(() => { /* old page */ });
       const g = c.getContext("2d")!; g.clearRect(0, 0, c.width, c.height);
       const cw = c.width, ch = c.height;
       const t0 = performance.now();
       const get = async (s: number) => {
-        await w.renderOut(s);
-        const cv = [...w.document.querySelectorAll("canvas")].sort((a: any, b: any) => b.width * b.height - a.width * a.height)[0];
-        if (!cv) return null;
-        const off = document.createElement("canvas"); off.width = cw; off.height = ch;
-        const o = off.getContext("2d", { willReadFrequently: true })!; o.drawImage(cv, 0, 0, cw, ch);
-        return o.getImageData(0, 0, cw, ch);
+        await p.render(s);
+        const sh = await p.shot(cw, ch);
+        return sh ? new ImageData(sh.data, sh.w, sh.h) : null;
       };
       let now: ImageData | null = null;
       try { now = await get(t); } catch { return; }
@@ -131,15 +141,13 @@ export function SkinOnion({ url, W, H, t, fps, edits, step = 3, n = 2 }: { url: 
         const off = document.createElement("canvas"); off.width = cw; off.height = ch; off.getContext("2d")!.putImageData(im, 0, 0);
         g.drawImage(off, 0, 0);
       }
-      try { await w.renderOut(t); } catch { /* fine */ }
+      try { await p.render(t); } catch { /* fine */ }
       if (time.current === my) setMs(Math.round(performance.now() - t0));
     }, 120);
     return () => clearTimeout(id);
   }, [t, ready, JSON.stringify(edits)]);
   return (
     <>
-      <iframe ref={fr} src={url + (url.includes("?") ? "&" : "?") + "onion=1"} onLoad={() => { const w: any = fr.current?.contentWindow; const wait = () => (w?.READY ? setReady(true) : setTimeout(wait, 100)); wait(); }}
-        title="onion" aria-hidden tabIndex={-1} style={{ position: "fixed", left: -20000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />
       <canvas ref={screen} width={Math.round(W / 2)} height={Math.round(H / 2)} data-ms={ms} className="ws-onion" style={{ position: "absolute", inset: 0, width: W, height: H, pointerEvents: "none", zIndex: 2 }} />
     </>
   );

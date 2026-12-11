@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { fileUrl, Json } from "./api";
 
-export function Verify({ latest, t, canvas, close }: { latest?: Json; t: number; canvas: () => HTMLCanvasElement | null; close: () => void }) {
+export function Verify({ latest, t, canvas, close }: { latest?: Json; t: number; canvas: () => Promise<HTMLCanvasElement | null>; close: () => void }) {
   const [tab, setTab] = useState<"recorder" | "esc">(() => (latest ? "recorder" : "esc"));
   const vid = useRef<HTMLVideoElement>(null);
   const wave = useRef<HTMLCanvasElement>(null), vet = useRef<HTMLCanvasElement>(null);
@@ -17,7 +17,7 @@ export function Verify({ latest, t, canvas, close }: { latest?: Json; t: number;
   // the scopes, at most ~4 times a second
   useEffect(() => {
     if (tab !== "esc") return;
-    const id = setTimeout(() => scopes(canvas(), wave.current, vet.current), 60);
+    const id = setTimeout(() => canvas().then((c) => scopes(c, wave.current, vet.current)), 60);
     return () => clearTimeout(id);
   }, [t, tab]);
   return createPortal(

@@ -742,8 +742,10 @@ body.ws-compact .rail-nav button, body.ws-compact .rail-foot { width: 40px; min-
 
 /* ===== library of movements, text styles, find and replace ===== */
 .ws-bib { display: flex; flex-direction: column; gap: 8px; }
-.ws-bib-tabs { align-self: stretch; display: flex; }
-.ws-bib-tabs button { flex: 1; font-size: 12px; }
+/* the tabs wrap onto a second row in a narrow panel (and in longer languages) instead of pushing the panel wider */
+.ws-bib { min-width: 0; }
+.ws-bib-tabs { align-self: stretch; display: flex; flex-wrap: wrap; min-width: 0; }
+.ws-bib-tabs button { flex: 1 1 auto; font-size: 12px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ws-bib-target { font-size: 11.5px; }
 .ws-bib-op { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
 .ws-bib-l { display: flex; flex-direction: column; gap: 3px; max-height: 52vh; overflow: auto; }
@@ -851,6 +853,16 @@ body.ws-compact .rail-nav button, body.ws-compact .rail-foot { width: 40px; min-
 .ws-mod { display: flex; flex-direction: column; gap: 8px; }
 .ws-mod .ws-bib-b.on { outline: 2px solid var(--accent, #2e66f0); }
 .ws-mod-c { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.ws-mod-c > .select, .ws-mod-c > .input { width: 100%; min-width: 0; }
+.ws-tpl-pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px; }
+.ws-tpl-pals button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--text-2); }
+.ws-tpl-pals button span:last-child { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.ws-tpl-pals button:hover { background: var(--hover); color: var(--text); }
+.ws-tpl-pals button.on { color: var(--text); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ws-tpl-sw { display: inline-flex; flex: none; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-2); }
+.ws-tpl-sw i { display: block; width: 10px; height: 16px; }
+.ws-tpl-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; align-items: end; }
+.ws-tpl-pick { width: 100%; height: 28px; padding: 0 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); cursor: pointer; }
 /* colours and type by role */
 .ws-pap { display: inline-flex; gap: 3px; flex: none; margin: 0 4px; }
 .ws-pap button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 1px solid var(--line-2, #5a6070); cursor: pointer; }

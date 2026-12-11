@@ -5,5 +5,7 @@ import "./styles.css";
 import "./theme.css";
 import "./button-names";
 import { App } from "./App";
+import { loadSession } from "./api";
 
-createRoot(document.getElementById("root")!).render(<App />);
+// where film pages are served is known before anything shows a film
+loadSession().finally(() => createRoot(document.getElementById("root")!).render(<App />));

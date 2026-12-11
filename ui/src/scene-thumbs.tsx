@@ -5,7 +5,8 @@
 // last frame took to draw and the frames per second while playing, in the status bar (#ws-ms).
 import { tx, DEC } from "./i18n";
 import { useEffect, useRef, useState } from "react";
-import { Json } from "./api";
+import { filmUrl, Json } from "./api";
+import { hiddenPage, shotCanvas } from "./page";
 
 export type ModeFrames = "" | "begin" | "ends" | "continuous";
 export const MODES_Q: [ModeFrames, string][] = [["", "No pictures"], ["begin", "Pictures: start"], ["ends", "Pictures: start and end"], ["continuous", "Pictures: continuous"]];
@@ -21,43 +22,37 @@ export function useFrames({ url, rev, lang, W, H, dur, enabled }: { url?: string
   const key = `${url}@${rev}#${lang}#${dur.toFixed(2)}`;
   const [shots, setShots] = useState<Frame[]>(CACHE.get(key) || []);
   const [working, setWorking] = useState(false);
-  const ref = useRef<HTMLIFrameElement>(null);
   useEffect(() => { const k = CACHE.get(key); setShots(k || []); setWorking(enabled && !!url && dur > 0 && !k); }, [key, enabled]);
   const step = Math.max(0.5, dur / 120);
-  const onLoad = () => {
-    const w = ref.current?.contentWindow as any;
-    const k = key;
-    const alive = () => ref.current?.contentWindow === w;
-    const start = Date.now();
-    const wait = async () => {
-      if (!alive()) return;
-      if (w?.READY !== true) { if (Date.now() - start < 30000) setTimeout(wait, 120); else setWorking(false); return; }
-      const c = ([...w.document.querySelectorAll("canvas")] as HTMLCanvasElement[]).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-      if (!c) { setWorking(false); return; }
-      const th = 64, tw = Math.max(12, Math.round(th * W / H));
-      const small = document.createElement("canvas");
-      small.width = tw; small.height = th;
-      const g = small.getContext("2d")!;
-      const out: Frame[] = [];
-      for (let x = Math.min(0.05, dur / 2); x < dur; x += step) {
-        if (!alive()) return;
-        try { const r = w.renderOut(x); if (r && r.then) await r; } catch { continue; }
-        g.drawImage(c, 0, 0, tw, th);
-        out.push({ t: x, src: small.toDataURL("image/jpeg", 0.72) });
-        if (out.length % 12 === 0) { setShots([...out]); await new Promise((r) => setTimeout(r, 0)); }
-      }
-      CACHE.set(k, out);
-      if (CACHE.size > 8) CACHE.delete(CACHE.keys().next().value!);
-      setShots(out);
-      setWorking(false);
-    };
-    wait();
-  };
-  const font = working && url ? (
-    <iframe ref={ref} key={key} src={`${url}?r=${rev}&board=1${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`} onLoad={onLoad} title="timeline pictures" aria-hidden tabIndex={-1}
-      style={{ position: "fixed", left: -30000, top: 0, width: W, height: H, border: 0, visibility: "hidden", pointerEvents: "none" }} />
-  ) : null;
-  return { shots, working, font };
+  // the pictures are drawn in a hidden copy of the page from the film's own origin, through the bridge (page.ts)
+  useEffect(() => {
+    if (!working || !url) return;
+    let alive = true, close = () => {};
+    (async () => {
+      try {
+        const o = await hiddenPage(`${filmUrl(url)}?r=${rev}&board=1${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`, W, H);
+        close = o.close;
+        if (!alive) return;
+        const th = 64, tw = Math.max(12, Math.round(th * W / H));
+        const out: Frame[] = [];
+        for (let x = Math.min(0.05, dur / 2); x < dur; x += step) {
+          if (!alive) return;
+          try { await o.page.render(x); } catch { continue; }
+          const c = shotCanvas(await o.page.shot(tw, th).catch(() => null));
+          if (!c) { if (!out.length) break; continue; }
+          out.push({ t: x, src: c.toDataURL("image/jpeg", 0.72) });
+          if (out.length % 12 === 0) setShots([...out]);
+        }
+        CACHE.set(key, out);
+        if (CACHE.size > 8) CACHE.delete(CACHE.keys().next().value!);
+        setShots(out);
+      } catch { /* the page did not open */ }
+      if (alive) setWorking(false);
+      close();
+    })();
+    return () => { alive = false; close(); };
+  }, [working, key]);
+  return { shots, working, font: null };
 }
 
 const near = (shots: Frame[], t: number) => {

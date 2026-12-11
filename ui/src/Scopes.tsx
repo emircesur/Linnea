@@ -1,10 +1,11 @@
 // Scopes of the frame on screen: waveform, RGB parade, vectorscope and histogram. They read the preview's own
-// canvas (so they follow playback and every drag at once); a page that draws with WebGL and keeps no picture
-// to read falls back to an exact frame from hub_frame.
+// canvas, which the page hands over at scope size (so they follow playback and every drag at once); a page that
+// draws with WebGL and keeps no picture to read falls back to an exact frame from hub_frame.
 import { tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import { fileUrl, tool } from "./api";
+import type { Shot } from "./page";
 
 export type ScopeMode = "wave" | "parade" | "vector" | "hist";
 const SW = 320, SH = 180; // the picture is read at the scope's own size (stretched: a scope keeps no shape)
@@ -111,25 +112,42 @@ export function drawScope(out: HTMLCanvasElement, mode: ScopeMode, d: Uint8Clamp
   }
 }
 
-export function Scopes({ film, t, playing, source, close }: { film: string; t: number; playing: boolean; source: () => HTMLCanvasElement | null; close: () => void }) {
+/** A picture the page handed over, unless it is all transparent (a WebGL page without a kept picture). */
+function shotPixels(s: Shot | null): Uint8ClampedArray | null {
+  if (!s || s.w !== SW || s.h !== SH) return null;
+  for (let i = 3; i < s.data.length; i += 64) if (s.data[i] > 0) return s.data;
+  return null;
+}
+
+export function Scopes({ film, t, playing, source, close }: { film: string; t: number; playing: boolean; source: (w: number, h: number) => Promise<Shot | null>; close: () => void }) {
   const [mode, setMode] = useState<ScopeMode>(() => { try { return (localStorage.getItem("linnea.scope") as ScopeMode) || "wave"; } catch { return "wave"; } });
   const [note, setNote] = useState("");
   const out = useRef<HTMLCanvasElement>(null);
   const buf = useRef<HTMLCanvasElement>(document.createElement("canvas"));
   const exact = useRef<{ t: number; img: HTMLImageElement } | null>(null);
   const pick = (m: ScopeMode) => { setMode(m); try { localStorage.setItem("linnea.scope", m); } catch { /* private window */ } };
-  const paint = () => {
-    const c = out.current;
-    if (!c) return;
-    const cv = source();
-    let d = cv ? pixels(cv, cv.width, cv.height, buf.current) : null;
-    if (!d && exact.current && Math.abs(exact.current.t - t) < 0.02) {
-      const im = exact.current.img;
-      d = pixels(im, im.naturalWidth, im.naturalHeight, buf.current);
+  // one picture asked for at a time; a paint asked for meanwhile runs once that one is in
+  const asking = useRef({ busy: false, again: false });
+  const paint = async () => {
+    const a = asking.current;
+    if (a.busy) { a.again = true; return; }
+    a.busy = true;
+    try {
+      const c = out.current;
+      if (!c) return;
+      let d = shotPixels(await source(SW, SH).catch(() => null));
+      if (!d && exact.current && Math.abs(exact.current.t - t) < 0.02) {
+        const im = exact.current.img;
+        d = pixels(im, im.naturalWidth, im.naturalHeight, buf.current);
+      }
+      if (!d) { setNote(tx("The page keeps no picture to read: press ↻ for the exact frame.")); return; }
+      setNote("");
+      drawScope(c, mode, d, SW, SH);
+    } finally {
+      const again = a.again;
+      a.busy = a.again = false;
+      if (again) paint();
     }
-    if (!d) { setNote(tx("The page keeps no picture to read: press ↻ for the exact frame.")); return; }
-    setNote("");
-    drawScope(c, mode, d, buf.current.width, buf.current.height);
   };
   // after each change of time or picture; while playing, a few times a second
   useEffect(() => {
