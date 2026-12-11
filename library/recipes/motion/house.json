@@ -1,0 +1,93 @@
+{
+ "about": "Motion Graphics house look (fixed; one house look per style, new components every film). Flat geometric shapes and bold type that move on a strict timing grid: everything enters, settles and leaves with intent, every cut hides behind a shape. Written for Linnea's films (film.js + mg.js) and usable as a reel preset (styles/motion.json). Original to Linnea.",
+ "world": "a flat, shape-led world on a solid ground: one big idea per scene, carried by type, simple shapes (circle, bar, pill, ring, line, plus), numbers that count and charts that build; shapes are the transitions (a bar or circle covers the frame on the cut and reveals the next scene); the camera is implied by parallax between a back layer of shapes and a front layer of type",
+ "frame": {
+  "w": 1080,
+  "h": 1920,
+  "fps": 30,
+  "margin": 96,
+  "cols": 12,
+  "gutter": 24,
+  "baseline": 24,
+  "safe": { "top": 150, "bottom": 1620, "left": 72, "right": 960 },
+  "note": "1080x1920 at 30 fps by default (16:9 1920x1080 and 1:1 1080x1080 work too: mg.js reads W and H). Margins 96 px; 12 columns with 24 px gutters for alignment; the platform UI covers the bottom ~300 px and the right ~120 px of a vertical film, so text stays inside `safe`."
+ },
+ "palette": {
+  "ground": "#101014",
+  "paper": "#F4F1EA",
+  "ink": "#101014",
+  "primary": "#FF4D2E",
+  "secondary": "#2E5BFF",
+  "tertiary": "#FFC93C",
+  "mute": "#8A8A93",
+  "line": "#2A2A33",
+  "rule": "60/30/10: 60 % ground (dark ground or paper), 30 % ink / white type and the secondary colour, 10 % primary for THE thing to look at. At most three colours in one scene besides ground and type. Flat fills only: no gradients, no drop shadows, no glow, no blur except motion blur on fast moves. Invert ground and paper between scenes for rhythm, never inside a scene."
+ },
+ "type": {
+  "display": { "family": "Inter", "weight": 800, "size": 148, "tracking_em": -0.03, "line_height": 1.0 },
+  "headline": { "family": "Inter", "weight": 800, "size": 96, "tracking_em": -0.02, "line_height": 1.05 },
+  "body": { "family": "Inter", "weight": 500, "size": 52, "line_height": 1.25 },
+  "label": { "family": "JetBrains Mono", "weight": 500, "size": 36, "case": "upper", "tracking_em": 0.08 },
+  "number": { "family": "Inter", "weight": 800, "size": 260, "tabular": true },
+  "floor_px": 36,
+  "rules": "Inter for everything you read, JetBrains Mono only for small labels, units and counters' captions. Max 6 words on screen at once in a vertical film (9 in 16:9). One display line per scene. Nothing under 36 px. Text that the eye must read holds at least max(1 s, 0.3 s per word) after it settles."
+ },
+ "motion": {
+  "curves": {
+   "enter": "outExpo (fast start, long soft landing): every entrance and every move to a new place",
+   "exit": "inExpo (soft start, fast leave): every exit",
+   "move": "inOutCubic: a thing that travels between two rests on screen (state to state, morph, camera drift)",
+   "pop": "outBack 1.6 or spring (zeta 0.45): ONE accent per scene, on the thing that matters, never on text blocks",
+   "linear": "only for a line being drawn, a counter's last digits, a constant spin or a progress bar"
+  },
+  "durations_s": {
+   "snap": 0.2,
+   "move": 0.4,
+   "settle": 0.6,
+   "transition": 0.5,
+   "stagger": 0.06,
+   "hold_min": 1.0,
+   "note": "at 30 fps: snap 6 frames, move 12, settle 18, stagger 2. Exits are 70 % of their entrance. Every start time lands on a whole frame (mg.js MG.frame)."
+  },
+  "principles": [
+   "Anticipate and follow through: a big move starts after a 2-4 frame counter-move or squash and ends past its rest by a few px before settling (outBack / spring), only on the accent element.",
+   "Overlap, never all at once: elements of one group start 2 frames apart (stagger 0.06 s) and in reading order (top-left to bottom-right, or from the cause outward).",
+   "One direction means forward: things move right-to-left or bottom-to-top for 'next', the reverse for 'back'. Keep it for the whole film.",
+   "Every element enters with motion and leaves with motion (or is covered by a transition). Nothing pops on or off in a single frame except a deliberate hard cut on a beat.",
+   "One focal point at a time: when the accent moves, everything else holds still or drifts slowly.",
+   "Depth by parallax: back shapes move at 0.3-0.5 x the speed of the front type during drifts and transitions.",
+   "Hits on beats: big entrances, transitions and counters landing sit on the music's beats (MG.beat) or on the voice's spoken word."
+  ],
+  "transitions": "shape wipes only: a bar wipe (full-width bar in the primary or secondary colour slides across, the scene changes under it), a circle iris (grows from the focal point of the outgoing scene and opens into the next), a diagonal slab, blinds (5-8 stripes with stagger), or a match cut (the outgoing scene's shape scales up to become the next scene's ground). 0.4-0.6 s each, the scene change on the frame the cover is complete. Never a crossfade, never a page curl, never a 3D cube."
+ },
+ "sound": {
+  "rule": "music-led: an upbeat electronic or percussive bed under a voice-over (or alone), every transition and accent sits on a beat, SFX only where something lands or moves fast",
+  "map": {
+   "bar or circle wipe": "whoosh-1 / whoosh-2 / tech-digital-whoosh",
+   "accent pop": "pop-1 / pop-2 / pop-3",
+   "counter landing": "tick-1 (while counting, sparse) then ding-1 or impact-1",
+   "chart bars": "pop-3 per bar (round-robin), quiet",
+   "line drawing": "marker-scribble trimmed, or none",
+   "title slam": "impact-1 / cinematic-cine-hit (one or two per film)",
+   "ui / labels": "click-1, tech-ui-confirm"
+  },
+  "density": "3-6 per 10 s; never two SFX within 0.12 s; music bed -18 to -22 dB under the voice",
+  "never": "meme sounds, reaction voices, a sound on every single word"
+ },
+ "budgets": {
+  "scene_s": [1.5, 4.0],
+  "words_on_screen_max": 6,
+  "accent_pops_per_scene_max": 1,
+  "colours_per_scene_max": 3,
+  "transitions_per_10s_max": 3,
+  "slams_per_film_max": 2
+ },
+ "vary_per_film": [
+  "the transition shapes (bar, iris, slab, blinds, match cut) and their order",
+  "the hero shape (the one shape that stands for the subject and comes back)",
+  "the chart or diagram kind for numbers (bars, ring, counter, dot grid, timeline)",
+  "the opening hook move and the ending",
+  "the accent colour (primary) when the brand asks for it; keep ground, ink and type"
+ ],
+ "components_rule": "one house look (palette, type, curves, durations, shape transitions, music-led sound); the hook, hero shape, number devices, transitions order and ending are NEW every film (catalog.json)"
+}

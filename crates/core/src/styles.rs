@@ -135,3 +135,86 @@ pub fn resolve(reel: &Value) -> Value {
     r["_cap"] = cap;
     r
 }
+
+/// Puts a style's film kit into a film folder: the kit's scripts (loaded before film.js), the house fonts
+/// (@font-face from the film's own fonts/ folder) and, when the film is still the untouched starter, the style's
+/// own starter film.js. The style names its kit in `_film`: {kit: [files], starter, fonts: [{family, weight, file}]},
+/// files relative to its recipe folder. Running it again only refreshes the kit and the fonts.
+pub fn install_film_kit(dir: &std::path::Path, style: &str, starter: Option<bool>, live: &Value) -> anyhow::Result<Value> {
+    use anyhow::{anyhow, bail};
+    let pack = load_preset(style).ok_or_else(|| anyhow!("no style '{style}' (the `styles` tool lists them)"))?;
+    let kit = &pack["_film"];
+    if !kit.is_object() {
+        let with: Vec<String> = list_styles().iter().filter_map(|s| s["id"].as_str().map(|x| x.to_string())).filter(|id| load_preset(id).map(|p| p["_film"].is_object()).unwrap_or(false)).collect();
+        bail!("the style '{style}' has no film kit; styles with one: {}", with.join(", "));
+    }
+    let rdir = library_dir().join("recipes").join(jsd(&pack, "_recipe", style));
+    let page = dir.join(jsd(live, "page", "index.html"));
+    let mut html = std::fs::read_to_string(&page).map_err(|e| anyhow!("cannot read {}: {e}", page.display()))?;
+    if !html.contains("src=\"film.js\"") {
+        bail!("{} does not load film.js, so the kit cannot go in front of it", page.display());
+    }
+    let mut copied = vec![];
+    for f in kit["kit"].as_array().cloned().unwrap_or_default() {
+        let Some(name) = f.as_str() else { continue };
+        let leaf = std::path::Path::new(name).file_name().and_then(|s| s.to_str()).ok_or_else(|| anyhow!("bad kit file '{name}'"))?.to_string();
+        std::fs::copy(rdir.join(name), dir.join(&leaf)).map_err(|e| anyhow!("cannot copy {name} from {}: {e}", rdir.display()))?;
+        let tag = format!("<script src=\"{leaf}\"></script>");
+        if !html.contains(&tag) {
+            html = html.replacen("<script src=\"film.js\"></script>", &format!("{tag}\n<script src=\"film.js\"></script>"), 1);
+        }
+        copied.push(leaf);
+    }
+    let mut faces = vec![];
+    let fonts = kit["fonts"].as_array().cloned().unwrap_or_default();
+    if !fonts.is_empty() {
+        std::fs::create_dir_all(dir.join("fonts"))?;
+    }
+    for f in &fonts {
+        let file = jsd(f, "file", "");
+        let src = library_dir().join("fonts").join(file);
+        if file.is_empty() || !src.is_file() {
+            continue;
+        }
+        std::fs::copy(&src, dir.join("fonts").join(file))?;
+        faces.push(format!("  @font-face {{ font-family: \"{}\"; font-weight: {}; src: url(\"fonts/{}\"); }}", jsd(f, "family", "Inter"), f["weight"].as_u64().unwrap_or(400), file));
+    }
+    let (open, close) = (format!("/* {style} fonts */"), format!("/* end {style} fonts */"));
+    if let (Some(a), Some(b)) = (html.find(&open), html.find(&close)) {
+        // the whole earlier block, from the start of its first line to the end of its last
+        let start = html[..a].rfind('\n').map(|i| i + 1).unwrap_or(a);
+        let end = b + close.len() + usize::from(html[b + close.len()..].starts_with('\n'));
+        html.replace_range(start..end, "");
+    }
+    if !faces.is_empty() {
+        let block = format!("  {open}\n{}\n  {close}\n</style>", faces.join("\n"));
+        html = html.replacen("</style>", &block, 1);
+    }
+    std::fs::write(&page, html)?;
+    // the starter: only over a film.js that is still the blank template, unless asked
+    let fj = dir.join("film.js");
+    let cur = std::fs::read_to_string(&fj).unwrap_or_default();
+    let blank = cur.contains("PLACEHOLDERS: the three scenes below only show how el() works");
+    let mut wrote_starter = false;
+    if let Some(st) = js(kit, "starter") {
+        if starter == Some(true) && !blank {
+            bail!("film.js already holds the film's own code: the starter only replaces the blank template (call again without starter to install just the kit)");
+        }
+        if starter.unwrap_or(blank) {
+            let title = cur.lines().next().and_then(|l| l.strip_prefix("// ")).and_then(|l| l.split(" — ").next()).unwrap_or("Film").to_string();
+            let s = std::fs::read_to_string(rdir.join(st))?
+                .replace("__DUR__", &format!("{}", jfd(live, "dur", 10.0)))
+                .replace("__FPS__", &format!("{}", jfd(live, "fps", 30.0)))
+                .replace("__TITLE__", &title);
+            std::fs::write(&fj, s)?;
+            wrote_starter = true;
+        }
+    }
+    Ok(json!({
+        "style": style, "kit": copied, "fonts": fonts.iter().map(|f| jsd(f, "file", "").to_string()).collect::<Vec<_>>(),
+        "starter": wrote_starter,
+        "house": read_json_or(&rdir.join("house.json"), Value::Null),
+        "next": if wrote_starter { format!("film.js is now the {style} starter: read `recipe name={style}` (SYSTEM.md), plan the scenes, replace the starter's placeholder scenes and delete every element you do not use, then hub_live and hub_frame") }
+                else { format!("the kit is loaded before film.js: use window.MG (see the head of {}), read `recipe name={style}` for the rules, then hub_live", copied.first().cloned().unwrap_or_default()) },
+    }))
+}

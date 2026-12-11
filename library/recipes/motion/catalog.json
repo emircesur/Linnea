@@ -1,0 +1,120 @@
+{
+ "_about": "Registry of this style's components (SYSTEM.md): what each one is, its kind, its slot and the strings (sig) that find it in a film.js. Record each film in history and the elements it used in their `films`, so the next film picks new ones. Empty history = nothing used yet.",
+ "films": {},
+ "history": [],
+ "elements": [
+  {
+   "id": "house-flat-palette",
+   "kind": "house",
+   "slot": "frame",
+   "desc": "the ground (#101014 or paper #F4F1EA), white / ink type, blue and yellow, ONE primary #FF4D2E thing per scene; ground and paper swap between scenes only",
+   "sig": [
+    "MG.C.ground",
+    "MG.C.paper"
+   ],
+   "films": []
+  },
+  {
+   "id": "house-mask-title",
+   "kind": "house",
+   "slot": "type",
+   "desc": "words rise out of their own mask one after another (outExpo 0.6 s, 0.06 s stagger) and leave upward (inExpo)",
+   "sig": [
+    "mg.title("
+   ],
+   "films": []
+  },
+  {
+   "id": "house-shape-wipes",
+   "kind": "house",
+   "slot": "transition",
+   "desc": "bar / iris / slab / blinds covering the frame on the scene cut (inOutCubic 0.5 s)",
+   "sig": [
+    "mg.wipe("
+   ],
+   "films": []
+  },
+  {
+   "id": "hook-counter-pop",
+   "kind": "scene",
+   "slot": "S1",
+   "desc": "a giant number counts up in the first second, a rule draws under it, a mono label rises",
+   "sig": [
+    "mg.counter(",
+    "kind: 'line'"
+   ],
+   "films": []
+  },
+  {
+   "id": "hook-hero-burst",
+   "kind": "scene",
+   "slot": "S1",
+   "desc": "the hero circle springs in under the title, accent lines burst out on its landing",
+   "sig": [
+    "enter: 'pop'",
+    "mg.burst("
+   ],
+   "films": []
+  },
+  {
+   "id": "hero-match-cut",
+   "kind": "transition",
+   "slot": "S4",
+   "desc": "the hero shape grows (shape `to` w/h past the frame) into the next scene's ground",
+   "sig": [
+    "to: {"
+   ],
+   "films": []
+  },
+  {
+   "id": "problem-dot-grid",
+   "kind": "scene",
+   "slot": "S3",
+   "desc": "a dot grid where n of total light up in the primary, nearest-first",
+   "sig": [
+    "mg.dots("
+   ],
+   "films": []
+  },
+  {
+   "id": "proof-bars",
+   "kind": "scene",
+   "slot": "S5",
+   "desc": "bars build left to right, the last (accent) bar springs in the primary, mono labels under them",
+   "sig": [
+    "mg.bars("
+   ],
+   "films": []
+  },
+  {
+   "id": "route-path-arrow",
+   "kind": "scene",
+   "slot": "S5",
+   "desc": "a route draws itself through 3-5 points and ends in an arrow head",
+   "sig": [
+    "arrow: true"
+   ],
+   "films": []
+  },
+  {
+   "id": "payoff-mark",
+   "kind": "scene",
+   "slot": "S7",
+   "desc": "the payoff line with a primary block wiping in behind its key word",
+   "sig": [
+    "mark: {"
+   ],
+   "films": []
+  }
+ ],
+ "ideas_not_built_yet": [
+  "a split screen of 2-4 cells that each play a step at once",
+  "a timeline that scrolls horizontally with dates snapping in",
+  "a ring progress that fills to a percentage with the counter inside",
+  "a logo build from the hero shape",
+  "a pie that slices itself",
+  "a phone or browser card with a UI that builds (rebuilt flat, no screenshots)",
+  "a kinetic list where each item pushes the previous up",
+  "a map of dots with a path between two places"
+ ]
+}
