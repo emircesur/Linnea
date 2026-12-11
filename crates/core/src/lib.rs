@@ -12,6 +12,7 @@ pub mod extra;
 pub mod film;
 pub mod filmtools;
 pub mod fonts;
+pub mod instance;
 pub mod jobs;
 pub mod langs;
 pub mod layers;

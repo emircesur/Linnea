@@ -280,6 +280,15 @@ fn handle(mut req: Request, port: u16) {
     if !ui_request_ok(&req, port) {
         return forbidden(req);
     }
+    // A second start of Linnea asks this window to come to the front. The custom header keeps web pages out: a
+    // browser sends it only after a preflight this server never answers.
+    if path == "/app/focus" {
+        if req.method() != &Method::Post || header(&req, "X-Linnea-Focus").as_deref() != Some("1") {
+            return forbidden(req);
+        }
+        let shown = crate::instance::ask_window(crate::instance::WindowAsk::Focus);
+        return json_resp(req, if shown { 200 } else { 404 }, &json!({"ok": shown}));
+    }
     let cfg = Config::load();
     let referer = header(&req, "Referer");
     if let Some(name) = path.strip_prefix("/api/tool/") {

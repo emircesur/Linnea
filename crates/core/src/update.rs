@@ -1,6 +1,6 @@
 //! Updating Linnea from its GitHub releases. `app_update` looks for a newer release (at most every few
 //! hours unless asked) and installs it: on Windows the new Linnea-Setup.exe runs silently, waits for this app to
-//! close itself, and starts it again, on Linux the archive's install.sh replaces the program, on macOS the disk image opens for the
+//! close its window, and starts it again (see `instance` for how the two keep out of each other's way), on Linux the archive's install.sh replaces the program, on macOS the disk image opens for the
 //! drag to Applications. The user's films, projects and settings are never touched.
 use crate::config::{config_dir, data_dir};
 use crate::tools::{Ctx, Tool};
@@ -110,8 +110,19 @@ fn install(c: &Ctx, anyway: bool) -> Result<Value> {
     let Some(asset) = info.get("asset").filter(|a| !a.is_null()) else {
         bail!("the release {} has no download for this computer; get it from {}", jsd(&info, "tag", ""), jsd(&info, "page", ""));
     };
+    if crate::instance::updating() {
+        bail!("an update is already being installed; Linnea starts again by itself when it is done");
+    }
+    #[cfg(windows)]
+    if let Some(why) = not_the_installed_copy() {
+        bail!("{why}");
+    }
     let name = jsd(asset, "name", "linnea-update");
-    let file = data_dir().join("updates").join(name);
+    // A name of its own for each download: an installer from an earlier try that is still running (or held by an
+    // antivirus scan) keeps its file, and the new download would fail to replace it.
+    let updates = data_dir().join("updates");
+    sweep_downloads(&updates);
+    let file = if cfg!(windows) { updates.join(format!("Linnea-Setup-{}-{}.exe", jsd(&info, "latest", "new"), now_ms())) } else { updates.join(name) };
     crate::extra::download(jsd(asset, "url", ""), &file, &c.rep, name)?;
     // remembered, so a release whose program turns out older is not installed again on the next start
     let _ = write_json(&tried_path(), &json!({"tag": info["tag"], "from": crate::VERSION, "at": now_ms()}));
@@ -127,10 +138,15 @@ fn install(c: &Ctx, anyway: bool) -> Result<Value> {
         const NEW_GROUP: u32 = 0x0000_0200;
         const BREAKAWAY: u32 = 0x0100_0000;
         spawn(DETACHED | NEW_GROUP | BREAKAWAY).or_else(|_| spawn(DETACHED | NEW_GROUP))?;
-        // The app steps aside by itself once the window has had the answer, so no file the installer replaces is
-        // still held by a running Linnea (killing it mid-way is what left half-replaced program folders).
+        // The app steps aside once the window has had the answer: it closes its window the way the person would,
+        // so the web view shuts down and lets go of its files and profile, and the process ends. Ending the
+        // process from here at once (as before) left the web view's processes running, holding files the new
+        // Linnea needed. If the window does not close within a few seconds, the process ends anyway.
         std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_millis(1500));
+            if crate::instance::ask_window(crate::instance::WindowAsk::Close) {
+                std::thread::sleep(std::time::Duration::from_secs(8));
+            }
             std::process::exit(0);
         });
         return Ok(json!({"installed": true, "restarting": true, "version": info["latest"]}));
@@ -157,6 +173,35 @@ fn install(c: &Ctx, anyway: bool) -> Result<Value> {
         }
         Ok(json!({"installed": true, "restart": true, "version": info["latest"], "note": "close Linnea and start it again to use the new version"}))
     }
+}
+
+/// Installers left by earlier updates (and half downloads), unless one is still running.
+fn sweep_downloads(dir: &std::path::Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        if n.starts_with("linnea-setup") && (n.ends_with(".exe") || n.ends_with(".part")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// The installer always installs into %LOCALAPPDATA%\Programs\Linnea. A Linnea started from somewhere else (a
+/// build folder, a copy) would stay as it is after the update, and offer the same update again and again.
+#[cfg(windows)]
+fn not_the_installed_copy() -> Option<String> {
+    let dir = dirs::data_local_dir()?.join("Programs").join("Linnea");
+    let here = std::env::current_exe().ok()?;
+    let norm = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
+    // the window (linnea-app.exe) or the browser interface (linnea.exe serve), both from the installed bin folder
+    if ["linnea-app.exe", "linnea.exe"].iter().any(|n| norm(&here) == norm(&dir.join("bin").join(n))) {
+        return None;
+    }
+    Some(format!(
+        "this Linnea runs from {}, but updates install Linnea into {}: the copy you opened would stay as it is. Start Linnea from the Start menu, or download Linnea-Setup.exe from GitHub and run it",
+        here.display(),
+        dir.display()
+    ))
 }
 
 fn t_check(_c: &Ctx, a: &Value) -> Result<Value> {
