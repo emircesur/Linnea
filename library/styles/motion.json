@@ -1,0 +1,65 @@
+{
+  "_name": "Motion Graphics",
+  "_about": "Motion graphics: flat geometric shapes and bold Inter type on a solid ground, a strict timing grid (expo in, expo out, one spring accent per scene), numbers that count, charts that build, and shape wipes (bar, iris, slab, blinds) instead of crossfades. Music-led, every hit on a beat.",
+  "_recipe": "motion",
+  "_grammar": "Films: the whole style, with the mg.js kit (motion_kit installs it into a film; recipe name=motion has the rules). Footage reels, native: big uppercase hype captions with the spoken word on a primary box, `scene` kind `stats` / `kinetic` / `card` on the house colours entering with `wipe`, `textfx` `headline` and `spring` for section titles, `big` with `count` for numbers, `chips` for lists. Not native in reels: shape wipes between scenes (use `transitions` `scaled_push` / `whip` sparingly) and drawn charts.",
+  "_film": {
+    "kit": [
+      "mg.js"
+    ],
+    "starter": "starter/film.js",
+    "fonts": [
+      {
+        "family": "Inter",
+        "weight": 500,
+        "file": "Inter-Medium.ttf"
+      },
+      {
+        "family": "Inter",
+        "weight": 700,
+        "file": "Inter-Bold.ttf"
+      },
+      {
+        "family": "Inter",
+        "weight": 800,
+        "file": "Inter-ExtraBold.ttf"
+      },
+      {
+        "family": "JetBrains Mono",
+        "weight": 500,
+        "file": "JetBrainsMono-Medium.ttf"
+      }
+    ]
+  },
+  "brand": {
+    "accent": "#FF4D2E",
+    "accentDark": "#D63A1E",
+    "ink": "#101014",
+    "capSize": 72,
+    "font": "Inter",
+    "mono": "JetBrains Mono",
+    "onAccent": "#FFFFFF",
+    "kineticBg": "#2E5BFF"
+  },
+  "captions": {
+    "style": "hype",
+    "font": "Inter",
+    "weight": 800,
+    "size": 72,
+    "accent2": "#FFC93C",
+    "group": 2,
+    "maxChars": 14
+  },
+  "scenes": {
+    "default_in": "wipe",
+    "sentence": {
+      "bg": "#101014"
+    }
+  },
+  "sfxProfile": "standard",
+  "music": {
+    "id": "auto",
+    "db": -20
+  },
+  "look": {}
+}

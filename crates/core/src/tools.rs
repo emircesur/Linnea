@@ -517,6 +517,15 @@ fn recipe(_c: &Ctx, a: &Value) -> Result<Value> {
               "note": "SYSTEM.md is the original recipe's planning document (written for its HTML renderer). Follow its invariants and slots with Linnea's native beats; `_grammar` in the pack says which parts are native."}))
 }
 
+fn film_style(c: &Ctx, a: &Value) -> Result<Value> {
+    let f = crate::film::open(&c.cfg, js(a, "film").unwrap_or(""))?;
+    let live = read_json_or(&f.dir.join(".videohub").join("project.json"), json!({}))["live"].clone();
+    let style = jsd(a, "style", "motion");
+    let mut out = styles::install_film_kit(&f.dir, style, jb(a, "starter"), &live)?;
+    out["film"] = json!(f.id);
+    Ok(out)
+}
+
 fn open(c: &Ctx, a: &Value) -> Result<Value> {
     let p = proj(c, a)?;
     let f = json!({"project": p.id(), "reel": p.rid(js(a, "reel")), "t": a["t"], "ts": now_ms(), "by": c.origin});
@@ -820,9 +829,10 @@ const T: &[Tool] = &[
         Tool { name: "reel_set", desc: "Change a reel with a JSON merge patch (objects merge, null deletes, arrays replace). Examples: {\"captions\":{\"style\":\"hype\"}}, {\"takes\":[{\"a\":6.58,\"b\":10.4}]}, {\"zoom\":{\"snaps\":[[10.76,1.1]]}}, {\"crop\":{\"mode\":\"fit\"}}, {\"width\":1080,\"height\":1080}. Returns the warnings.", params: &[P, R, ("patch", "object", "Merge patch"), ("replace", "object", "A whole new reel"), ("check", "boolean", "Build and return warnings (default true)")], long: false, app_only: false, run: reel_set },
         Tool { name: "beat_add", desc: "Add a beat (or replace the one at `index`). Types: big, chips, strike, quote, list, title, endcard, emoji, logo, meme, broll, textfx (hook, headline, spring), scene (card, word, sentence, kinetic, stats, ui, device, image). `at` and `to` are original seconds; \"outro+0\" and \"end\" also work.", params: &[P, R, ("beat!", "object", "The beat"), ("index", "number", "Replace this beat")], long: false, app_only: false, run: beat_add },
         Tool { name: "beat_remove", desc: "Remove the beat at `index`.", params: &[P, R, ("index!", "number", "Beat position, from 0")], long: false, app_only: false, run: beat_remove },
-        Tool { name: "styles", desc: "The looks: seven presets (clean, editorial, meme, cinematic, launch, kinetic, pop), nineteen recipe packs, and the caption templates.", params: &[], long: false, app_only: false, run: styles_t },
+        Tool { name: "styles", desc: "The looks: the presets (clean, editorial, meme, cinematic, launch, kinetic, pop, motion), the recipe packs, and the caption templates. `motion` (Motion Graphics) is also a film style: film_style puts its kit into a film.", params: &[], long: false, app_only: false, run: styles_t },
         Tool { name: "style_apply", desc: "Set a reel's style preset or recipe pack, and optionally its caption template and accent colour.", params: &[P, R, ("style", "string", "Preset or recipe id"), ("captions", "string", "Caption template id"), ("accent", "string", "Hex colour")], long: false, app_only: false, run: style_apply },
         Tool { name: "recipe", desc: "A recipe's house look and its planning document (invariants, content slots), to plan beats in that style.", params: &[("name!", "string", "Recipe id")], long: false, app_only: false, run: recipe },
+        Tool { name: "film_style", desc: "Give a film (written as code) a style's film kit, e.g. motion graphics (style=motion, the default): copies the kit (mg.js: titles, shapes, counters, charts, dot grids, paths, bursts and shape wipes, each an editable element, on the house curves and timings) and the house fonts into the film and loads them before film.js. A film.js that is still the blank template becomes the style's starter (starter=false keeps the template). Read `recipe name=<style>` for the rules before writing scenes.", params: &[("film!", "string", "Film"), ("style", "string", "Style with a film kit, default motion"), ("starter", "boolean", "Replace a blank template film.js with the style's starter (default: only when blank)")], long: false, app_only: false, run: film_style },
         Tool { name: "build", desc: "Build the reel without rendering: the edit timeline, every caption with its placement, the sound table (time, sound, role, level, why) and the warnings. Fix every warning or say why it stays.", params: &[P, R], long: false, app_only: false, run: build },
         Tool { name: "snapshot", desc: "Render one exact frame of the edit (captions, cards, framing) to a JPEG. Look at it before saying an edit is done.", params: &[P, R, ("t!", "number", "Edit time in seconds")], long: false, app_only: false, run: snapshot },
         Tool { name: "approval", desc: "The approval sheet: a frame at the start, at 1.5 s, after every cut, at every beat and at the end, plus the build report. Show it before the slow render.", params: &[P, R], long: true, app_only: false, run: approval },
