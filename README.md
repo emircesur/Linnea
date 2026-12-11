@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/icon96.png" alt="Linnea" width="96">
+
 # Linnea
 
 **Claude writes the video, and the picture. You finish it by hand.**
@@ -7,9 +9,85 @@
 A local video suite for Windows, macOS and Linux: films and social media pictures written as code by Claude,
 edited with drag and drop, rendered on your own machine, and long recordings cut into vertical clips.
 
-<img src="docs/images/02-edit-by-hand.png" alt="A film open in Linnea: a title selected on the frame, its position, size, colour and timing in the panel on the right, every element on the timeline" width="100%">
+[![Latest release](https://img.shields.io/github/v/release/emircesur/Linnea?style=for-the-badge&label=release&color=e9b84a)](https://github.com/emircesur/Linnea/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/emircesur/Linnea/total?style=for-the-badge&color=ef8a58)](https://github.com/emircesur/Linnea/releases)
+[![Stars](https://img.shields.io/github/stars/emircesur/Linnea?style=for-the-badge&color=7cc6e2)](https://github.com/emircesur/Linnea/stargazers)
+[![License: MIT](https://img.shields.io/github/license/emircesur/Linnea?style=for-the-badge&color=6f9341)](LICENSE)
+
+![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-Apple%20silicon%20%26%20Intel-000000?style=flat-square&logo=apple&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-x86--64-FCC624?style=flat-square&logo=linux&logoColor=black)
+![Rust](https://img.shields.io/badge/Rust-engine-B7410E?style=flat-square&logo=rust&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-3178C6?style=flat-square&logo=react&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-server-6c6fd2?style=flat-square)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-ready-d97757?style=flat-square&logo=anthropic&logoColor=white)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/lvcyffer)
+
+**[Download](https://github.com/emircesur/Linnea/releases/latest)** ·
+**[What's new](#whats-new-in-050)** ·
+**[Looks](#looks-109-visual-languages)** ·
+**[Features](#what-it-does)** ·
+**[Install](#install)** ·
+**[Build](#build-from-source)** ·
+**[Contributors](#contributors)**
+
+<img src="docs/images/02-edit-by-hand.png" alt="A chalkboard film open in Linnea: the red light wave selected on the frame, its place, size and timing in the panel on the right, every element on the timeline" width="100%">
+
+<sub><i>Linnea</i>: a Swedish name after the botanist Carl Linnaeus, and the twinflower (<i>Linnaea borealis</i>) named in his honour.</sub>
 
 </div>
+
+---
+
+## What's new in 0.5.0
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎨 109 looks in 15 families
+
+Main visual presets for films and designs: whole visual languages, from marker boards and woodcuts to
+pixel RPGs, low-poly 3D, painters' manners from cave ochre to pointillism, and the grammar of explainers
+and video essays. Claude reads the look, keeps its palette, type, frame rate and signature moves, and
+everything it draws stays editable by hand. [More below](#looks-109-visual-languages).
+
+</td>
+<td width="50%" valign="top">
+
+### 🔷 Motion Graphics preset
+
+Flat shapes and bold type on a strict timing grid: fast entrances that land soft, numbers that count up,
+charts that build bar by bar, every cut hidden behind a shape wipe. A film kit (`mg.js`) for films written
+as code, a reel preset for footage, and the `film_style` MCP tool to bring it into a film in one call.
+[More below](#motion-graphics).
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🖌️ Realistic arts
+
+Five new families for art and story: **ancient art** (cave ochre, black-figure vases, mosaics,
+illuminated pages, frescoes), **old masters** (sfumato, chiaroscuro, impressionist dabs, impasto swirls,
+pointillism), **modern art** (art nouveau, cubism, pop dots, 8-bit, Y2K), **animation studio** manners,
+and **video language** for explainers and essays.
+
+</td>
+<td width="50%" valign="top">
+
+### 🔄 Updates that just work
+
+On Windows the update no longer fights the app: one Linnea runs at a time, the window closes cleanly
+before the installer touches a file, a start during an update waits instead of opening twice, and each
+download gets a name of its own. Your layout and language survive the restart.
+
+<img src="docs/images/09-updates.png" alt="Settings, Updates: Linnea 0.5.0 is the newest version" width="100%">
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -31,6 +109,8 @@ tokens, for a change you could have made with your mouse in a second.
   the film for you, your hand edits stay where you put them.
 - **Prompt only for what needs a mind.** Leave a note on a frame, draw a circle on it, and Claude reads the
   close-up. Small fixes stay with you; real changes go to Claude.
+- **Start from a look, not a blank page.** Pick one of 109 looks or the Motion Graphics preset and Claude
+  writes the film in that visual language from the first frame.
 - **You render.** Rendering runs on your computer, with your GPU. When only a few seconds changed, only
   those seconds are drawn again.
 - **And it is a full video suite.** Drop in an hour-long recording and Linnea finds the moments that stand
@@ -46,11 +126,78 @@ tokens, for a change you could have made with your mouse in a second.
 
 ---
 
+## Looks: 109 visual languages
+
+<img src="docs/images/08-looks.png" alt="Five frames from films made in Linnea: a chalkboard lesson, a blueprint section drawing, a Roman floor mosaic, an impasto night sky and a motion graphics number" width="100%">
+
+<sub>Frames from films written in Linnea with the looks <code>slate-chalk</code>, <code>section-drawing</code>, <code>tessera-floor</code>, <code>swirl-impasto</code> and the <code>motion</code> style, captured by the app itself.</sub>
+
+A **look** is a whole visual language for a film or a design written as code: the surface (paper, slate,
+glass, a screen), the marks (marker, pencil, carved ink, pixels, flat-shaded polygons), the palette, the
+type, the frame rate it moves at, and the two or three signature moves that make a viewer recognise it.
+Every look draws with one shared kit, `lookkit.js` (`window.LK`): seeded noise, line boil, draw-on
+strokes, hatching, halftone, paper, film damage, pixel buffers, painterly brush fields, stone mosaics and a
+small flat-shaded 3D, all pure functions of time so any frame in any order matches.
+
+| Family | Looks | What it covers |
+|---|:-:|---|
+| ✏️ **Hand-drawn** | 10 | Marker, pencil, chalk, ballpoint, ink, wash, crayon. Strokes draw on, lines boil. |
+| ✂️ **Paper and craft** | 5 | Cut paper, pop-up books, shadow puppets, plasticine, moved on threes. |
+| 🖨️ **Print** | 6 | Woodcut, engraving, silkscreen, woodblock, art deco, stained glass. |
+| 🟡 **Toon and vector** | 5 | Geometric explainers, dusk anime, stick people, space explainers, Memphis sets. |
+| 🔬 **Screens and science** | 5 | Circuit boards, microscopes, wireframe HUDs, pixel RPGs, lidar points. |
+| 🧊 **Dimensional** | 8 | Low-poly worlds, bricks, glass, retro consoles, voxels, maps, exploded views. |
+| 🎞️ **Cinema** | 2 | Silent-era intertitles and newsreels: gate weave, flicker, scratches. |
+| 📊 **Information** | 3 | Stickers, geometry proofs, a rising line graph. |
+| ⚫ **Quiet minimal** | 2 | Pure black, hairlines, one dot, one lowercase line. |
+| 🌀 **Abstract** | 2 | Goo, vector fields, particles. |
+| 🏺 **Ancient and medieval art** | 11 | Cave ochre, tomb registers, black-figure vases, mosaics, illuminated pages, ink splash, Persian miniatures, frescoes. |
+| 🖼️ **Old masters to post-impressionism** | 20 | Sfumato, chiaroscuro, baroque ceilings, Venetian light, impressionist dabs, impasto swirls, symbolist gold, pointillism. |
+| 🟥 **Modern art and digital eras** | 14 | Art nouveau, cubism, primary grids, constructivism, pop dots, cut-outs, surreal dreams, 8-bit, early CG, Y2K. |
+| 🎬 **Animation studios** | 7 | Hand-painted meadows, anime light, rubber-hose cartoons, sitcom wobble, paper-doll towns, soft CG. |
+| 🎙️ **Video grammar** | 9 | Black proofs, keynote glass, data charts, scale zooms, evidence boards, cut-and-hold, kinetic type, host explainers. |
+
+Agents reach them over MCP:
+
+```text
+looks                                     the catalogue (filter family=…, query=…)
+look name=swirl-impasto                   one look in full: palette, type, technique, motion, signature, checks
+hub_new_film title="…" look=slate-chalk   a new film that starts in that look
+design_new … look=woodblock-wave          the same for a design
+look_apply film=<id> look=<id>            bring a look into an existing film or design
+```
+
+Once a film has a look, the in-app assistant is told about it on every request and keeps to it. A look is
+a technique, never a copy: Linnea paints in a period's manner and never redraws a known artwork, a
+studio's characters or a channel's style. The whole catalogue is in [`library/looks`](library/looks/README.md).
+
+---
+
+## Motion Graphics
+
+<img src="docs/images/07-motion-graphics.png" alt="A motion graphics film in Linnea: a bar chart selected on the frame, its keyframes and timing in the panel on the right" width="100%">
+
+Flat geometric shapes and bold Inter type that move on a strict timing grid: everything enters fast and
+lands soft, one accent per scene springs, numbers count up, charts build bar by bar, and every cut hides
+behind a shape (bar, iris, slanted slab, blinds or a match cut). Music-led, with every hit on a beat.
+
+- **For films:** `film_style film=<id> style=motion` copies the kit (`mg.js`) and the house fonts into the
+  film and, on a blank film, writes a starter with four scenes and three different wipes. Every title,
+  label, shape, counter, bar chart, dot grid, path, burst and wipe is drawn through `el()`, so each one is
+  a layer you can drag, retime and keyframe.
+- **For footage reels:** `style_apply style=motion` gives hype captions in Inter 800 with the spoken word
+  on a primary box, scenes that wipe in, and an upbeat bed from the tracks tagged `motion`.
+- **For agents:** `recipe name=motion` hands over the house look (palette, type, curves, timing grid,
+  transitions, sound map) and a planning procedure, so each film gets a new hook, hero shape and ending
+  inside one consistent style. See [`library/recipes/motion`](library/recipes/motion/README.md).
+
+---
+
 ## What it does
 
 ### Films written as code, edited like a design tool
 
-<img src="docs/images/01-films.png" alt="The films page with three films" width="100%">
+<img src="docs/images/01-films.png" alt="The films page with five films, each in its own look" width="100%">
 
 Claude writes a film as a web page whose `renderOut(t)` draws second `t`. Linnea plays it live, straight
 from the code, with no render in between, and reloads the preview the moment Claude saves a change.
@@ -131,7 +278,7 @@ Claude codes a picture the way it codes a film, and you finish it by hand in the
 
 ### Render on your own machine
 
-<img src="docs/images/03-render.png" alt="The render menu: whole film, only the fixes, quick preview, encoder choice" width="100%">
+<img src="docs/images/03-render.png" alt="The render menu: whole film, only the fixes, quick preview, encoder, ready outputs and animated pictures" width="100%">
 
 - **Whole film**, **only the fixes** (just the 2-second chunks your fixed notes touched) or a **quick
   preview** at half size.
@@ -203,7 +350,7 @@ Claude codes a picture the way it codes a film, and you finish it by hand in the
 - Publish to YouTube, TikTok and Instagram from the app.
 - Thumbnail studio: lay out a cover from a template, hand the brief to Claude, pick a variant.
 - Storyboard strip under the preview (`B`), keyboard shortcuts for everything (`?`), and updates from
-  GitHub from inside the app (Settings → Updates; on Windows it installs and restarts by itself).
+  GitHub from inside the app (Settings → Updates; on Windows it installs and restarts by itself, one Linnea at a time).
 - Delete (to the Recycle Bin), rename, duplicate, star, search and sort everything.
 - English and Turkish interface (in Turkish the app is called **Linnea Kesit**).
 
@@ -311,7 +458,7 @@ Settings live in `%APPDATA%\Linnea\config.json`, tools and models in `%LOCALAPPD
 Coming from a version that was still called Kesit? Run the new installer: it removes the old program
 files, the `kesit` command and the `kesit` MCP entry, and moves your settings to the new folders. Your work
 stays where it is (`Videos\Kesit` keeps working), and old projects and films open as before.
- LINNEA : A Swedish given name derived from the 18th-century Swedish scientist Carl Linnaeus (Carl von Linné) or the twinflower (Linnaea borealis), which was named in his honor.
+
 ---
 
 ## Credits and license
@@ -326,3 +473,25 @@ The editing rules, style presets, recipe packs, the `reel.json` format and the C
 `library/upstream`, `library/recipes` and `library/references`. The tool registry, the terminal/MCP parity
 and the review-note loop follow [VideoHub](https://github.com/TensaikunYT/Videohub) (MIT). The fonts are
 under the SIL Open Font License.
+
+---
+
+## Contributors
+
+Linnea is better because of every person who sent a fix, a feature, a translation or a bug report.
+**Thank you all.** 💛
+
+<a href="https://github.com/emircesur/Linnea/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=emircesur/Linnea" alt="The people who contributed to Linnea" />
+</a>
+
+<sub>This wall updates by itself from GitHub's contributor list (via [contrib.rocks](https://contrib.rocks)): your face shows up here after your first merged pull request.
+Want to join? Open an issue or a pull request, and see [License & Brand Guidelines](TRADEMARK.md) for forks.</sub>
+
+<div align="center">
+
+<br>
+
+**If Linnea saves you a round of prompts, a ⭐ helps others find it.**
+
+</div>
