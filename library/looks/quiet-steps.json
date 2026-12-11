@@ -1,0 +1,61 @@
+{
+ "_name": "Quiet Steps",
+ "family": "quiet-minimal",
+ "_about": "Thin outlined steps rise one by one on black and a white dot hops up them; at the top an orbit draws around it and the line of text swaps to its turn.",
+ "best_for": "steady progress, patience, discipline, calm motivational lines",
+ "palette": {
+  "bg": "#000000",
+  "line": "#ffffff",
+  "dim": "#5a5a5a"
+ },
+ "type": {
+  "display": "Inter 400, lowercase, one line, small",
+  "case": "lowercase with a full stop"
+ },
+ "frame_rate": "smooth with gentle hops",
+ "technique": [
+  "3-7 outlined rectangles of rising height, 2 px white strokes, drawn on one at a time.",
+  "The dot hops from step to step on a parabola (ease out up, ease in down) with a small squash on landing.",
+  "At the top: an orbit ellipse draws around the dot, a ring pulses, a few sparks.",
+  "For another motif (a maze, a wandering line, a circle that fills) keep the rules: pure black, hairlines, one dot, one line of text."
+ ],
+ "motion": [
+  "Each step and hop takes 0.4-0.6 s; more steps hop faster.",
+  "Line two appears when the dot reaches the top."
+ ],
+ "signature": [
+  "one dot climbing",
+  "hairline steps",
+  "the orbit at the top"
+ ],
+ "elements": [
+  "background",
+  "steps el",
+  "dot el",
+  "orbit el",
+  "text el"
+ ],
+ "kit": [
+  "drawOn",
+  "ellipsePts",
+  "ease",
+  "partial"
+ ],
+ "avoid": [
+  "emoji, bold, colour"
+ ],
+ "check": [
+  "the dot lands exactly on each step",
+  "the last frames show the orbit"
+ ],
+ "scene_ideas": [
+  "every step feels small, until you look back"
+ ],
+ "sound": "soft taps on each landing, an airy pad",
+ "fonts": [
+  "Inter-Regular.ttf"
+ ],
+ "canvas": {
+  "bg": "#000000"
+ }
+}

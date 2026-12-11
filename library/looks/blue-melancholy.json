@@ -1,0 +1,56 @@
+{
+ "_name": "Blue Melancholy",
+ "family": "art-masters",
+ "_about": "A blue period mood: everything in blues and blue-greens, elongated thin figures with bowed heads, sparse settings, sorrow and quiet.",
+ "best_for": "grief, loneliness, hard times, honest stories",
+ "palette": {
+  "deep": "#132240",
+  "navy": "#1d3866",
+  "blue": "#2d5a94",
+  "pale": "#6b8fb6",
+  "mist": "#b6c8d8",
+  "teal": "#3b6878"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "very slow",
+ "technique": [
+  "One hue family; values carry the picture.",
+  "Figures elongated, angular, folded inward; simple drapery.",
+  "Settings almost empty: a wall, a table, a sea horizon."
+ ],
+ "motion": [
+  "Barely any motion: a breath, a hand moving, a slow push in."
+ ],
+ "signature": [
+  "monochrome blue",
+  "elongated bowed figures"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "vignette"
+ ],
+ "avoid": [
+  "any warm colour except a single tiny accent"
+ ],
+ "check": [
+  "the mood reads instantly",
+  "faces stay subtle"
+ ],
+ "scene_ideas": [
+  "the hardest year",
+  "what loneliness feels like"
+ ],
+ "sound": "solo guitar, room tone",
+ "fonts": [],
+ "canvas": {
+  "bg": "#132240"
+ }
+}

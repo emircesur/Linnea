@@ -1,0 +1,62 @@
+{
+ "_name": "Swirl Impasto",
+ "family": "art-masters",
+ "_about": "Post-impressionist impasto: thick directional strokes that swirl around stars and lamps, a night sky in a dozen blues, complementary oranges and yellows, everything moving with the brush.",
+ "best_for": "emotion, wonder, night scenes, art and creativity",
+ "palette": {
+  "night": "#1b2a78",
+  "blue": "#2f4fb8",
+  "blue_2": "#5c86dc",
+  "light_blue": "#8fb6ee",
+  "violet": "#6c6fd2",
+  "yellow": "#f2c840",
+  "orange": "#e8902a",
+  "rust": "#c0573c"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "strokes boil at 8 fps; swirls rotate slowly",
+ "technique": [
+  "Stroke field: LK.brush with angleAt following a flow (circles around lights, waves in the sky), width 6-12, length 20-40, colours from a regional palette of a dozen hues (not one blue with noise).",
+  "Do walls, ground and sky in separate passes with different parameters, or it turns into a carpet.",
+  "Small objects (a cup, a face) as their own layers drawn with smaller strokes, so the big strokes don't shred them.",
+  "Halos around stars and lamps as concentric stroke rings."
+ ],
+ "motion": [
+  "Swirls rotate slowly; the stroke field re-seeds on threes for a living boil."
+ ],
+ "signature": [
+  "swirling thick strokes",
+  "halo rings around lights",
+  "complementary blue-orange"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "boil",
+  "noise2"
+ ],
+ "avoid": [
+  "one parameter set for the whole frame",
+  "smooth gradients"
+ ],
+ "check": [
+  "small objects stay readable",
+  "strokes follow the flow"
+ ],
+ "scene_ideas": [
+  "a sleepless night",
+  "a creative breakthrough"
+ ],
+ "sound": "strings, wind",
+ "fonts": [],
+ "canvas": {
+  "bg": "#1b2a78"
+ }
+}

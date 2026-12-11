@@ -1,0 +1,63 @@
+{
+ "_name": "Splash Ink",
+ "family": "art-ancient",
+ "_about": "Expressive East Asian ink painting: wet and dry brush on rice paper, a few confident strokes for a bird or a branch, big empty space, one red seal stamp.",
+ "best_for": "calm wisdom, nature, minimal stories, reflection",
+ "palette": {
+  "paper": "#efe6d0",
+  "ink": "#1a1a1a",
+  "ink_grey": "#6b6b6b",
+  "ochre": "#c47a3c",
+  "slate": "#6f8aa0",
+  "seal": "#c4281e"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "strokes draw on fast; nothing else moves much",
+ "technique": [
+  "Paper with LK.paper (fibres visible). Leave at least half of the frame empty.",
+  "Brush stroke: a tapered ribbon (width swelling and thinning along the path) in ink at varying wetness: wet strokes have soft bleeding edges (blur 2-4 px, a lighter halo), dry strokes break into streaks (cut with noise).",
+  "Tone in a single stroke: grade the ink from dark at the start to grey at the end.",
+  "A small red seal (a square with carved white characters-like marks) and a vertical line of calligraphic-looking strokes (not real text) near an edge."
+ ],
+ "motion": [
+  "Each stroke lands in 0.2-0.5 s, like a decisive gesture; then stillness.",
+  "Motion is minimal: a fish turns, a branch bends in wind, ink diffuses slowly."
+ ],
+ "signature": [
+  "decisive tapered strokes",
+  "wet bleeding vs dry broken ink",
+  "empty space and a red seal"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "brush",
+  "noise1",
+  "partial"
+ ],
+ "avoid": [
+  "outlines that close neatly",
+  "filling the frame",
+  "fake text presented as a real script"
+ ],
+ "check": [
+  "the composition is off-centre with space",
+  "strokes taper at both ends"
+ ],
+ "scene_ideas": [
+  "the patience of a fisherman",
+  "a year in one branch"
+ ],
+ "sound": "guqin, water, birds",
+ "fonts": [],
+ "canvas": {
+  "bg": "#efe6d0"
+ }
+}

@@ -1,6 +1,6 @@
 ---
 name: linnea
-description: "Make videos written as code (motion graphics, explainers, reels, any frame you can draw), make pictures written as code the same way (social media posts, carousels, thumbnails, covers, banners, posters in the sizes of Instagram, TikTok, YouTube, X, Facebook, LinkedIn, Pinterest and more), and edit footage into vertical reels with Linnea, a local Rust editor, through its MCP tools (or `linnea <tool> key=value` in a terminal). Use when the user hands over a talking-head recording, a long video or a link and says \"edit this\", \"make a reel\", \"cut clips from this\", \"add captions\", \"remove the pauses\", \"pick the best takes\", names a style (clean, editorial, meme, cinematic, launch, kinetic, pop, or a recipe such as Clean OS, RESULT, Caption News, Swiss Grid), or left review notes in the Linnea window; or asks for a post, a carousel, a cover, a thumbnail or a banner \"in Linnea\"."
+description: "Make videos written as code (motion graphics, explainers, reels, any frame you can draw), make pictures written as code the same way (social media posts, carousels, thumbnails, covers, banners, posters in the sizes of Instagram, TikTok, YouTube, X, Facebook, LinkedIn, Pinterest and more), and edit footage into vertical reels with Linnea, a local Rust editor, through its MCP tools (or `linnea <tool> key=value` in a terminal). Use when the user hands over a talking-head recording, a long video or a link and says \"edit this\", \"make a reel\", \"cut clips from this\", \"add captions\", \"remove the pauses\", \"pick the best takes\", names a style (clean, editorial, meme, cinematic, launch, kinetic, pop, or a recipe such as Clean OS, RESULT, Caption News, Swiss Grid) or a look for a film or picture drawn as code (hand-drawn, chalkboard, woodcut, pixel art, low-poly, clay, blueprint, newsreel, an art period or painter's manner such as cave painting, mosaic, baroque, impressionist, pop art, an animation-studio manner, or an explainer / video-essay grammar…), or left review notes in the Linnea window; or asks for a post, a carousel, a cover, a thumbnail or a banner \"in Linnea\"."
 ---
 
 # Linnea
@@ -129,6 +129,40 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
 - Thumbnail Studio: `hub_thumbs`, `hub_thumb_new` (from a template), `hub_thumb_brief` (layers in words,
   positions, a prompt draft, layout.png), make the images, `hub_thumb_variant` each one, read
   `hub_thumb` notes for changes. Never put the title text in the image; the user adds it in Linnea.
+
+## Looks: the main presets for films and designs
+
+A film or design drawn as code takes a **look**: a whole visual language from `library/looks` (109 of them in
+fifteen families: hand-drawn, paper-craft, print, toon-vector, screen-science, dimensional, cinema, info,
+quiet-minimal, abstract, art-ancient, art-masters, art-modern, animation, video-grammar; for example
+`marker-board`, `pencil-boil`, `gouged-block`, `woodblock-wave`, `cosmic-flat`, `doodle-people`, `tile-quest`,
+`wire-scan`, `stud-bricks`, `retro-polygon`, `route-runner`, `silver-intertitle`, `rising-line`,
+`branching-ink`, `ochre-cave`, `black-figure`, `gilt-manuscript`, `candle-chiaroscuro`, `swirl-impasto`,
+`pointillist-park`, `primary-grid`, `benday-panel`, `meadow-cel`, `rubber-limb`, `ledger-chart`, `glow-scale`,
+`evidence-wall`, `beat-type`). Reels cut from footage
+use `styles` instead.
+
+```
+looks [family=… query=…]            the catalogue
+look name=<id>                      the look in full + the shared rules + the drawing kit (window.LK)
+hub_new_film … look=<id>            a new film already in the look (design_new … look=<id> for a design)
+look_apply film=<id> look=<id>      bring a look into an existing film or design
+```
+
+- Pick by the content and the voice's mood. When the person describes a look in words ("chalkboard", "pixel
+  art", "old newsreel", "clay"), pick the closest, say which, and read it with `look` before writing code.
+- `look_apply` copies `lookkit.js` and the look's fonts in, links them from the page and records the look in
+  the project; the in-app assistant then keeps every change in that look.
+- Follow the look's `technique`, `motion` and `signature`; make its `elements` as el() layers; finish with its
+  `check` list on `hub_frame`. Hand-made looks move on held time (`LK.step`) and boil (`LK.boil`); 3D looks use
+  `LK.box` / `LK.lathe` / `LK.render3d`; pixel looks draw in `LK.pixel`; painted
+  looks cover a flat underpainting with `LK.brush` (or `LK.mosaic`); explainer looks time words and numbers with
+  `LK.typed`, `LK.count`, `LK.spring`, `LK.logZoom`. All of it stays a pure function of t.
+- The film contract still wins: every visible thing in its own el(), only a full-frame background outside.
+- A look is a technique, never someone's property: no channel's, studio's or game's characters, mascots,
+  logos, textures or shots. Art looks give a period's manner: paint new subjects in it, never redraw a known
+  artwork. Facts and numbers on screen must be true.
+- The full guide and catalogue: `library/looks/README.md`.
 
 ## Designs: pictures written as code (posts, carousels, covers, banners)
 

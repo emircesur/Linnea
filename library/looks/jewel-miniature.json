@@ -1,0 +1,63 @@
+{
+ "_name": "Jewel Miniature",
+ "family": "art-ancient",
+ "_about": "A Persian-style miniature: stacked tilted spaces, jewel-bright flat colour, gold skies, tiled pavilions and carpets in fine pattern, many small figures each doing something, an ornate border.",
+ "best_for": "court stories, gardens, poetry, rich narratives with many characters",
+ "palette": {
+  "gold": "#d4a63a",
+  "lapis": "#1f3f8f",
+  "turquoise": "#2fa3a0",
+  "vermilion": "#d23a2a",
+  "rose": "#e58aa0",
+  "leaf": "#3f8f4a",
+  "ivory": "#f3ead2",
+  "ink": "#2a1d14"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, gentle; small motions everywhere",
+ "technique": [
+  "Space is stacked: the ground tilts up the page, buildings are seen front-on and from above at once; no vanishing point.",
+  "Every surface carries pattern: tiles, carpets, brocades (clip repeated motifs to shapes).",
+  "Figures small, elegant, flat colour with thin dark outlines; each one busy with a readable action.",
+  "Gold sky with spiral clouds; a border with arabesques and a text panel (calligraphy-like strokes, not real text)."
+ ],
+ "motion": [
+  "Many small loops: a fountain flows, a servant pours, birds hop; the eye wanders.",
+  "Slow vertical pans move between stacked zones."
+ ],
+ "signature": [
+  "stacked tilted space",
+  "pattern on every surface",
+  "gold sky"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "noise1",
+  "glow"
+ ],
+ "avoid": [
+  "one-point perspective",
+  "big single figures"
+ ],
+ "check": [
+  "each figure's action reads",
+  "patterns stay clipped to their shapes"
+ ],
+ "scene_ideas": [
+  "a garden party",
+  "a court tale in chapters"
+ ],
+ "sound": "santur, ney flute",
+ "fonts": [],
+ "canvas": {
+  "bg": "#d4a63a"
+ }
+}

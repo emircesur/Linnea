@@ -1,0 +1,73 @@
+{
+ "_name": "Evidence Wall",
+ "family": "video-grammar",
+ "_about": "An editorial collage grammar: a near-black desk, paper-white clippings and photos with sticker edges, one red in two tones for lines and circles, a fluorescent yellow highlighter, a smooth camera over elements that move on twos.",
+ "best_for": "investigations, history explained, politics, 'how did this happen'",
+ "palette": {
+  "desk": "#171716",
+  "paper": "#e0dcda",
+  "paper_2": "#eeeded",
+  "red": "#b65255",
+  "dark_red": "#93403c",
+  "highlight": "#dacf08",
+  "parchment": "#cfb195"
+ },
+ "type": {
+  "display": "Oswald 700 for big labels",
+  "body": "a serif for clippings and names, white small under photos",
+  "numbers": "Oswald 700",
+  "case": "Sentence case"
+ },
+ "frame_rate": "two layers: camera smooth at 24+ fps, elements on twos (LK.step(t, 12))",
+ "technique": [
+  "Three colours only: near-black, paper white, one red (bright for lines, dark for fills), plus the yellow highlighter used sparingly.",
+  "Clippings: paper texture that does not move, sticker edges (the cut-out shape offset in 16 directions as a white border), halftoned photos.",
+  "Red marks: underlines drawn in 0.5-1 s, a hand-drawn circle in one stroke that does not quite close, red lines connecting evidence with a dot at the head.",
+  "Highlighter sweeps along a line of text at the narration's reading speed (1.5-3 s)."
+ ],
+ "motion": [
+  "Elements step on twos (draw, type, highlight, pop) while the camera glides smoothly; when holding, the camera truly stops.",
+  "Transitions: mostly hard cuts on the narration's phrases; a pan following a red line across the wall; push into a photo then cut to a sharper scan of it; pull back from one photo to reveal the whole wall.",
+  "Type at about 13 characters per second; quotes appear like ink spreading, then a red bar follows the reading."
+ ],
+ "signature": [
+  "two frame rates (smooth camera, stepped elements)",
+  "one red plus a yellow highlighter",
+  "clippings with sticker edges"
+ ],
+ "elements": [
+  "desk (background)",
+  "one el per clipping or photo",
+  "red lines and circles",
+  "highlight bars",
+  "labels"
+ ],
+ "kit": [
+  "step",
+  "drawOn",
+  "partial",
+  "halftone",
+  "typed",
+  "paper"
+ ],
+ "avoid": [
+  "torn-paper transitions and every photo bouncing in (template tricks, not this grammar)",
+  "big areas of yellow",
+  "everything smooth at 60 fps"
+ ],
+ "check": [
+  "highlights follow the spoken words",
+  "the camera holds still during reading"
+ ],
+ "scene_ideas": [
+  "how a scandal unfolded",
+  "the hidden history of an object"
+ ],
+ "sound": "tense minimal score, paper slides",
+ "fonts": [
+  "Oswald-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#171716"
+ }
+}

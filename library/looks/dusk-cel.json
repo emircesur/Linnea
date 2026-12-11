@@ -1,0 +1,69 @@
+{
+ "_name": "Dusk Cel",
+ "family": "toon-vector",
+ "_about": "80s cel anime at dusk: a painted sky banded purple to peach, a city of lit windows, hard two-tone cel shadows, airbrush bloom and star glints on metal.",
+ "best_for": "nostalgic, cinematic, emotional or 'epic' beats, music pieces",
+ "palette": {
+  "night": "#23185c",
+  "purple": "#6a2a8c",
+  "pink": "#e24e80",
+  "peach": "#ffa763",
+  "cream": "#ffdf9e",
+  "line": "#1a1233",
+  "steel": "#6d8bb4",
+  "steel_shadow": "#2f3f73",
+  "steel_hi": "#e8f6ff",
+  "window": "#ffd77a"
+ },
+ "type": {
+  "display": "Montserrat 900 italic-ish (skew -10 deg), white with a pink glow",
+  "case": "UPPERCASE short titles"
+ },
+ "frame_rate": "on twos for characters, smooth for the sky and glints",
+ "technique": [
+  "Sky: a vertical gradient through night -> purple -> pink -> peach -> cream; long horizontal cloud ellipses in pinks and peach at 85-95% alpha.",
+  "Silhouette city: dark blocks with a seeded grid of lit windows.",
+  "Objects: 3 flat tones (shadow, base, highlight) with hard edges, a dark purple 3 px line.",
+  "Airbrush bloom: soft radial glows on lights and edges; star glints (4-point sparkles) that flash on metal."
+ ],
+ "motion": [
+  "Slow pans, character moves on twos, a few floating light particles rising.",
+  "Glints flash on accents (0.3 s), synced to music hits."
+ ],
+ "signature": [
+  "banded dusk sky",
+  "hard two-tone cel shading",
+  "star glints"
+ ],
+ "elements": [
+  "sky and city (background)",
+  "one el per character/object",
+  "glint els",
+  "title el"
+ ],
+ "kit": [
+  "glow",
+  "step",
+  "hash",
+  "ellipsePts"
+ ],
+ "avoid": [
+  "flat lighting",
+  "cool daylight colours"
+ ],
+ "check": [
+  "glints don't cover faces",
+  "the sky bands are smooth"
+ ],
+ "scene_ideas": [
+  "a night drive",
+  "a farewell scene"
+ ],
+ "sound": "synthwave pad, gated drums",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#301a64"
+ }
+}

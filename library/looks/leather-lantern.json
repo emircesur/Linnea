@@ -1,0 +1,61 @@
+{
+ "_name": "Leather Lantern",
+ "family": "animation",
+ "_about": "Colourful shadow-puppet theatre: translucent dyed leather figures with carved patterns, jointed limbs on rods, a warm lamp-lit screen, bright reds, greens and golds glowing through.",
+ "best_for": "folk tales, cultural heritage, legends, festive stories",
+ "palette": {
+  "screen_core": "#fff6d6",
+  "screen": "#f2d7a0",
+  "edge": "#cf9a58",
+  "brown": "#3a160a",
+  "red": "#c0352a",
+  "green": "#2f7d4c",
+  "gold": "#e2bd4a",
+  "blue": "#2c5a8a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "jointed motion, slightly jerky",
+ "technique": [
+  "Figures: dyed translucent colour (alpha 0.75 over the lit screen) with dark carved outlines and cut-out patterns (evenodd holes).",
+  "Joints: each part rotates around a pin; rods run from hands and neck off-screen.",
+  "Screen: warm radial glow with subtle fabric texture and a darker edge."
+ ],
+ "motion": [
+  "Puppets slide along the bottom edge; joints swing; a slight lamp flicker."
+ ],
+ "signature": [
+  "translucent dyed leather",
+  "carved patterns",
+  "rods and joints"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "glow",
+  "noise1",
+  "step"
+ ],
+ "avoid": [
+  "opaque flat colours",
+  "smooth full-body animation"
+ ],
+ "check": [
+  "light glows through the figures",
+  "patterns read as holes"
+ ],
+ "scene_ideas": [
+  "a festival legend",
+  "the story of a craft"
+ ],
+ "sound": "gongs, folk fiddle",
+ "fonts": [],
+ "canvas": {
+  "bg": "#fff6d6"
+ }
+}

@@ -203,7 +203,15 @@ pub fn new_design(cfg: &Config, a: &Value) -> Result<Value> {
 }
 
 fn t_new(c: &Ctx, a: &Value) -> Result<Value> {
-    let r = new_design(&c.cfg, a)?;
+    if let Some(look) = js(a, "look").filter(|s| !s.is_empty()) {
+        if crate::looks::load(look).is_none() {
+            anyhow::bail!("no look '{look}'. `looks` lists them.");
+        }
+    }
+    let mut r = new_design(&c.cfg, a)?;
+    if let Some(look) = js(a, "look").filter(|s| !s.is_empty()) {
+        r["look"] = crate::looks::apply(&c.cfg, jsd(&r, "design", ""), look)?;
+    }
     write_json(&c.cfg.state().join("focus.json"), &json!({"kind": "film", "project": r["design"], "design": true, "ts": now_ms(), "by": c.origin}))?;
     Ok(r)
 }
@@ -489,7 +497,7 @@ pub const D: (&str, &str, &str) = ("design!", "string", "Design id or title (des
 
 pub const TOOLS: &[Tool] = &[
     Tool { name: "design_sizes", desc: "The picture sizes of the popular social networks and other places (Instagram post / portrait / story, TikTok, YouTube thumbnail and banner, X, Facebook, LinkedIn, Pinterest, Threads, Bluesky, Open Graph, slides, print), each with what to keep clear, and how long a post's text may be on each.", params: &[], long: false, app_only: false, run: t_sizes },
-    Tool { name: "design_new", desc: "Start a DESIGN: a still picture (post, cover, thumbnail, banner, poster) or a carousel of pages, written as code like a film and finished by hand in Linnea. Makes index.html + design.js where window.renderOut(t) draws page floor(t) (page i is shown and exported at t = i + 0.5), with an el() helper: every element is selectable, movable, resizable, re-typeable and recolourable in the app. size = a design_sizes id (instagram-post, instagram-story, youtube-thumbnail, linkedin-post…) or width + height. All film tools work on it (hub_live, hub_frame, hub_elements, hub_edit, hub_2d, hub_notes, puppets).", params: &[("title!", "string", "Title"), ("size", "string", "Size id from design_sizes"), ("width", "number", "Width px (any other size)"), ("height", "number", "Height px"), ("pages", "number", "Pages, 1..50 (a carousel)"), ("caption", "string", "The post's text"), ("hashtags", "array", "Hashtags, without #"), ("platform", "string", "Where it is posted")], long: false, app_only: false, run: t_new },
+    Tool { name: "design_new", desc: "Start a DESIGN: a still picture (post, cover, thumbnail, banner, poster) or a carousel of pages, written as code like a film and finished by hand in Linnea. Makes index.html + design.js where window.renderOut(t) draws page floor(t) (page i is shown and exported at t = i + 0.5), with an el() helper: every element is selectable, movable, resizable, re-typeable and recolourable in the app. size = a design_sizes id (instagram-post, instagram-story, youtube-thumbnail, linkedin-post…) or width + height. All film tools work on it (hub_live, hub_frame, hub_elements, hub_edit, hub_2d, hub_notes, puppets).", params: &[("title!", "string", "Title"), ("size", "string", "Size id from design_sizes"), ("width", "number", "Width px (any other size)"), ("height", "number", "Height px"), ("pages", "number", "Pages, 1..50 (a carousel)"), ("caption", "string", "The post's text"), ("hashtags", "array", "Hashtags, without #"), ("platform", "string", "Where it is posted"), ("look", "string", "A look id from `looks`: brings its drawing kit and fonts in (look_apply)")], long: false, app_only: false, run: t_new },
     Tool { name: "designs", desc: "List the designs (posts, covers, banners, carousels): size, pages, post text, exports.", params: &[], long: false, app_only: false, run: t_list },
     Tool { name: "design_pages", desc: "A design's pages: count = how many (new ones show a plain background until design.js draws them or the person adds layers), add=true one more, copy=N copies page N's hand-placed layers onto a new last page. Returns the second each page is shown at (page i at i + 0.5) for hub_frame / hub_edit.", params: &[D, ("count", "number", "Number of pages, 1..50"), ("add", "boolean", "Add one page at the end"), ("copy", "number", "Copy this page (1-based) to a new last page")], long: false, app_only: false, run: t_pages },
     Tool { name: "design_post", desc: "The post that goes with a design: caption, hashtags, alt text (for screen readers), platform and link. Without values it reads them; it returns the full text, its length and the networks it is too long for.", params: &[D, ("caption", "string", "The post's text"), ("hashtags", "array", "Hashtags, without #"), ("alt", "string", "Alt text: what the picture shows"), ("platform", "string", "Instagram, TikTok, X, LinkedIn…"), ("link", "string", "A link to share"), ("title", "string", "A title (YouTube community, Pinterest)")], long: false, app_only: false, run: t_post },

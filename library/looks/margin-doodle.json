@@ -1,0 +1,67 @@
+{
+ "_name": "Margin Doodle",
+ "family": "hand-drawn",
+ "_about": "Blue ballpoint on a ruled notebook page with a red margin: lines retraced two or three times, scribbled shading, a red pen for the important bit.",
+ "best_for": "relatable, funny, 'when I was bored in class' energy; student topics; quick lists",
+ "palette": {
+  "page": "#fbf9f0",
+  "rule": "#9fc0e6",
+  "margin": "#e77b82",
+  "ballpoint": "#2243b8",
+  "red_pen": "#cf2438",
+  "binding": "#d7d3c5"
+ },
+ "type": {
+  "display": "Caveat 700 in ballpoint blue",
+  "accent": "Caveat in red pen, underlined twice",
+  "case": "lowercase, a little crooked (rotate -2..2 deg)"
+ },
+ "frame_rate": "on twos for the doodles (LK.step(t, 12)), the page itself is still",
+ "technique": [
+  "Page: off-white, blue rules every 52-60 px, a double red margin line near the left, punched holes or a spiral binding on top.",
+  "Every outline is LK.sketchLine with passes = 2-3 and amp 2-3: a ballpoint going over the same line.",
+  "Shading is ballpoint scribble (LK.scribble, width 3-4, gap 7-9) at 45 degrees inside the shape.",
+  "Doodles in the margin (stars, arrows, a smiley) fill empty space and boil slowly."
+ ],
+ "motion": [
+  "Things are drawn on, then they wiggle in place (boil); a held drawing never freezes.",
+  "Emphasis = a red circle scrawled around the word, drawn on in 0.4 s."
+ ],
+ "signature": [
+  "retraced ballpoint lines",
+  "ruled page with red margin",
+  "red-pen circles"
+ ],
+ "elements": [
+  "page (background)",
+  "one el per doodle",
+  "a red-pen circle el per emphasis ('red-circle-1')",
+  "text els written in Caveat"
+ ],
+ "kit": [
+  "sketchLine",
+  "scribble",
+  "drawOn",
+  "step",
+  "boil"
+ ],
+ "avoid": [
+  "thick strokes",
+  "colour fills other than blue and red"
+ ],
+ "check": [
+  "text sits on the ruled lines",
+  "doodles do not cross the margin into the binding"
+ ],
+ "scene_ideas": [
+  "5 things school never taught you",
+  "a crush story told in doodles"
+ ],
+ "sound": "pen clicks, paper rustle, a light lo-fi beat",
+ "fonts": [
+  "Caveat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#fbf9f0"
+ }
+}

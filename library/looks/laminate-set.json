@@ -1,0 +1,65 @@
+{
+ "_name": "Laminate Set",
+ "family": "toon-vector",
+ "_about": "A loud little Memphis-style model set: extruded laminate shapes in candy colours, squiggles, terrazzo dots and checkerboards, seen at a slight 3D angle.",
+ "best_for": "fashion, lifestyle, fun brand drops, 'top 5' lists",
+ "palette": {
+  "floor": "#222222",
+  "pink": "#ff6fb5",
+  "yellow": "#ffd23f",
+  "teal": "#2ec4b6",
+  "blue": "#3a5bff",
+  "black": "#111111",
+  "white": "#fafafa"
+ },
+ "type": {
+  "display": "Montserrat 900, chunky, with a hard offset shadow",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "smooth with snappy ease.back",
+ "technique": [
+  "Shapes have thickness: draw the front face, then the extruded side towards a vanishing point (or use LK.box with LK.camera for blocks).",
+  "Surfaces carry Memphis patterns: squiggles, terrazzo confetti dots, black-white checkerboards, stripes (clip patterns to faces).",
+  "Hard black outlines 3-4 px and flat bright colours; hard offset shadows."
+ ],
+ "motion": [
+  "Pieces drop in and bounce (ease.bounce); the set slowly rotates a few degrees.",
+  "Patterns slide inside their shapes for life."
+ ],
+ "signature": [
+  "extruded laminate pieces",
+  "Memphis patterns",
+  "candy colours with black"
+ ],
+ "elements": [
+  "floor (background)",
+  "one el per set piece",
+  "title el"
+ ],
+ "kit": [
+  "box",
+  "camera",
+  "render3d",
+  "ease.bounce",
+  "land"
+ ],
+ "avoid": [
+  "muted colours",
+  "realistic lighting"
+ ],
+ "check": [
+  "patterns stay clipped to their faces",
+  "outlines are consistent"
+ ],
+ "scene_ideas": [
+  "a product unboxed on a set",
+  "this season's 5 trends"
+ ],
+ "sound": "bouncy plucks, a funk bassline",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#222222"
+ }
+}

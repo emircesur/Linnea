@@ -1,0 +1,59 @@
+{
+ "_name": "Island Symbol",
+ "family": "art-masters",
+ "_about": "Post-impressionist symbolism: flat areas of bold unnatural colour, dark contour lines, simplified figures, decorative patterns, a dreamlike tropical calm.",
+ "best_for": "symbolic stories, identity, dreams, travel",
+ "palette": {
+  "orange": "#e8803a",
+  "pink": "#e88aa0",
+  "violet": "#7a4a9a",
+  "green": "#3a8a5a",
+  "yellow": "#f0c040",
+  "blue": "#2a5aa0",
+  "contour": "#3a2a40"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow",
+ "technique": [
+  "Flatten: big areas of uniform colour, outlined by dark blue-brown contours (cloisonné-like).",
+  "Colour is symbolic, not natural: pink ground, yellow sky, violet trees.",
+  "Light texture of coarse canvas over everything."
+ ],
+ "motion": [
+  "Minimal motion: a breeze in leaves, figures shift; cuts between tableaux."
+ ],
+ "signature": [
+  "flat symbolic colour",
+  "dark contours",
+  "decorative calm"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "noise1"
+ ],
+ "avoid": [
+  "modelling and shadows",
+  "natural colour"
+ ],
+ "check": [
+  "the contour line holds every area",
+  "colours feel deliberate, not random"
+ ],
+ "scene_ideas": [
+  "what home means",
+  "a dream journey"
+ ],
+ "sound": "slide guitar, ambient",
+ "fonts": [],
+ "canvas": {
+  "bg": "#e8803a"
+ }
+}

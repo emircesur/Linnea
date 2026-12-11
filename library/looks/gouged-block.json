@@ -1,0 +1,63 @@
+{
+ "_name": "Gouged Block",
+ "family": "print",
+ "_about": "A woodcut print: one black block on cream paper where every light area is carved away by hand; cuts follow the form of each object.",
+ "best_for": "history, folk tales, serious or dark topics, strong posters",
+ "palette": {
+  "paper": "#e9dfc8",
+  "ink": "#14110e",
+  "accent": "#b8321f"
+ },
+ "type": {
+  "display": "Oswald 700, uppercase, as if carved (slightly uneven baseline, rough edge)",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "on threes; printed images are still, they change by cuts",
+ "technique": [
+  "Paint objects as solid ink, then carve highlights out: many short tapered strokes (destination-out) following the form (curves around a cup, straight along a table).",
+  "Ink edge is rough: LK.wobble outlines with amp 1-2 and a few ink 'blobs' and specks around them.",
+  "Paper texture over everything, and ink slightly lighter where the block printed thin (a noise mask at 10%).",
+  "One accent colour at most, printed off-register by 3-6 px."
+ ],
+ "motion": [
+  "Change scenes by a hard cut or by a fresh print 'pressing' (a quick flash of paper then the ink).",
+  "Small motion (steam, a flame) is done as 2-3 carved drawings cycling on threes."
+ ],
+ "signature": [
+  "carved highlights following the form",
+  "black and cream only (one accent)",
+  "rough ink edges"
+ ],
+ "elements": [
+  "paper (background)",
+  "one el per printed object",
+  "carved title el"
+ ],
+ "kit": [
+  "paper",
+  "wobble",
+  "noise1",
+  "boil",
+  "step"
+ ],
+ "avoid": [
+  "grey tones",
+  "smooth gradients",
+  "thin even lines"
+ ],
+ "check": [
+  "highlights read as cuts, not as grey",
+  "text is legible at phone size"
+ ],
+ "scene_ideas": [
+  "a revolution in five prints",
+  "a myth"
+ ],
+ "sound": "woodblock knocks, a low cello",
+ "fonts": [
+  "Oswald-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#e9dfc8"
+ }
+}

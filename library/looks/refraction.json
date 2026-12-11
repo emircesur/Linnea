@@ -1,0 +1,62 @@
+{
+ "_name": "Refraction",
+ "family": "dimensional",
+ "_about": "A glass product shot on black: everything is fresnel edges, refraction and light; a slow turn, caustics on a polished floor.",
+ "best_for": "premium product reveals, luxury, minimal tech",
+ "palette": {
+  "bg": "#000000",
+  "edge": "#ffffff",
+  "tint": "#9fd8ff",
+  "warm": "#ffd9a0",
+  "floor": "#0b0b0d"
+ },
+ "type": {
+  "display": "Inter 500, white, small, letter-spaced, far from the product",
+  "case": "Sentence case, one line"
+ },
+ "frame_rate": "slow and smooth",
+ "technique": [
+  "Draw the object's silhouette; fill it almost transparent; make the edges bright (fresnel: a stroke that is brighter where the outline faces sideways).",
+  "Refraction: draw what is behind the object again inside its clip, shifted and scaled (a distorted copy).",
+  "Highlights: 1-3 long thin white streaks along curved surfaces, a caustic blob of light on the floor.",
+  "Reflection: draw the object mirrored below at 15% alpha with a fade."
+ ],
+ "motion": [
+  "The product turns slowly (scale x by cos of angle for a 2D turn); light streaks slide across.",
+  "Text fades in, small, after the light settles."
+ ],
+ "signature": [
+  "bright fresnel edges",
+  "light streaks",
+  "mirror floor"
+ ],
+ "elements": [
+  "background",
+  "product el",
+  "reflection el",
+  "text el"
+ ],
+ "kit": [
+  "glow",
+  "ease.inOut"
+ ],
+ "avoid": [
+  "colourful backgrounds",
+  "busy text"
+ ],
+ "check": [
+  "edges read as glass",
+  "the reflection lines up with the product"
+ ],
+ "scene_ideas": [
+  "a perfume launch",
+  "a new device revealed"
+ ],
+ "sound": "glass chimes, deep sub swells",
+ "fonts": [
+  "Inter-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#000000"
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "_name": "Boulevard Life",
+ "family": "art-masters",
+ "_about": "Impressionist street life: a boulevard or village road seen from a window, crowds and carriages as quick dabs, weather and season carried by the light.",
+ "best_for": "cities, daily routines, time passing, crowds",
+ "palette": {
+  "stone": "#c8bca8",
+  "sky": "#c4ccd4",
+  "tree": "#7a8a6a",
+  "dark": "#4a4a48",
+  "warm": "#d8b088",
+  "cool": "#8a9aac"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth with busy small motion",
+ "technique": [
+  "High viewpoint down a street receding to a vanishing point; trees line it.",
+  "People and carriages are quick dark dabs with a highlight, moving along the street.",
+  "The same street can change season and hour by changing the palette and stroke colours (one look, many moods)."
+ ],
+ "motion": [
+  "Crowds flow; time-lapse the light from morning to dusk across a scene."
+ ],
+ "signature": [
+  "receding street seen from above",
+  "crowds as dabs",
+  "light as time"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise1",
+  "step"
+ ],
+ "avoid": [
+  "detailed individual faces",
+  "static streets"
+ ],
+ "check": [
+  "the flow reads",
+  "the receding perspective holds"
+ ],
+ "scene_ideas": [
+  "a day in a city in 20 seconds",
+  "the four seasons of one street"
+ ],
+ "sound": "city ambience, light piano",
+ "fonts": [],
+ "canvas": {
+  "bg": "#c8bca8"
+ }
+}

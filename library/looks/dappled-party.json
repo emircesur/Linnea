@@ -1,0 +1,58 @@
+{
+ "_name": "Dappled Party",
+ "family": "art-masters",
+ "_about": "Warm impressionist figure painting: people at ease in dappled sunlight, warm and cool colours woven together, soft feathery brushwork, glowing skin.",
+ "best_for": "community, friendship, lifestyle, joyful moments",
+ "palette": {
+  "warm": "#f2c49a",
+  "skin": "#f0b898",
+  "blue_shadow": "#8aa0c8",
+  "green": "#7aa06a",
+  "rose": "#e08a90",
+  "cream": "#f6ead8"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth; light flickers through leaves",
+ "technique": [
+  "Figures with soft feathery strokes; skin glows with warm lights and blue-violet shadows.",
+  "Dappled light: moving spots of warm light over figures and ground (screen blend), drifting with LK.noise2.",
+  "Backgrounds dissolve into strokes."
+ ],
+ "motion": [
+  "People laugh, turn, raise glasses; light spots drift."
+ ],
+ "signature": [
+  "dappled moving light",
+  "warm-cool woven colour"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise2",
+  "glow"
+ ],
+ "avoid": [
+  "cold grey shadows",
+  "stiff poses"
+ ],
+ "check": [
+  "faces glow and read",
+  "light spots stay soft"
+ ],
+ "scene_ideas": [
+  "a team celebration",
+  "a Sunday gathering"
+ ],
+ "sound": "chatter, accordion waltz",
+ "fonts": [],
+ "canvas": {
+  "bg": "#f2c49a"
+ }
+}

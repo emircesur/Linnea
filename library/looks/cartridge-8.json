@@ -1,0 +1,62 @@
+{
+ "_name": "Cartridge Eight",
+ "family": "art-modern",
+ "_about": "8-bit console graphics: a very small palette, chunky pixels at a low resolution, black outlines, tiled backgrounds, sprites limited to a few colours, blinking text.",
+ "best_for": "gaming nostalgia, levels, achievements, retro fun",
+ "palette": {
+  "sky": "#47c4f8",
+  "blue": "#0856ef",
+  "dark_blue": "#0838a8",
+  "ice": "#aae9fb",
+  "cream": "#fbe2a6",
+  "black": "#000000",
+  "red": "#d82800",
+  "green": "#00a800"
+ },
+ "type": {
+  "display": "blocky bitmap text drawn on the pixel buffer",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "on fours (sprite animation 2-3 frames)",
+ "technique": [
+  "Draw with LK.pixel at about 1/8 resolution (135x240 for 1080x1920); snap to the palette.",
+  "Sprites: 3-4 colours each with a black outline; backgrounds in repeating 8x8 tiles.",
+  "Text in a blocky bitmap style; blinking prompts."
+ ],
+ "motion": [
+  "Movement in whole pixels; walk cycles of 2-3 frames; screen-shake by whole pixels."
+ ],
+ "signature": [
+  "tiny palette",
+  "chunky pixels",
+  "tiled backgrounds"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "pixel",
+  "bayer",
+  "step"
+ ],
+ "avoid": [
+  "more colours than the palette",
+  "sub-pixel motion",
+  "any game's characters or tiles"
+ ],
+ "check": [
+  "pixels are equal squares",
+  "sprites read at the low resolution"
+ ],
+ "scene_ideas": [
+  "level 1 of a new habit",
+  "a career as a side-scroller"
+ ],
+ "sound": "chiptune, 8-bit blips",
+ "fonts": [],
+ "canvas": {
+  "bg": "#47c4f8"
+ }
+}

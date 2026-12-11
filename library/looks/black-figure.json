@@ -1,0 +1,60 @@
+{
+ "_name": "Black Figure Ware",
+ "family": "art-ancient",
+ "_about": "Ancient black-figure pottery painting: glossy black silhouettes on orange clay, details incised through the black as thin clay-coloured lines, touches of purple-red and white, meander bands rolling around.",
+ "best_for": "myths, heroes, sport, ancient stories",
+ "palette": {
+  "clay": "#dc6a2f",
+  "clay_light": "#e8803f",
+  "glaze": "#1b120d",
+  "incision": "#e8904c",
+  "purple": "#8a2a37",
+  "white": "#f6ead6"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth; ornament bands drift continuously",
+ "technique": [
+  "Three things, none missing: black silhouettes with no outline, incised lines scratched through them in clay colour (1.5-2 px: folds, faces, limb overlaps), and added purple-red and white accents.",
+  "The frame: a curved vase panel with meander (key) bands above and below; the bands scroll slowly in opposite directions.",
+  "Clay ground: orange with soft low-frequency banding and grain, darker towards the vase edges (it is curved)."
+ ],
+ "motion": [
+  "Figures move in profile: a lyre sways on its peg, dolphins swim back and forth, a ship rocks.",
+  "Bands must drift at a steady speed; a pattern that jumps a whole period looks frozen."
+ ],
+ "signature": [
+  "black silhouettes with incised lines",
+  "meander bands",
+  "red and white touches"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "noise1",
+  "partial"
+ ],
+ "avoid": [
+  "outlines around the silhouettes",
+  "more colours than clay, black, purple and white"
+ ],
+ "check": [
+  "incised lines are visible on every figure",
+  "the bands visibly move between any two frames"
+ ],
+ "scene_ideas": [
+  "an ancient games final",
+  "a hero's journey in four panels"
+ ],
+ "sound": "lyre, light percussion",
+ "fonts": [],
+ "canvas": {
+  "bg": "#dc6a2f"
+ }
+}

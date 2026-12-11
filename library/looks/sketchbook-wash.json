@@ -1,0 +1,68 @@
+{
+ "_name": "Sketchbook Wash",
+ "family": "hand-drawn",
+ "_about": "Fineliner ink on a sketchbook spread with fast, off-register watercolour washes dropped in behind the lines; lines overshoot their corners.",
+ "best_for": "travel, places, food, architecture, slice-of-life",
+ "palette": {
+  "paper": "#efe7d6",
+  "ink": "#1e1a17",
+  "sky": "#4f95cf",
+  "vermilion": "#d9401d",
+  "ochre": "#e8a93f",
+  "sage": "#8fa070",
+  "brown": "#8f5430",
+  "slate": "#47708f"
+ },
+ "type": {
+  "display": "Caveat 700 in ink, like a note written beside the sketch",
+  "case": "lowercase notes with a date or place"
+ },
+ "frame_rate": "washes appear on threes (8 fps), ink on twos",
+ "technique": [
+  "Paper with LK.paper; a gutter shadow down one side (a linear gradient at 30% alpha) sells the open book.",
+  "Wash blobs: wobbly polygons (LK.wobble on a few corner points, amp 20-30) filled with 60-90% alpha, and offset 6-14 px from where the ink says the object is (off-register).",
+  "Ink: straight-ish lines that overshoot each corner by 8-20 px, sometimes skipping a short gap; 3-4 px wide.",
+  "A small paint palette strip in a corner (5 colour dabs) is a good signature."
+ ],
+ "motion": [
+  "Washes bloom in (scale 0.9 -> 1 and alpha up) in 0.3 s, then hold.",
+  "Ink draws on first, washes drop in after; never the other way round."
+ ],
+ "signature": [
+  "off-register washes",
+  "overshooting fineliner corners",
+  "the open sketchbook"
+ ],
+ "elements": [
+  "paper and gutter (background)",
+  "one el per wash group",
+  "one el per inked object",
+  "note text els"
+ ],
+ "kit": [
+  "paper",
+  "wobble",
+  "drawOn",
+  "sketchLine",
+  "step"
+ ],
+ "avoid": [
+  "washes that line up exactly with the ink",
+  "pure white paper"
+ ],
+ "check": [
+  "washes stay loose but read as the right object",
+  "notes fit the empty side of the page"
+ ],
+ "scene_ideas": [
+  "a day in a city",
+  "a recipe sketched step by step"
+ ],
+ "sound": "brush dab sounds, city ambience, a light guitar",
+ "fonts": [
+  "Caveat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#efe7d6"
+ }
+}

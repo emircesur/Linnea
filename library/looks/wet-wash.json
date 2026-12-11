@@ -1,0 +1,66 @@
+{
+ "_name": "Wet Wash",
+ "family": "hand-drawn",
+ "_about": "Pure watercolour with no line at all: transparent washes that layer, pigment pooling darker at wet edges, a sky that bleeds from blue to pink.",
+ "best_for": "calm, poetic, emotional pieces; nature; reflective quotes",
+ "palette": {
+  "paper": "#fbf8f0",
+  "ultramarine": "#2f62b3",
+  "lavender": "#7a8ccb",
+  "rose": "#e39bb0",
+  "burnt": "#a33b12",
+  "orange": "#e06a26",
+  "indigo": "#10325e",
+  "ochre": "#c9812c"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) italic, dark indigo, small",
+  "case": "sentence case, one quiet line"
+ },
+ "frame_rate": "slow and smooth; washes spread over seconds",
+ "technique": [
+  "Paper with LK.paper (grain 0.08) so pigment sits in the tooth.",
+  "A wash = a blob shape (wobbly polygon, LK.fbm-displaced edge) filled with a gradient at 40-80% alpha, then the same edge stroked 3-6 px darker at 30% alpha (the pooling edge).",
+  "Layer 2-4 washes of the same hue for depth; let them overlap with 'multiply'.",
+  "Bloom: a lighter blob inside a wash with a cauliflower edge (noise amp high) where water was dropped in."
+ ],
+ "motion": [
+  "Washes grow from their wet centre outward with a noisy edge (scale 0.7 -> 1 over 1-2 s).",
+  "Nothing snaps; cuts dissolve through the paper colour."
+ ],
+ "signature": [
+  "no outlines",
+  "dark pooled edges",
+  "colour bleeding into colour"
+ ],
+ "elements": [
+  "paper (background)",
+  "one el per wash shape",
+  "one quiet text el"
+ ],
+ "kit": [
+  "paper",
+  "fbm",
+  "wobble",
+  "ellipsePts",
+  "mix"
+ ],
+ "avoid": [
+  "black lines",
+  "hard vector edges",
+  "fast cuts"
+ ],
+ "check": [
+  "edges are darker than centres",
+  "the text never sits on a busy wash"
+ ],
+ "scene_ideas": [
+  "a season changing",
+  "a letter to someone"
+ ],
+ "sound": "soft piano, rain or wind room tone, no hits",
+ "fonts": [],
+ "canvas": {
+  "bg": "#fbf8f0"
+ }
+}

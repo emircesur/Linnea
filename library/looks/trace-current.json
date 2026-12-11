@@ -1,0 +1,65 @@
+{
+ "_name": "Trace Current",
+ "family": "screen-science",
+ "_about": "A macro view of a green circuit board: routed copper traces in parallel buses, gold pads, white silkscreen labels; meaning flows as bright current along the traces.",
+ "best_for": "technology, AI, data flow, how systems connect",
+ "palette": {
+  "board": "#0f4a33",
+  "copper": "#2a9a68",
+  "gold": "#d9b25a",
+  "silk": "#eaf4e6",
+  "hot": "#ffcf6b",
+  "chip": "#151a18"
+ },
+ "type": {
+  "display": "JetBrains Mono 500, silkscreen white, small caps-like uppercase",
+  "case": "UPPERCASE component labels (U1, R12) plus plain words"
+ },
+ "frame_rate": "smooth; current pulses travel at constant speed",
+ "technique": [
+  "Board: dark green with a faint solder-mask texture and via holes (small rings) on a grid.",
+  "Traces: polylines with 45-degree bends only, 8-14 px wide, often in parallel buses of 4-8.",
+  "Components: chips (black rectangles with gold pins), resistors, capacitors, with silkscreen outlines and labels.",
+  "Current: a bright short segment (LK.partial window) with a glow moving along a trace; pads light up on arrival."
+ ],
+ "motion": [
+  "Signals travel trace to trace; a chip 'thinks' with a pulsing glow, then fires outputs.",
+  "Camera: slow macro slides along the bus, shallow depth (blur the edges)."
+ ],
+ "signature": [
+  "45-degree routed buses",
+  "glowing current pulses",
+  "silkscreen labels"
+ ],
+ "elements": [
+  "board (background)",
+  "one el per component",
+  "one el per trace bus",
+  "pulse els"
+ ],
+ "kit": [
+  "partial",
+  "glow",
+  "linePts",
+  "resample"
+ ],
+ "avoid": [
+  "curved traces",
+  "random wiring with no direction"
+ ],
+ "check": [
+  "traces keep 45-degree geometry",
+  "labels are readable"
+ ],
+ "scene_ideas": [
+  "how a model answers a prompt",
+  "what happens when you tap Pay"
+ ],
+ "sound": "electric hum, tiny clicks per arrival, a minimal techno bed",
+ "fonts": [
+  "JetBrainsMono-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#0f4a33"
+ }
+}

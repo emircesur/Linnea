@@ -1,0 +1,70 @@
+{
+ "_name": "Wax Colouring",
+ "family": "hand-drawn",
+ "_about": "A printed colouring-book page: thick black outlines, and bright wax crayon scribbled inside and over them, with crayons lying on the table.",
+ "best_for": "kids' topics, playful brands, nostalgia, simple step lists",
+ "palette": {
+  "page": "#fffdf6",
+  "outline": "#111111",
+  "red": "#e8232b",
+  "orange": "#ff5a1f",
+  "yellow": "#ffd400",
+  "green": "#14a33c",
+  "blue": "#1a4fe0",
+  "sky": "#5cb8f0",
+  "purple": "#7a3fc4",
+  "pink": "#ff4fb0"
+ },
+ "type": {
+  "display": "Montserrat 900, outlined black, filled in crayon scribble",
+  "case": "uppercase titles, chunky"
+ },
+ "frame_rate": "on twos (LK.step(t, 12)); crayon fills grow as scribbles",
+ "technique": [
+  "Outlines: 13-20 px black strokes, white inside (the printed page).",
+  "Crayon: LK.scribble clipped to each shape, width 11-14, gap 12-18, a rough texture by erasing tiny dots (destination-out) so paper shows through the wax.",
+  "Let scribbles go 4-8 px over the outline here and there: a child coloured it.",
+  "Two or three crayon sticks lie at the bottom of the frame."
+ ],
+ "motion": [
+  "Each fill scribbles in over 0.4-0.8 s (reveal the zigzag with a growing clip or partial()).",
+  "Things pop in with LK.land; held drawings boil slightly."
+ ],
+ "signature": [
+  "scribble fills over thick outlines",
+  "crayon sticks",
+  "saturated primaries"
+ ],
+ "elements": [
+  "page (background)",
+  "one el per coloured object",
+  "crayon sticks ('crayons')",
+  "title el"
+ ],
+ "kit": [
+  "scribble",
+  "land",
+  "step",
+  "wobble"
+ ],
+ "avoid": [
+  "gradients",
+  "thin outlines",
+  "muted colours"
+ ],
+ "check": [
+  "fills read as wax, not flat colour",
+  "outlines stay on top of the wax"
+ ],
+ "scene_ideas": [
+  "the water cycle for kids",
+  "a brand's mascot coloured in"
+ ],
+ "sound": "crayon scratch, a ukulele or glockenspiel bed",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#fffdf6"
+ }
+}

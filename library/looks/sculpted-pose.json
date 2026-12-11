@@ -1,0 +1,59 @@
+{
+ "_name": "Sculpted Pose",
+ "family": "art-masters",
+ "_about": "Sculptural painting: muscular, twisting bodies with strong modelling like carved marble, dramatic poses full of tension, monumental scale against plain grounds.",
+ "best_for": "strength, struggle, effort, decisive moments",
+ "palette": {
+  "ground": "#cfc6b4",
+  "flesh": "#d6a884",
+  "shadow": "#6a4a32",
+  "drape_red": "#a8382a",
+  "drape_green": "#5a7a4a",
+  "sky": "#9ab0c4"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow, weighty",
+ "technique": [
+  "Bodies in contrapposto and twists; model forms with strong light and shadow as if carved.",
+  "Keep backgrounds simple so the figure is monumental.",
+  "Hatched or soft shading following the form (LK.hatch with toneAt for a drawing variant)."
+ ],
+ "motion": [
+  "Slow turns of the body, held tension; a reach that almost touches."
+ ],
+ "signature": [
+  "twisting muscular volume",
+  "carved light",
+  "monumental scale"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "hatch",
+  "brush",
+  "noise1"
+ ],
+ "avoid": [
+  "weak poses",
+  "busy backgrounds"
+ ],
+ "check": [
+  "the pose has a clear line of action",
+  "light models the forms"
+ ],
+ "scene_ideas": [
+  "the effort behind a breakthrough",
+  "a moment before contact"
+ ],
+ "sound": "deep choir, timpani",
+ "fonts": [],
+ "canvas": {
+  "bg": "#cfc6b4"
+ }
+}

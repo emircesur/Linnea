@@ -1,0 +1,60 @@
+{
+ "_name": "Civic Panorama",
+ "family": "art-ancient",
+ "_about": "An early civic fresco: a whole city and its countryside laid out readably, many small people at work, buildings like blocks, a calm order that explains how a society lives.",
+ "best_for": "explainers about systems: cities, economies, supply chains, 'how a town works'",
+ "palette": {
+  "plaster": "#e9dcc0",
+  "terracotta": "#c26a40",
+  "ochre": "#d6a24a",
+  "sage": "#8aa070",
+  "sky": "#9fb3c0",
+  "stone": "#cfc2a8",
+  "ink": "#3a2c20"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, calm; small loops of work",
+ "technique": [
+  "Lay the city as a readable map-like panorama: buildings as simple blocks with windows, streets, fields beyond the walls.",
+  "Scale is by importance and clarity, not optics; people small but each action readable (carrying, selling, building).",
+  "Fresco surface: matte colours, soft plaster grain, slight fading."
+ ],
+ "motion": [
+  "A slow pan across the panorama, stopping on each activity as the narration names it.",
+  "People loop small actions (hammer, carry, dance)."
+ ],
+ "signature": [
+  "a readable whole society",
+  "many small working figures"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "noise1",
+  "step"
+ ],
+ "avoid": [
+  "dramatic lighting",
+  "close-ups that lose the whole"
+ ],
+ "check": [
+  "every named activity is visible",
+  "the pan stops where the voice is"
+ ],
+ "scene_ideas": [
+  "how a city feeds itself",
+  "a supply chain explained"
+ ],
+ "sound": "market ambience, lute",
+ "fonts": [],
+ "canvas": {
+  "bg": "#e9dcc0"
+ }
+}

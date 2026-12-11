@@ -1,0 +1,65 @@
+{
+ "_name": "Tessera Floor",
+ "family": "art-ancient",
+ "_about": "A floor mosaic: thousands of small stone tesserae set along the contours of each shape (andamento), grey grout between, colour flowing through the stones while the layout stays put.",
+ "best_for": "heritage, cities, food and daily life of the past, anything 'set in stone'",
+ "palette": {
+  "wall": "#e4ddcd",
+  "grout": "#70675c",
+  "outline": "#46322a",
+  "red": "#a8322a",
+  "dark_red": "#7c221d",
+  "gold": "#d0a23c",
+  "blue": "#4e5796",
+  "sky": "#9ec0d8",
+  "green": "#6f9341",
+  "lava": "#d64a22"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "the layout is fixed; colour changes flow through it smoothly",
+ "technique": [
+  "Paint a flat underdrawing first (flat colours, 8 px dark outlines), then cut it into tiles with LK.mosaic: tiles follow the contours, each takes the underdrawing's colour at its centre, with a little per-tile brightness jitter.",
+  "Grout: a warm grey with noise between tiles.",
+  "Compute the tile layout ONCE (cache it in an LK.buffer); each frame only recolours tiles from the moving underdrawing, so motion reads as colour flowing through stone."
+ ],
+ "motion": [
+  "Things move by changing which tiles carry their colour; edges step tile by tile.",
+  "Slow: a volcano smokes, a bird flaps in two positions, waves roll."
+ ],
+ "signature": [
+  "tiles laid along contours",
+  "grout lines",
+  "colour flowing through fixed stones"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "mosaic",
+  "buffer",
+  "noise2",
+  "shade"
+ ],
+ "avoid": [
+  "re-randomising the tile layout per frame (it boils like noise)",
+  "smooth anti-aliased shapes over the mosaic"
+ ],
+ "check": [
+  "tiles stay put between frames",
+  "faces stay readable at tile size"
+ ],
+ "scene_ideas": [
+  "a market day two thousand years ago",
+  "a city before a disaster"
+ ],
+ "sound": "fountain, market murmur, lyre",
+ "fonts": [],
+ "canvas": {
+  "bg": "#e4ddcd"
+ }
+}

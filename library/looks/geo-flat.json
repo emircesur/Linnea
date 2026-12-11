@@ -1,0 +1,72 @@
+{
+ "_name": "Geo Flat",
+ "family": "toon-vector",
+ "_about": "Clean flat vector: geometric shapes, split-tone shading (one hard darker half), a glowing halo behind the subject, smooth confident easing.",
+ "best_for": "tech and product explainers, startups, apps, 'how it works' in 20 s",
+ "palette": {
+  "bg": "#3f37c9",
+  "halo": "#4f46e0",
+  "table": "#2a2391",
+  "edge": "#ff7b5f",
+  "yellow": "#ffd166",
+  "yellow_dark": "#f4a93a",
+  "ink": "#1b1668",
+  "orange": "#f26b3a",
+  "orange_dark": "#d24e22"
+ },
+ "type": {
+  "display": "Montserrat 800, white, tight tracking",
+  "labels": "Montserrat 600 in pills",
+  "case": "Sentence case"
+ },
+ "frame_rate": "smooth 30 fps, ease.out and ease.back",
+ "technique": [
+  "Build every object from circles, rounded rectangles and arcs; no outlines.",
+  "Split-tone shading: each shape gets a second, darker copy clipped to one half (a hard edge along the light direction).",
+  "A big soft halo circle behind the main subject (1-2 shades lighter than the background).",
+  "Small details: highlight strips on round things, simple long shadows at 20% alpha."
+ ],
+ "motion": [
+  "Pop in with scale from 0 with ease.back, staggered 0.06-0.1 s.",
+  "Morph between states by tweening sizes and positions, never by fading.",
+  "Keep 2-3 things moving at once, in a clear order."
+ ],
+ "signature": [
+  "split-tone shading",
+  "halo behind the subject",
+  "staggered back-eased pops"
+ ],
+ "elements": [
+  "background and halo",
+  "one el per object",
+  "label pills",
+  "title el"
+ ],
+ "kit": [
+  "land",
+  "ease",
+  "pill",
+  "shade"
+ ],
+ "avoid": [
+  "outlines",
+  "textures",
+  "more than 6 colours"
+ ],
+ "check": [
+  "shapes align to a clear grid",
+  "the subject is the brightest thing"
+ ],
+ "scene_ideas": [
+  "how a payment goes through",
+  "an app feature in three steps"
+ ],
+ "sound": "UI blips and soft whooshes on pops, an upbeat electronic bed",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf",
+  "Montserrat-SemiBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#3f37c9"
+ }
+}

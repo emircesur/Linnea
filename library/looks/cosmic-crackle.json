@@ -1,0 +1,62 @@
+{
+ "_name": "Cosmic Crackle",
+ "family": "art-modern",
+ "_about": "Silver-age cosmic comic: black dot clusters crackling with energy, massive machines with circuitry panels, heroic foreshortening, four-colour print on yellowed paper.",
+ "best_for": "power, technology, epic stakes, superhero energy",
+ "palette": {
+  "paper": "#f4ecd6",
+  "black": "#141414",
+  "cyan": "#2a9ad8",
+  "magenta": "#d8307a",
+  "yellow": "#f2d030",
+  "red": "#d83a2a",
+  "blue": "#2a4ab0"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "punchy, comic timing",
+ "technique": [
+  "Energy as 'crackle': clusters of black dots and circles of different sizes around power sources.",
+  "Machines: blocky forms covered with circuit-like panels and rivets; heavy black shadows.",
+  "Print: four-colour inks slightly misregistered, a dot screen in mid tones, yellowed paper."
+ ],
+ "motion": [
+  "Explosive impacts with radiating lines; crackle dots pulse and scatter."
+ ],
+ "signature": [
+  "crackle dot clusters",
+  "machine panels",
+  "four-colour print"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "halftone",
+  "glow",
+  "land"
+ ],
+ "avoid": [
+  "subtle gradients",
+  "thin lines"
+ ],
+ "check": [
+  "the energy reads",
+  "colours misregister slightly"
+ ],
+ "scene_ideas": [
+  "the power of a new chip",
+  "an epic launch"
+ ],
+ "sound": "brass and synth, impacts",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#f4ecd6"
+ }
+}

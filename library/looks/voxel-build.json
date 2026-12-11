@@ -1,0 +1,69 @@
+{
+ "_name": "Voxel Build",
+ "family": "dimensional",
+ "_about": "A blocky voxel world: a small build assembles itself block by block on a grassy hill, procedural 16x16 pixel textures, a big pixel-font word slams in at the end.",
+ "best_for": "growth, 'build it' stories, habits stacking up, gaming audiences",
+ "palette": {
+  "sky": "#8fc7ff",
+  "grass_top": "#6cbb3c",
+  "dirt": "#8b5a2b",
+  "plank": "#b8894f",
+  "log": "#6b4a2b",
+  "stone": "#8a8a8a",
+  "glass_lit": "#ffcf6b",
+  "cloud": "#ffffff"
+ },
+ "type": {
+  "display": "a blocky pixel font drawn from rectangles, white with a dark drop",
+  "case": "lowercase short words"
+ },
+ "frame_rate": "smooth landings with a bounce",
+ "technique": [
+  "Every block is LK.box (unit size) rendered with LK.render3d; faces get a 16x16 texture look by drawing a coarse grid of slightly varied colours (hash per cell) on each face (or keep flat with top lighter than sides).",
+  "List the build as blocks with a drop time each, in order: foundation, walls, roof, the last block.",
+  "Each block drops 1-2 units with ease.bounce; dust puffs (small grey squares) on the last landing.",
+  "Flat blocky clouds; blocky trees; the windows light up warm at the payoff, smoke rises."
+ ],
+ "motion": [
+  "Every block's position is a function of t only (its own drop window).",
+  "The camera turns slowly around the build."
+ ],
+ "signature": [
+  "block-by-block drops",
+  "pixel textures",
+  "a slammed pixel word"
+ ],
+ "elements": [
+  "sky (background)",
+  "the build el (or one el per build stage)",
+  "clouds el",
+  "title el"
+ ],
+ "kit": [
+  "box",
+  "camera",
+  "render3d",
+  "ease.bounce",
+  "hash",
+  "rotY"
+ ],
+ "avoid": [
+  "any game's textures, logos or characters",
+  "smooth round shapes"
+ ],
+ "check": [
+  "no block draws before its time",
+  "depth sort holds"
+ ],
+ "scene_ideas": [
+  "building a habit",
+  "a house built in 10 seconds"
+ ],
+ "sound": "block clicks, a pop on the payoff, a calm piano bed",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#8fc7ff"
+ }
+}

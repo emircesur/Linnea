@@ -1,0 +1,60 @@
+{
+ "_name": "Faceted Still",
+ "family": "art-modern",
+ "_about": "Analytic cubism: subjects broken into translucent overlapping planes in browns, ochres and greys, seen from several sides at once, stencilled letters floating in the composition.",
+ "best_for": "complex ideas seen from many angles, analysis, art and thinking",
+ "palette": {
+  "paper": "#d6c8ac",
+  "cream": "#ece3cf",
+  "ochre": "#b8975f",
+  "brown": "#6e5538",
+  "dark": "#3a2c1e",
+  "grey": "#a8a395",
+  "blue_grey": "#8e9eab"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "planes shift on twos",
+ "technique": [
+  "Translucent planes: polygons filled at low alpha with a lighter edge on one side and darker on the other, overlapping.",
+  "Facet big: a cell size around 60 px on 1080 wide; small facets read as low-poly 3D, not cubism.",
+  "Lines run past the edges of shapes; stencil letters and wood grain textures appear as collage."
+ ],
+ "motion": [
+  "Planes slide and rotate slightly on twos; the subject assembles from facets."
+ ],
+ "signature": [
+  "overlapping translucent planes",
+  "muted earth palette",
+  "stencil letters"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "noise1",
+  "step",
+  "rng"
+ ],
+ "avoid": [
+  "small even triangles (low-poly)",
+  "bright colours"
+ ],
+ "check": [
+  "the subject is findable",
+  "facets are large"
+ ],
+ "scene_ideas": [
+  "one problem from four angles",
+  "how a mind sees"
+ ],
+ "sound": "jazz guitar, cafe",
+ "fonts": [],
+ "canvas": {
+  "bg": "#d6c8ac"
+ }
+}
