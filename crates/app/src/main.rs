@@ -70,6 +70,7 @@ fn main() {
             std::process::exit(1);
         }
     };
+    instance::set_window_port(port);
     let event_loop = EventLoopBuilder::<WindowAsk>::with_user_event().build();
     let proxy = std::sync::Mutex::new(event_loop.create_proxy());
     instance::on_window(Box::new(move |a| {

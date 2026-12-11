@@ -182,7 +182,14 @@ fn data_dir() -> PathBuf {
     if let Ok(h) = std::env::var("LINNEA_HOME").or_else(|_| std::env::var("KESIT_HOME")) {
         return PathBuf::from(h);
     }
-    dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("Linnea")
+    // the folder an earlier version kept as Kesit moves to its Linnea name first, as the app does
+    // (linnea_core::config::renamed): creating an empty Linnea folder here would leave its tools behind
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+    let (old, new) = (base.join("Kesit"), base.join("Linnea"));
+    if !new.exists() && old.is_dir() && std::fs::rename(&old, &new).is_err() {
+        return old;
+    }
+    new
 }
 fn open_lock(name: &str) -> Option<std::fs::File> {
     let p = data_dir().join(name);
@@ -208,15 +215,22 @@ fn app_window_running() -> bool {
 }
 /// The update's own lock: while it is taken, a Linnea started by hand says the update is under way instead of
 /// opening a window this installer would have to close. Let go of it (drop the file) before starting Linnea.
-fn take_update_lock() -> Option<std::fs::File> {
-    let f = open_lock("update.lock")?;
-    match f.try_lock() {
-        Ok(()) => Some(f),
-        Err(e) => {
-            log(&format!("update.lock: {e:?}"));
-            None
+/// A start of Linnea looks at the lock for an instant, so a taken lock is tried again for a few seconds; still
+/// taken then, another installer is at work and this one stops before it touches a file. A folder that takes no
+/// lock at all (Ok(None)) installs as before.
+fn take_update_lock() -> Result<Option<std::fs::File>, String> {
+    let Some(f) = open_lock("update.lock") else { return Ok(None) };
+    for _ in 0..50 {
+        match f.try_lock() {
+            Ok(()) => return Ok(Some(f)),
+            Err(std::fs::TryLockError::WouldBlock) => sleep_ms(100),
+            Err(e) => {
+                log(&format!("update.lock: {e:?}"));
+                return Ok(None);
+            }
         }
     }
+    Err(l("another Linnea installer is already running; let it finish, then try again", "başka bir Linnea kurulumu zaten çalışıyor; bitmesini bekleyip yeniden deneyin").into())
 }
 /// The app that started an update closes its window: wait for it, and for any other Linnea window, (up to 20 s)
 /// before anything is replaced. What still runs after that is stopped.
@@ -370,7 +384,7 @@ fn install() -> Result<(), String> {
     if !ask("install", &format!("{b} {}", l("setup", "kurulumu")), &text) {
         return Ok(());
     }
-    let mut lock = take_update_lock();
+    let mut lock = take_update_lock()?;
     if UPDATE.load(std::sync::atomic::Ordering::Relaxed) {
         show_updating_note();
     }

@@ -191,10 +191,10 @@ fn sweep_downloads(dir: &std::path::Path) {
 #[cfg(windows)]
 fn not_the_installed_copy() -> Option<String> {
     let dir = dirs::data_local_dir()?.join("Programs").join("Linnea");
-    let installed = dir.join("bin").join("linnea-app.exe");
     let here = std::env::current_exe().ok()?;
     let norm = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
-    if norm(&here) == norm(&installed) {
+    // the window (linnea-app.exe) or the browser interface (linnea.exe serve), both from the installed bin folder
+    if ["linnea-app.exe", "linnea.exe"].iter().any(|n| norm(&here) == norm(&dir.join("bin").join(n))) {
         return None;
     }
     Some(format!(

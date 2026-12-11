@@ -108,10 +108,21 @@ pub fn ask_window(a: WindowAsk) -> bool {
     }
 }
 
+/// Where the window's server listens, for a second start to find it. Kept apart from server.json, which a
+/// `linnea serve` started later would overwrite with its own port.
+fn window_port_path() -> PathBuf {
+    data_dir().join("app.json")
+}
+
+/// The window that holds the lock says where its server listens.
+pub fn set_window_port(port: u16) {
+    let _ = crate::util::write_json(&window_port_path(), &serde_json::json!({"port": port, "pid": std::process::id()}));
+}
+
 /// Ask the Linnea window that already runs to come to the front. False when it does not answer.
 pub fn focus_running() -> bool {
     use std::io::{Read, Write};
-    let port = crate::util::read_json_or(&crate::config::config_dir().join("server.json"), serde_json::Value::Null)["port"].as_u64().unwrap_or(0) as u16;
+    let port = crate::util::read_json_or(&window_port_path(), serde_json::Value::Null)["port"].as_u64().unwrap_or(0) as u16;
     if port == 0 {
         return false;
     }
