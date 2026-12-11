@@ -588,7 +588,7 @@ Answer in the person's language, briefly: what you changed and what to look at."
 /// The tools the reel assistant may call: the footage editor's own. Not the film tools, not posting to
 /// accounts, not downloads or settings: those stay with the person.
 fn reel_tool(t: &Tool) -> bool {
-    !t.app_only && !t.name.starts_with("hub_") && !t.name.starts_with("publish_") && !matches!(t.name, "import" | "settings" | "open" | "setup_tools" | "puppet_save" | "puppet_sync" | "puppet_get")
+    !t.app_only && !t.name.starts_with("hub_") && !t.name.starts_with("publish_") && !matches!(t.name, "import" | "settings" | "open" | "setup_tools" | "puppet_save" | "puppet_sync" | "puppet_get" | "film_style")
 }
 
 /// The tools the film assistant may call. hub_file is how it edits the film's code.
