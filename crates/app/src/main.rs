@@ -1,8 +1,9 @@
 //! The Linnea window: the local server in this process and a webview pointed at it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use linnea_core::instance::{self, Start, WindowAsk};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoop};
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::WindowBuilder;
 use wry::{WebContext, WebViewBuilder};
 
@@ -41,7 +42,27 @@ fn profile_dir() -> Option<std::path::PathBuf> {
     None
 }
 
+fn turkish() -> bool {
+    linnea_core::config::Config::load().str("ui.lang") == "tr"
+}
+
 fn main() {
+    // One window at a time, and none while an update replaces the program (see linnea_core::instance). The lock
+    // stays taken until this process ends.
+    let _lock = match instance::claim() {
+        Start::Alone(f) => f,
+        Start::Running => {
+            if !instance::focus_running() {
+                // the other Linnea is still closing (or does not answer): say so rather than open nothing
+                instance::tell(if turkish() { "Linnea Kesit zaten açık ya da kapanıyor. Birkaç saniye sonra yeniden deneyin." } else { "Linnea is already open, or still closing. Try again in a few seconds." });
+            }
+            return;
+        }
+        Start::Updating => {
+            instance::tell(if turkish() { "Linnea Kesit güncelleniyor. Güncelleme bitince kendiliğinden açılacak." } else { "Linnea is being updated. It opens by itself when the update is done." });
+            return;
+        }
+    };
     let port = match linnea_core::server::start(None) {
         Ok(p) => p,
         Err(e) => {
@@ -49,8 +70,14 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let event_loop = EventLoop::new();
-    let window = WindowBuilder::new().with_title(if linnea_core::config::Config::load().str("ui.lang") == "tr" { "Linnea Kesit" } else { "Linnea" }).with_inner_size(LogicalSize::new(1440.0, 900.0)).with_min_inner_size(LogicalSize::new(1100.0, 700.0)).build(&event_loop).expect("window");
+    let event_loop = EventLoopBuilder::<WindowAsk>::with_user_event().build();
+    let proxy = std::sync::Mutex::new(event_loop.create_proxy());
+    instance::on_window(Box::new(move |a| {
+        if let Ok(p) = proxy.lock() {
+            let _ = p.send_event(a);
+        }
+    }));
+    let window = WindowBuilder::new().with_title(if turkish() { "Linnea Kesit" } else { "Linnea" }).with_inner_size(LogicalSize::new(1440.0, 900.0)).with_min_inner_size(LogicalSize::new(1100.0, 700.0)).build(&event_loop).expect("window");
     let mut context = WebContext::new(profile_dir());
     // Right after an update the web view processes of the Linnea that closed may still be on their way out and
     // hold the profile: try again for a few seconds instead of closing at once.
@@ -77,13 +104,28 @@ fn main() {
             }
         }
     }
-    let Some(_webview) = webview else {
+    if webview.is_none() {
         eprintln!("Linnea's window cannot show its page: {why}");
         std::process::exit(1);
-    };
+    }
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
-        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
+        let close = match event {
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => true,
+            Event::UserEvent(WindowAsk::Close) => true,
+            Event::UserEvent(WindowAsk::Focus) => {
+                window.set_minimized(false);
+                window.set_visible(true);
+                window.set_focus();
+                false
+            }
+            _ => false,
+        };
+        if close {
+            // The web view goes first, so its processes end and let go of the profile and the program's files
+            // before this process does (the event loop never returns, so nothing would drop it otherwise).
+            webview.take();
+            window.set_visible(false);
             *control_flow = ControlFlow::Exit;
         }
     });
