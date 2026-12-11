@@ -1,0 +1,59 @@
+{
+ "_name": "Still Geometry",
+ "family": "art-masters",
+ "_about": "Early renaissance clarity: calm pale light, figures as clear volumes placed in a measured perspective space, columns and floors with exact geometry, everything still and ordered.",
+ "best_for": "calm logic, architecture, mathematics, balanced arguments",
+ "palette": {
+  "chalk": "#efe6d6",
+  "sky": "#bcd0dc",
+  "rose": "#d8a090",
+  "sage": "#a8b89a",
+  "stone": "#d6ccb8",
+  "ink": "#4a3c30"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow, exact moves",
+ "technique": [
+  "Build the space on a vanishing point: floor tiles, columns and arches drawn with exact perspective (LK.camera can place them).",
+  "Figures are still, with clear cylindrical volumes and even pale light from one side.",
+  "Colours pale and cool, low contrast; shadows soft and light."
+ ],
+ "motion": [
+  "Camera glides straight along axes; figures barely move.",
+  "Reveal by geometry: a line drawn, then a volume appears on it."
+ ],
+ "signature": [
+  "exact perspective",
+  "pale calm light",
+  "still volumes"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "camera",
+  "linePts",
+  "brush"
+ ],
+ "avoid": [
+  "drama, diagonals, gestures"
+ ],
+ "check": [
+  "the vanishing lines meet",
+  "light comes from one side everywhere"
+ ],
+ "scene_ideas": [
+  "why proportion matters",
+  "a building's plan becoming space"
+ ],
+ "sound": "a cappella, soft strings",
+ "fonts": [],
+ "canvas": {
+  "bg": "#efe6d6"
+ }
+}

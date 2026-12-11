@@ -1,0 +1,70 @@
+{
+ "_name": "Facet Island",
+ "family": "dimensional",
+ "_about": "Clean low-poly 3D: a faceted island floating in a soft sky, flat-shaded triangles, simple trees and clouds, a slow orbit.",
+ "best_for": "travel, places, games, calm product worlds",
+ "palette": {
+  "sky_top": "#8ecae6",
+  "sky_bottom": "#ffe8d6",
+  "sea": "#2a9dbb",
+  "sand": "#f4d19b",
+  "grass": "#7cc36b",
+  "rock": "#8d8a85",
+  "tree": "#2f8f5b",
+  "trunk": "#7a5230"
+ },
+ "type": {
+  "display": "Montserrat 800 white with a soft shadow",
+  "case": "Title Case"
+ },
+ "frame_rate": "smooth 30 fps orbit",
+ "technique": [
+  "Build terrain as a grid of heights (LK.fbm), split each cell into two triangles, colour by height (sea, sand, grass, rock).",
+  "Render with LK.render3d (flat shading, light from top-left, ambient 0.5); no outlines.",
+  "Trees: a cone on a cylinder (LK.lathe with few segments); clouds: groups of low-poly blobs.",
+  "Sky: a vertical gradient; the island floats with a slight bob."
+ ],
+ "motion": [
+  "The camera orbits slowly (rotate the faces with LK.rotY by t * speed).",
+  "Things grow in from scale 0 with ease.back."
+ ],
+ "signature": [
+  "flat-shaded facets",
+  "floating island",
+  "soft sky gradient"
+ ],
+ "elements": [
+  "sky (background)",
+  "island el",
+  "one el per tree/cloud group",
+  "title el"
+ ],
+ "kit": [
+  "camera",
+  "render3d",
+  "lathe",
+  "box",
+  "fbm",
+  "rotY"
+ ],
+ "avoid": [
+  "textures",
+  "smooth shading",
+  "outlines"
+ ],
+ "check": [
+  "no face flickers in depth sorting",
+  "the island stays in frame through the orbit"
+ ],
+ "scene_ideas": [
+  "a holiday destination",
+  "a game world teaser"
+ ],
+ "sound": "soft ambient pads, birds, waves",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#8ecae6"
+ }
+}

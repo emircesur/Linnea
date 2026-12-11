@@ -1,0 +1,60 @@
+{
+ "_name": "Fresco Block",
+ "family": "art-ancient",
+ "_about": "An early fresco storyteller: solid block-like figures with weight, simple stage-like settings, deep blue sky, gestures and glances carrying the drama.",
+ "best_for": "human moments, turning points, emotional beats in a story",
+ "palette": {
+  "blue": "#3a5a9a",
+  "plaster": "#e8dcc4",
+  "rose": "#c88a7a",
+  "ochre": "#c8a050",
+  "green": "#7a9070",
+  "ink": "#3a2c20"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow; gestures carry the motion",
+ "technique": [
+  "Figures as simple volumes (block-like drapery, few folds, soft shading from one side).",
+  "Settings like a shallow stage: a rock, a building box, a deep blue flat sky.",
+  "Faces: simple features; the drama is in the direction of glances and hands.",
+  "Fresco grain and slight fading on everything."
+ ],
+ "motion": [
+  "One gesture per beat: a hand reaching, a head turning.",
+  "Hold on faces; cut between groups."
+ ],
+ "signature": [
+  "weighty simple volumes",
+  "deep blue sky",
+  "glances and gestures"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "noise1"
+ ],
+ "avoid": [
+  "busy detail",
+  "fast motion"
+ ],
+ "check": [
+  "the key gesture is the clearest shape",
+  "figures feel heavy"
+ ],
+ "scene_ideas": [
+  "a farewell",
+  "a moment of recognition"
+ ],
+ "sound": "low strings, silence",
+ "fonts": [],
+ "canvas": {
+  "bg": "#3a5a9a"
+ }
+}

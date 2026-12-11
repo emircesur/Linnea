@@ -1,0 +1,60 @@
+{
+ "_name": "Pointillist Park",
+ "family": "art-masters",
+ "_about": "Pointillism: the whole picture built from small dots of pure colour placed side by side so they mix in the eye; a sunny park, figures in stiff profile, calm geometry.",
+ "best_for": "science of perception, patience, careful process, leisure",
+ "palette": {
+  "navy": "#1a2058",
+  "blue": "#3f6fd0",
+  "sky": "#6aaee6",
+  "green": "#2f9a5a",
+  "lime": "#a8c83a",
+  "yellow": "#f2cf3a",
+  "orange": "#f08a2a",
+  "red": "#e0432a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "dots stay fixed; light changes",
+ "technique": [
+  "Paint the scene flat, then render it as dots on a jittered grid; each dot picks a PURE palette colour chosen so neighbours average to the local colour (optical mixing): e.g. green = blue dots + yellow dots.",
+  "Complementary dots in shadows (blue/orange, violet/yellow).",
+  "A painted dotted border in complementaries frames the picture."
+ ],
+ "motion": [
+  "Figures stay still in profile; light and shadow move by changing the dot proportions."
+ ],
+ "signature": [
+  "pure-colour dots mixing in the eye",
+  "stiff profile figures"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "halftone",
+  "rng",
+  "mix"
+ ],
+ "avoid": [
+  "dots that move every frame",
+  "mixed muddy colours"
+ ],
+ "check": [
+  "from a distance the picture reads",
+  "dots are pure palette colours"
+ ],
+ "scene_ideas": [
+  "how your eye mixes colour",
+  "a slow Sunday"
+ ],
+ "sound": "calm woodwinds",
+ "fonts": [],
+ "canvas": {
+  "bg": "#1a2058"
+ }
+}

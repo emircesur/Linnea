@@ -1,0 +1,59 @@
+{
+ "_name": "Wobble Sitcom",
+ "family": "animation",
+ "_about": "Adult sci-fi sitcom cartoon: flat colours, uniform dark outlines, characters with wobbly lines and bulging eyes, sci-fi gadgets and portals, deadpan timing.",
+ "best_for": "comedy, sci-fi ideas, tech satire",
+ "palette": {
+  "line": "#222323",
+  "skin": "#efc4a0",
+  "khaki": "#cdbf96",
+  "brown": "#9b7752",
+  "sky": "#a7d6ea",
+  "portal": "#7ae04a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth with hold poses",
+ "technique": [
+  "Uniform 3-4 px dark outlines, flat fills with one shadow tone.",
+  "Characters: simple shapes, big round eyes with tiny pupils, a slight line wobble.",
+  "Gadgets and portals: swirling green vortices, glowing tech."
+ ],
+ "motion": [
+  "Deadpan: hold poses, small head bobs while talking, quick reaction cuts."
+ ],
+ "signature": [
+  "uniform outlines",
+  "bulging eyes",
+  "swirl portals"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "wobble",
+  "glow",
+  "noise1"
+ ],
+ "avoid": [
+  "copying any show's characters",
+  "smooth gradients"
+ ],
+ "check": [
+  "lines are consistent",
+  "timing leaves room for the joke"
+ ],
+ "scene_ideas": [
+  "a tech gag",
+  "a sci-fi what-if"
+ ],
+ "sound": "synth, sitcom stings",
+ "fonts": [],
+ "canvas": {
+  "bg": "#222323"
+ }
+}

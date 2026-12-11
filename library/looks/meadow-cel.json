@@ -1,0 +1,62 @@
+{
+ "_name": "Meadow Cel",
+ "family": "animation",
+ "_about": "Hand-painted animated film look: watercolour backgrounds with real observed detail, two-tone cel characters with warm brown lines, wind moving grass, curtains and hair, huge clouds.",
+ "best_for": "warm stories, daily life, nature, coming of age",
+ "palette": {
+  "wall_light": "#fbf3e0",
+  "wall": "#dcc49a",
+  "line": "#4a3428",
+  "sky": "#7ab8e8",
+  "grass": "#6aa84a",
+  "cloud": "#ffffff",
+  "red": "#c83a3a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "characters on twos, wind smooth",
+ "technique": [
+  "Backgrounds: watercolour washes (deformed polygons filled with low alpha 'multiply' in several layers, each edge stroked slightly darker = the water line); paper grain over it.",
+  "Characters: cel shading in one function: fill the shadow colour, then inside the shape fill the base colour shifted towards the light, leaving a crescent of shadow; 2-3 px warm brown line.",
+  "Wind: grass blades bend in gusts that travel across the field; curtains billow; hair streams.",
+  "Big puffy clouds as cached sprites drifting slowly."
+ ],
+ "motion": [
+  "Characters act with weight and order (pick up, look, use); environment moves with wind continuously."
+ ],
+ "signature": [
+  "watercolour backgrounds",
+  "two-tone cels with brown lines",
+  "wind in everything"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "wobble",
+  "paper",
+  "noise1",
+  "step"
+ ],
+ "avoid": [
+  "copying any studio's characters or scenes",
+  "fixing the look to forests and girls only"
+ ],
+ "check": [
+  "characters and background share the light direction",
+  "contact shadows exist"
+ ],
+ "scene_ideas": [
+  "a first day in a new town",
+  "a quiet repair job"
+ ],
+ "sound": "piano and strings, wind",
+ "fonts": [],
+ "canvas": {
+  "bg": "#fbf3e0"
+ }
+}

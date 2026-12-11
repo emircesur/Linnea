@@ -1,0 +1,67 @@
+{
+ "_name": "Pencil Boil",
+ "family": "hand-drawn",
+ "_about": "Graphite and coloured pencil on warm paper; every line is redrawn on twos so the whole frame shimmers like hand animation.",
+ "best_for": "gentle stories, memories, children's topics, anything that should feel made by hand",
+ "palette": {
+  "paper": "#efe6d3",
+  "graphite": "#39352f",
+  "terracotta": "#c9764a",
+  "umber": "#6f4a30",
+  "chai": "#9c5a24",
+  "steel": "#d9d6cc"
+ },
+ "type": {
+  "display": "Caveat 700 in graphite",
+  "case": "lowercase or sentence case, written small near the object"
+ },
+ "frame_rate": "on twos: picture changes 12 times a second (LK.step(t, 12)); motion is held between drawings",
+ "technique": [
+  "Fill the frame with LK.paper (seed fixed) so the paper never crawls.",
+  "Every line goes through LK.sketchLine(g, pts, seed) with seed = base + LK.boil(t, 12, 3): three redrawings cycle, which is the boil.",
+  "Colour is soft pencil shading: LK.hatch with a low tone (0.25-0.4), angle about 0.7, clipped to the shape, under the graphite line.",
+  "Animate on the held time ts = LK.step(t, 12), never on raw t, so motion stutters like drawn frames."
+ ],
+ "motion": [
+  "Boil every line, even ones that do not move; still drawings must still breathe.",
+  "Moves are small and slow; big changes happen on a cut, not a long tween."
+ ],
+ "signature": [
+  "the boil",
+  "graphite line over loose coloured hatching",
+  "paper texture everywhere"
+ ],
+ "elements": [
+  "paper (background)",
+  "one el per drawn object",
+  "a written label el per note"
+ ],
+ "kit": [
+  "paper",
+  "sketchLine",
+  "hatch",
+  "step",
+  "boil",
+  "wobble"
+ ],
+ "avoid": [
+  "perfectly smooth 30 fps motion",
+  "flat digital fills",
+  "pure black lines"
+ ],
+ "check": [
+  "two neighbouring frames differ only by the boil when nothing moves",
+  "lines never break into dashes at small scales"
+ ],
+ "scene_ideas": [
+  "a grandparent's story",
+  "how a seed becomes a tree"
+ ],
+ "sound": "pencil scratch under the drawing beats, a soft acoustic guitar",
+ "fonts": [
+  "Caveat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#efe6d3"
+ }
+}

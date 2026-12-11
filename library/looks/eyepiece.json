@@ -1,0 +1,65 @@
+{
+ "_name": "Eyepiece",
+ "family": "screen-science",
+ "_about": "Looking down a brightfield microscope: a round field with lens falloff and colour fringing, a graticule ruler, cells and globules drifting, focus racking in.",
+ "best_for": "biology, health, materials, 'up close' reveals",
+ "palette": {
+  "black": "#050505",
+  "field": "#e9e6d8",
+  "field_warm": "#d8cfb4",
+  "cell": "#8a9a6a",
+  "stain": "#b05a8a",
+  "dark": "#3a3a30"
+ },
+ "type": {
+  "display": "JetBrains Mono 400 small labels outside the field, with leader lines",
+  "case": "lowercase scientific labels"
+ },
+ "frame_rate": "smooth; Brownian drift and focus breathing",
+ "technique": [
+  "Field: a circle of light (radial gradient bright centre, darker edge), black outside; a thin red/blue fringe at the edge (two offset strokes at low alpha).",
+  "Specimens: globules with a bright core, a thin dark ring and a soft halo; cells as translucent blobs with a nucleus.",
+  "A graticule: a ruler line with ticks and no numbers across the field.",
+  "Focus: blur everything by a value that racks from 8 px to 0 at the start (g.filter = 'blur(...)')."
+ ],
+ "motion": [
+  "Specimens drift slowly with LK.noise1-driven Brownian paths (pure functions of t).",
+  "The stage moves: everything slides together for a 'moving the slide' beat."
+ ],
+ "signature": [
+  "round field with falloff",
+  "graticule",
+  "focus rack"
+ ],
+ "elements": [
+  "field (background)",
+  "one el per specimen group",
+  "graticule el",
+  "label els"
+ ],
+ "kit": [
+  "noise1",
+  "glow",
+  "ellipsePts",
+  "fbm"
+ ],
+ "avoid": [
+  "sharp vector edges",
+  "labels inside the field"
+ ],
+ "check": [
+  "the field stays circular at every size",
+  "labels sit outside the field"
+ ],
+ "scene_ideas": [
+  "what a vaccine does",
+  "what's in a drop of pond water"
+ ],
+ "sound": "lab room tone, soft bubble pops",
+ "fonts": [
+  "JetBrainsMono-Regular.ttf"
+ ],
+ "canvas": {
+  "bg": "#050505"
+ }
+}

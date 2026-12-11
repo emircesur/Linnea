@@ -1,0 +1,59 @@
+{
+ "_name": "Harmonic Group",
+ "family": "art-masters",
+ "_about": "High renaissance harmony: groups arranged in pyramids and arcs, graceful poses linked by glances, soft modelling, a calm landscape or arched hall behind.",
+ "best_for": "teams, communities, school or teaching scenes, balanced compositions",
+ "palette": {
+  "sky": "#a8c0d8",
+  "stone": "#d8ccb0",
+  "red": "#b8483a",
+  "blue": "#3a5a9a",
+  "green": "#6a8a5a",
+  "flesh": "#e0b898",
+  "shadow": "#5a4630"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, graceful",
+ "technique": [
+  "Compose groups in triangles and arcs; every figure turns towards another (lines of sight connect them).",
+  "Soft modelling with warm lights and cooler shadows; drapery in clear primary-ish colours.",
+  "Backgrounds: arches in perspective or a gentle landscape."
+ ],
+ "motion": [
+  "Figures shift weight gracefully; the camera reframes from group to group."
+ ],
+ "signature": [
+  "pyramidal groups",
+  "connected glances",
+  "soft graceful modelling"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise1"
+ ],
+ "avoid": [
+  "isolated figures facing the camera",
+  "harsh light"
+ ],
+ "check": [
+  "the composition holds a clear triangle",
+  "glances lead to the speaker"
+ ],
+ "scene_ideas": [
+  "a great team",
+  "a school of ideas"
+ ],
+ "sound": "strings, choir pad",
+ "fonts": [],
+ "canvas": {
+  "bg": "#a8c0d8"
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "_name": "Goo Flow",
+ "family": "abstract",
+ "_about": "Glossy liquid motion: gooey blobs stretch, pinch off and merge, with bright specular highlights on a deep background.",
+ "best_for": "transitions, music visuals, brand moods, abstract intros",
+ "palette": {
+  "bg": "#170a2e",
+  "goo": "#ff4fa0",
+  "goo_2": "#7b5cff",
+  "goo_3": "#2fe0c8",
+  "spec": "#ffffff"
+ },
+ "type": {
+  "display": "Montserrat 800 white, few words, sitting on top of the goo",
+  "case": "lowercase"
+ },
+ "frame_rate": "smooth 30 fps, fluid",
+ "technique": [
+  "Metaballs in 2D: for a grid (e.g. every 8 px), sum r²/d² of several moving circles, fill cells where the sum > 1 (or draw circles with heavy blur then threshold via an offscreen buffer).",
+  "Shade: a gradient across the blob plus a specular highlight offset to the top-left, and a darker rim.",
+  "Blob centres move on smooth noise paths (LK.noise1 of t) so they approach, merge and pull apart."
+ ],
+ "motion": [
+  "Everything is slow and elastic; nothing cuts.",
+  "Merges on music downbeats."
+ ],
+ "signature": [
+  "merging blobs",
+  "glossy highlights"
+ ],
+ "elements": [
+  "background",
+  "goo el",
+  "text el"
+ ],
+ "kit": [
+  "noise1",
+  "buffer",
+  "glow",
+  "mix"
+ ],
+ "avoid": [
+  "hard edges",
+  "busy text"
+ ],
+ "check": [
+  "blobs merge without flicker",
+  "frames render fast (keep the grid coarse)"
+ ],
+ "scene_ideas": [
+  "an abstract intro",
+  "a mood piece for a track"
+ ],
+ "sound": "liquid squelches, deep bass bed",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#170a2e"
+ }
+}

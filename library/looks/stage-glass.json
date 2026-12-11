@@ -1,0 +1,72 @@
+{
+ "_name": "Stage Glass",
+ "family": "video-grammar",
+ "_about": "A product-keynote grammar: near-black stage, big tight headline type, frosted glass cards over soft colourful light blobs, spring-eased cards, blur-push transitions, numbers that land as they are said.",
+ "best_for": "product launches, feature reveals, SaaS demos, announcements",
+ "palette": {
+  "bg": "#050508",
+  "card": "#1d1d1f",
+  "text": "#f7f8f8",
+  "muted": "#8a8f98",
+  "violet": "#965aee",
+  "blue": "#3868ff",
+  "cyan": "#3fd3e8",
+  "pink": "#ff5a9a"
+ },
+ "type": {
+  "display": "Inter 800, tight tracking (-0.02em) at 64 px and above",
+  "labels": "Inter 500 muted grey",
+  "numbers": "Inter 800 with a smaller grey unit",
+  "case": "Sentence case; headline at most six words"
+ },
+ "frame_rate": "smooth 30-60 fps",
+ "technique": [
+  "Light blobs first: 3-5 large soft colour blobs (each its own colour, 'screen' blend, heavy blur) drifting slowly; glass needs something behind it.",
+  "Glass cards: draw the blobs again blurred inside the card's rounded rect, add a 1 px white edge at 8% and a faint top highlight.",
+  "Type: big, tight, white; a subtitle of one short sentence in grey.",
+  "One thing per screen: a name, a number, a card; give a breathing empty screen after dense ones."
+ ],
+ "motion": [
+  "Spring easing (LK.spring) with bounce 0 by default, at most 0.15-0.3 for entrances.",
+  "Transitions: blur-push (old screen scales to 0.92 and blurs away, new one lands from 1.06 sharp), shared-element expand (a card grows to full screen), light sweep wipes.",
+  "Words start resolving 0.2-0.3 s before they are said; numbers count up (LK.count) to land exactly when spoken."
+ ],
+ "signature": [
+  "frosted glass over colour blobs",
+  "tight big type",
+  "spring-eased cards"
+ ],
+ "elements": [
+  "light blobs (background)",
+  "one el per card",
+  "headline",
+  "number + unit"
+ ],
+ "kit": [
+  "spring",
+  "count",
+  "glow",
+  "fitText"
+ ],
+ "avoid": [
+  "glass over a plain dark ground (it is just a grey box)",
+  "bouncy springs above 0.4",
+  "muddy mixed blob colours"
+ ],
+ "check": [
+  "the number lands on the spoken word",
+  "only one group moves at a time"
+ ],
+ "scene_ideas": [
+  "a new feature in 15 seconds",
+  "three reasons in three cards"
+ ],
+ "sound": "airy synth pad, soft whooshes",
+ "fonts": [
+  "Inter-ExtraBold.ttf",
+  "Inter-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#050508"
+ }
+}

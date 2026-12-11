@@ -1,0 +1,61 @@
+{
+ "_name": "Single Stroke",
+ "family": "hand-drawn",
+ "_about": "Everything on screen is one unbroken line in cream on a single bold colour; the line keeps travelling from one object into the next.",
+ "best_for": "manifestos, brand films, one-idea pieces, transitions between topics",
+ "palette": {
+  "ground": "#e64a2e",
+  "line": "#fff4dd"
+ },
+ "type": {
+  "display": "Montserrat 700 in the line colour, very few words",
+  "case": "lowercase"
+ },
+ "frame_rate": "smooth 30 fps; the line is always moving",
+ "technique": [
+  "Build one long point list that visits every object in order (connect them with loose loops), then LK.resample it to an even step.",
+  "Draw LK.partial(pts, k) with width 8-12 and round caps; a filled dot sits at the tip while it moves.",
+  "To change scene, let the tail of the line retract (draw the slice from k0 to k1) while the head draws the next object."
+ ],
+ "motion": [
+  "One line, one speed; ease only at the very start and the very end.",
+  "Background colour can switch on a cut, the line colour never changes."
+ ],
+ "signature": [
+  "one continuous line",
+  "a single flat background colour",
+  "the travelling dot"
+ ],
+ "elements": [
+  "ground (background)",
+  "the line ('line')",
+  "the dot ('pen-dot')",
+  "one text el at most per scene"
+ ],
+ "kit": [
+  "partial",
+  "resample",
+  "smoothPoly",
+  "ellipsePts"
+ ],
+ "avoid": [
+  "a second line",
+  "fills",
+  "outlines that close perfectly"
+ ],
+ "check": [
+  "the line never breaks",
+  "the tip dot matches the line end exactly"
+ ],
+ "scene_ideas": [
+  "a logo drawn from a single thread",
+  "one idea leading to the next"
+ ],
+ "sound": "a soft continuous whoosh following the line, a minimal pulse bed",
+ "fonts": [
+  "Montserrat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#e64a2e"
+ }
+}

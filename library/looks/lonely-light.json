@@ -1,0 +1,58 @@
+{
+ "_name": "Lonely Light",
+ "family": "art-masters",
+ "_about": "American realism of solitude: hard flat blocks of light through windows, simplified architecture, a single figure in a diner or office at night, quiet and still.",
+ "best_for": "solitude, city nights, work life, waiting",
+ "palette": {
+  "green": "#5d8679",
+  "teal_dark": "#4b6d63",
+  "brown": "#5b3d2b",
+  "light": "#efcf8f",
+  "warm": "#c98b52",
+  "red": "#7a2c2a",
+  "wall": "#dcd6c8"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "almost still",
+ "technique": [
+  "Hard-edged light: big flat parallelograms of sunlight or neon falling across walls and floors (no soft falloff).",
+  "Simplify architecture into planes; few details; empty streets.",
+  "One or two figures, still, looking away."
+ ],
+ "motion": [
+  "Barely anything moves: the light shifts slowly, a figure lifts a cup."
+ ],
+ "signature": [
+  "hard blocks of light",
+  "a solitary still figure"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "paper"
+ ],
+ "avoid": [
+  "busy scenes",
+  "soft gradients in light"
+ ],
+ "check": [
+  "light shapes have hard edges",
+  "the figure is small but central"
+ ],
+ "scene_ideas": [
+  "the night shift",
+  "waiting for news"
+ ],
+ "sound": "distant traffic, sparse piano",
+ "fonts": [],
+ "canvas": {
+  "bg": "#5d8679"
+ }
+}

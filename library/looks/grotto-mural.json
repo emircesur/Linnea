@@ -1,0 +1,64 @@
+{
+ "_name": "Grotto Mural",
+ "family": "art-ancient",
+ "_about": "A cave-temple mural at its richest: flying celestial figures with long ribbons streaming, mineral greens and blues, red-brown outlines, halos and flower rain on aged plaster.",
+ "best_for": "spiritual journeys, celebration, flight, music, cultural history",
+ "palette": {
+  "plaster": "#ecdfc4",
+  "red_brown": "#a5452f",
+  "dark_red": "#7a3020",
+  "malachite": "#3f8f6e",
+  "jade": "#6ab08e",
+  "azurite": "#2f5f8f",
+  "sky_blue": "#5a86b0",
+  "gold": "#d8b05a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, floating; ribbons flow continuously",
+ "technique": [
+  "Aged plaster: cream with stains, cracks and patches where pigment flaked (paint over it, then erase small irregular areas to bare plaster).",
+  "Figures: flowing contours in red-brown 'iron wire' lines of even width, flat mineral colour with soft shading at the edges, halos as concentric rings.",
+  "Ribbons (long scarves) trail behind flying figures in S curves, animated as a travelling wave along their length.",
+  "Flower petals drift down slowly; clouds as stylised scrolls."
+ ],
+ "motion": [
+  "Flying figures drift diagonally, ribbons rippling; nothing snaps.",
+  "Colour is matte; no gloss, no light sources."
+ ],
+ "signature": [
+  "flying figures with streaming ribbons",
+  "mineral green and blue",
+  "flaked plaster"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "noise1",
+  "fbm",
+  "smoothPoly"
+ ],
+ "avoid": [
+  "glossy highlights",
+  "modern saturated colours"
+ ],
+ "check": [
+  "ribbons flow smoothly (a wave along them)",
+  "flaking looks like age, not dirt"
+ ],
+ "scene_ideas": [
+  "a festival of music",
+  "a journey to a far place"
+ ],
+ "sound": "pipa, bells, airy pad",
+ "fonts": [],
+ "canvas": {
+  "bg": "#ecdfc4"
+ }
+}

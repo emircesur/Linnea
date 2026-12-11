@@ -1,0 +1,69 @@
+{
+ "_name": "Scroll Board",
+ "family": "video-grammar",
+ "_about": "A big-whiteboard explainer grammar: one long board drawn live by a visible hand, black lines plus one orange, writing at the speed of speech, the camera gliding a quarter-frame at a time, a final pull-back over the whole scroll.",
+ "best_for": "talks turned into visuals, ideas and arguments, education",
+ "palette": {
+  "board": "#fbfbfb",
+  "ink": "#0a0503",
+  "orange": "#ef7226",
+  "orange_fill": "#e9a67c",
+  "pale_yellow": "#ede6a2",
+  "pale_blue": "#b5cbe8"
+ },
+ "type": {
+  "display": "Caveat 700 UPPERCASE hand lettering for titles (written at about half speed)",
+  "body": "Caveat 700, written at about 16 characters per second",
+  "case": "UPPERCASE comic hand lettering"
+ },
+ "frame_rate": "smooth; the pen writes continuously",
+ "technique": [
+  "One huge board (a world wider than the frame); plan the final full picture first, then draw it in pieces.",
+  "Line width about 0.65% of the frame height (6-7 px at 1080), black; orange is the only accent; light hatching for tone.",
+  "A hand puppet holding a marker leads every stroke (the hand is in frame only while drawing, then exits bottom right).",
+  "Each stroke's time = its length / pen speed, min 0.04 s, with sine easing inside each stroke."
+ ],
+ "motion": [
+  "Writing starts 0.2-0.8 s after the phrase is said and finishes within 1 s of its end; never before.",
+  "The camera moves about 0.23 of the frame each time (old and new areas overlap), sine-eased over 1.2-2.4 s; a fast whip with motion blur only for far jumps.",
+  "Complex pictures are pre-drawn and revealed by the camera, not drawn live.",
+  "End: pull back to reveal the whole scroll."
+ ],
+ "signature": [
+  "a visible hand drawing at speech speed",
+  "black plus one orange",
+  "the final pull-back"
+ ],
+ "elements": [
+  "board (background)",
+  "one el per drawing group",
+  "the hand puppet",
+  "written text els"
+ ],
+ "kit": [
+  "drawOn",
+  "partial",
+  "typed",
+  "ease"
+ ],
+ "avoid": [
+  "drawing a whole panel before speaking or speaking before drawing",
+  "cutting to a blank board each time",
+  "many colours, thin uniform lines, a hand that never leaves"
+ ],
+ "check": [
+  "writing lags speech by about half a second",
+  "the final frame shows the whole board"
+ ],
+ "scene_ideas": [
+  "the surprising truth about motivation",
+  "a lecture in 60 seconds"
+ ],
+ "sound": "no music under the voice, or a bed 9 dB below it",
+ "fonts": [
+  "Caveat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#fbfbfb"
+ }
+}

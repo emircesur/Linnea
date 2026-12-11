@@ -1,0 +1,60 @@
+{
+ "_name": "Baroque Ceiling",
+ "family": "art-masters",
+ "_about": "Baroque ceiling painting: figures swirling upward into a bright sky in flowing groups, dramatic foreshortening, gilded frames and painted architecture opening to heaven.",
+ "best_for": "triumph, celebration, big reveals, glory moments",
+ "palette": {
+  "sky": "#f2d9a0",
+  "sky_blue": "#7aa0c8",
+  "gold": "#c9a04a",
+  "flesh": "#e0b090",
+  "red": "#b03a2a",
+  "blue": "#2a4a8a",
+  "shadow": "#4a3020"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, sweeping",
+ "technique": [
+  "Look up: the frame's edges are painted architecture and gilded mouldings; the centre opens into a glowing sky.",
+  "Figures in flowing groups spiralling towards the light, seen from below (foreshortened).",
+  "Draperies billow; clouds carry groups."
+ ],
+ "motion": [
+  "A slow rotation and push upward into the light; groups drift in spirals."
+ ],
+ "signature": [
+  "a sky opening overhead",
+  "spiralling groups",
+  "gilded painted frames"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "glow",
+  "rotY"
+ ],
+ "avoid": [
+  "flat front-on staging",
+  "dim palettes"
+ ],
+ "check": [
+  "the light centre pulls the eye",
+  "the frame architecture holds"
+ ],
+ "scene_ideas": [
+  "a launch day triumph",
+  "an awards moment"
+ ],
+ "sound": "organ and brass swell",
+ "fonts": [],
+ "canvas": {
+  "bg": "#f2d9a0"
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "_name": "Woodblock Wave",
+ "family": "print",
+ "_about": "Japanese-style woodblock print: graded bokashi sky, a dark sumi keyline, carved repeat patterns on cloth and water, visible baren rubbing marks.",
+ "best_for": "nature, seasons, craft, calm narratives, travel",
+ "palette": {
+  "sumi": "#1d1a17",
+  "indigo": "#20406b",
+  "deep": "#172f52",
+  "vermilion": "#c6452c",
+  "rose": "#e7a79a",
+  "ochre": "#d7ad63",
+  "cream": "#efe2c5",
+  "sage": "#71906f"
+ },
+ "type": {
+  "display": "a vertical title cartouche (a cream rectangle with a red border) holding short text",
+  "case": "short phrases"
+ },
+ "frame_rate": "on threes; water and clouds cycle through 2-3 carved drawings",
+ "technique": [
+  "Sky: bokashi, a vertical gradient from deep indigo at the top fading into cream, printed with paper texture.",
+  "Every shape: flat ink + a 3-4 px sumi keyline that tapers (vary width with LK.noise1).",
+  "Patterns carved into areas: waves as repeated scallops, cloth as small repeated motifs, clipped to their shapes.",
+  "Baren marks: faint diagonal swirl strokes over flat areas at 5% alpha."
+ ],
+ "motion": [
+  "Water and clouds swap between carved drawings on threes; big things stay put.",
+  "A slow pan along a wide print (like unrolling a scroll) is the main camera move."
+ ],
+ "signature": [
+  "bokashi sky",
+  "tapered sumi keyline",
+  "carved repeat patterns"
+ ],
+ "elements": [
+  "sky and paper (background)",
+  "one el per printed object",
+  "title cartouche ('cartouche')",
+  "a red seal stamp el"
+ ],
+ "kit": [
+  "paper",
+  "noise1",
+  "boil",
+  "step"
+ ],
+ "avoid": [
+  "perspective-correct 3D",
+  "gradients other than the bokashi"
+ ],
+ "check": [
+  "the keyline sits on top of every colour",
+  "the cartouche text reads"
+ ],
+ "scene_ideas": [
+  "a fisherman's day",
+  "four seasons of one tree"
+ ],
+ "sound": "shakuhachi, koto plucks, water ambience",
+ "fonts": [],
+ "canvas": {
+  "bg": "#efe2c5"
+ }
+}

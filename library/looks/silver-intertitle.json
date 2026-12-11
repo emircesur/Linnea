@@ -1,0 +1,62 @@
+{
+ "_name": "Silver Intertitle",
+ "family": "cinema",
+ "_about": "Early silent cinema: a stage set in soft silver tones, an oval vignette matte, flicker, gate weave, dust and scratches, and ornate black intertitle cards.",
+ "best_for": "history, comedy, dramatic reveals, 'back in the day'",
+ "palette": {
+  "black": "#0a0a0a",
+  "silver_dark": "#4a4a4a",
+  "silver": "#9a9a9a",
+  "silver_light": "#e8e6df",
+  "sepia_tint": "#e8d5b0"
+ },
+ "type": {
+  "display": "a serif in white inside an ornate bordered black card (the intertitle)",
+  "case": "sentence case with old-fashioned punctuation"
+ },
+ "frame_rate": "18 fps feel (LK.step(t, 18)), with per-frame damage",
+ "technique": [
+  "Draw the scene in greyscale (or draw in colour and apply g.filter = 'grayscale(1) contrast(1.2)').",
+  "Offset everything by LK.weave(t) each frame (gate weave).",
+  "Overlay LK.filmDamage(g, W, H, t, {fps: 18}) and LK.grain; then an oval matte (radial gradient to black).",
+  "Intertitles: full-frame black cards with a double-line ornate border and centred serif text, held 2-3 s."
+ ],
+ "motion": [
+  "Theatrical acting: big gestures, iris-in and iris-out transitions (a shrinking circle matte).",
+  "Motion is slightly too fast (undercranked feel)."
+ ],
+ "signature": [
+  "oval matte",
+  "intertitle cards",
+  "flicker and scratches"
+ ],
+ "elements": [
+  "set (background)",
+  "one el per actor/prop",
+  "one el per intertitle card"
+ ],
+ "kit": [
+  "filmDamage",
+  "weave",
+  "grain",
+  "vignette",
+  "step"
+ ],
+ "avoid": [
+  "colour",
+  "modern sans-serif type"
+ ],
+ "check": [
+  "intertitles are readable through the damage",
+  "damage changes every frame"
+ ],
+ "scene_ideas": [
+  "the invention of the bicycle",
+  "a comedy chase"
+ ],
+ "sound": "solo ragtime piano, projector clatter",
+ "fonts": [],
+ "canvas": {
+  "bg": "#0a0a0a"
+ }
+}

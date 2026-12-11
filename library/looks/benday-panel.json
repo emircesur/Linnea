@@ -1,0 +1,65 @@
+{
+ "_name": "Ben-Day Panel",
+ "family": "art-modern",
+ "_about": "Pop-art comic panel: thick black ink lines, Ben-Day dot skin and skies, flat primary colour, speech balloons and lettering, repeated silkscreen grids in candy colours.",
+ "best_for": "bold claims, drama, product pop, entertainment",
+ "palette": {
+  "paper": "#f3eedb",
+  "skin": "#fae0cc",
+  "dot_red": "#e2483c",
+  "blue": "#2f5cc8",
+  "yellow": "#f7d52c",
+  "red": "#d8232a",
+  "black": "#141414",
+  "magenta": "#e0359a",
+  "teal": "#2fc0b0"
+ },
+ "type": {
+  "display": "Montserrat 900 uppercase in balloons",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "snappy, comic timing",
+ "technique": [
+  "Ink: everything outlined in 5-8 px black; highlights as short white strokes; shading as black hatching.",
+  "Ben-Day dots: fill skin and skies with a dot pattern (LK.halftone with constant tone, or a createPattern of dots).",
+  "Balloons and captions with comic lettering (Montserrat 900 italic-ish uppercase).",
+  "Variant: a 2x2 grid of the same image in different candy colourways (silkscreen repetition)."
+ ],
+ "motion": [
+  "Panels cut hard; zoom punches on reactions; colourways swap on beats in the grid."
+ ],
+ "signature": [
+  "black ink + Ben-Day dots",
+  "speech balloons",
+  "candy colourway grids"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "halftone",
+  "hatch",
+  "land"
+ ],
+ "avoid": [
+  "gradients",
+  "thin lines"
+ ],
+ "check": [
+  "dots are even and visible",
+  "text in balloons fits"
+ ],
+ "scene_ideas": [
+  "a dramatic product reveal",
+  "a comic-style reaction"
+ ],
+ "sound": "surf rock, pow sound effects",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#f3eedb"
+ }
+}

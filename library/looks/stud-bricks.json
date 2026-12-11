@@ -1,0 +1,67 @@
+{
+ "_name": "Stud Bricks",
+ "family": "dimensional",
+ "_about": "Toy bricks: glossy plastic blocks with studs on top that click together, building a model brick by brick on a baseplate.",
+ "best_for": "building, growth, teamwork, step-by-step progress, kids",
+ "palette": {
+  "bg": "#f3efe6",
+  "plate": "#3b9d4a",
+  "red": "#d01012",
+  "blue": "#0055bf",
+  "yellow": "#f2cd37",
+  "white": "#f4f4f4",
+  "black": "#1b1b1b"
+ },
+ "type": {
+  "display": "Montserrat 900, built from brick-coloured blocks, or white on a brick tile",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "smooth with snappy landings",
+ "technique": [
+  "Each brick: LK.box with a strong top light (ambient 0.55) plus studs (short LK.lathe cylinders) on a grid on top.",
+  "A glossy highlight: a lighter strip along the top front edge.",
+  "Bricks lower onto the model from above with ease.out and a tiny settle; snap exactly to the stud grid.",
+  "Use only brick colours (red, blue, yellow, white, black, green)."
+ ],
+ "motion": [
+  "Build order: base, walls, roof, the last brick is the payoff.",
+  "Camera turns 20-40 degrees during the build."
+ ],
+ "signature": [
+  "studs",
+  "click-in landings",
+  "primary colours"
+ ],
+ "elements": [
+  "background",
+  "baseplate el",
+  "one el per build stage",
+  "title el"
+ ],
+ "kit": [
+  "box",
+  "lathe",
+  "camera",
+  "render3d",
+  "land"
+ ],
+ "avoid": [
+  "any toy company's logo or minifigures",
+  "bricks between grid positions"
+ ],
+ "check": [
+  "bricks align to the grid",
+  "the depth sort holds when bricks touch"
+ ],
+ "scene_ideas": [
+  "a team builds a product",
+  "a savings goal brick by brick"
+ ],
+ "sound": "plastic clicks per brick, a cheerful bed",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#f3efe6"
+ }
+}

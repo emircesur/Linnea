@@ -1,0 +1,59 @@
+{
+ "_name": "Paper Doll Town",
+ "family": "animation",
+ "_about": "Cut-out sitcom animation: flat construction-paper characters with round heads, minimal limbs, mouths that flap, limited jerky movement, simple flat backgrounds.",
+ "best_for": "satire, quick comedy, commentary, low-budget charm",
+ "palette": {
+  "sky": "#8ac8f0",
+  "snow": "#f8f8f8",
+  "green": "#5aa84a",
+  "red": "#d83a2a",
+  "skin": "#f8d0b0",
+  "line": "#1a1a1a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "on threes, limited animation",
+ "technique": [
+  "Characters as stacked flat shapes: a big round head with eyes as two circles, a body, small arms; slight paper texture.",
+  "Only a few parts move: mouth swaps, eyes blink, arms rotate around a pin; bodies slide.",
+  "Backgrounds: flat shapes, almost no detail."
+ ],
+ "motion": [
+  "Limited animation on threes; walking is a bob and slide."
+ ],
+ "signature": [
+  "flat paper characters",
+  "flapping mouths",
+  "limited motion"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "step",
+  "paper",
+  "noise1"
+ ],
+ "avoid": [
+  "copying any show's characters",
+  "full smooth animation"
+ ],
+ "check": [
+  "mouths sync to the voice",
+  "parts pivot from believable pins"
+ ],
+ "scene_ideas": [
+  "a satirical news take",
+  "an office comedy"
+ ],
+ "sound": "light acoustic sting",
+ "fonts": [],
+ "canvas": {
+  "bg": "#8ac8f0"
+ }
+}

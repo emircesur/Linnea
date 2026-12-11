@@ -1,0 +1,68 @@
+{
+ "_name": "Thumbprint Clay",
+ "family": "paper-craft",
+ "_about": "Stop-motion plasticine: lumpy rounded shapes with fingerprints, warm wrap lighting with colour bleeding into the shadow side, boiling on threes.",
+ "best_for": "cute characters, food, playful brand pieces, kids",
+ "palette": {
+  "backdrop": "#f2c9a0",
+  "table": "#e9b98c",
+  "clay_red": "#d9573b",
+  "clay_blue": "#3f7fbf",
+  "clay_yellow": "#f2c14e",
+  "clay_green": "#5ea35a",
+  "shadow": "#6b3a2a"
+ },
+ "type": {
+  "display": "Montserrat 900 as clay letters: rounded, a highlight on top, a soft shadow",
+  "case": "short words"
+ },
+ "frame_rate": "on threes (LK.step(t, 8)), with shape boil",
+ "technique": [
+  "Shapes are blobs: an ellipse or rounded path whose radius gets LK.noise1 lumps (amp 2-4 px), re-seeded per drawing (LK.boil(t, 8, 4)).",
+  "Shading: a radial gradient offset towards the light, the dark side warmer and more saturated (light entering soft clay), a small specular dot.",
+  "Fingerprints: 3-6 faint concentric arcs at random spots (alpha 0.1), seeded per shape.",
+  "Contact shadows under everything (dark ellipse, blurred)."
+ ],
+ "motion": [
+  "Everything moves in held drawings; squash on landing, stretch on jumps.",
+  "Replacement mouths/eyes swap per drawing for talking."
+ ],
+ "signature": [
+  "lumps that boil",
+  "fingerprints",
+  "warm shadow side"
+ ],
+ "elements": [
+  "backdrop (background)",
+  "one el per clay character/prop (puppets for characters)",
+  "clay title el"
+ ],
+ "kit": [
+  "step",
+  "boil",
+  "noise1",
+  "ellipsePts",
+  "smoothPoly",
+  "shade"
+ ],
+ "avoid": [
+  "perfect circles",
+  "smooth 30 fps",
+  "outlines"
+ ],
+ "check": [
+  "the boil is visible on still frames in sequence",
+  "shadows anchor every object"
+ ],
+ "scene_ideas": [
+  "a snack that comes to life",
+  "a tiny clay weather report"
+ ],
+ "sound": "squishes and pops, a toy piano or ukulele",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#f2c9a0"
+ }
+}

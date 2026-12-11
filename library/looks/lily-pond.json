@@ -1,0 +1,60 @@
+{
+ "_name": "Lily Pond",
+ "family": "art-masters",
+ "_about": "Late water-garden impressionism: a pond seen from above filled with reflections of sky and willow, floating lily pads, an arched footbridge, layered blues, greens and violets.",
+ "best_for": "calm, meditation, nature, slow beauty, endings",
+ "palette": {
+  "blue": "#8fa6d6",
+  "deep": "#5a72a8",
+  "green_dark": "#24452a",
+  "green": "#3f8a62",
+  "mint": "#8fdcae",
+  "violet": "#b7a6d8",
+  "lilac": "#d9c8e8",
+  "pink": "#f0c0c8"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow, liquid",
+ "technique": [
+  "Water fills the frame: long horizontal strokes of sky reflection, vertical streaks of willow reflections.",
+  "Lily pads: flattened ellipses of green dabs with a pink or white flower of thick dabs.",
+  "Footbridge: an arch of green strokes across the upper frame (optional)."
+ ],
+ "motion": [
+  "Reflections ripple (offset rows by a sine), pads drift a few px, light changes slowly."
+ ],
+ "signature": [
+  "reflections filling the frame",
+  "lily pads in perspective"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise1",
+  "boil"
+ ],
+ "avoid": [
+  "horizon and sky",
+  "hard edges"
+ ],
+ "check": [
+  "the water reads as surface, not sky",
+  "the strokes follow the water's direction"
+ ],
+ "scene_ideas": [
+  "a minute of calm",
+  "the end of a long day"
+ ],
+ "sound": "soft piano, water",
+ "fonts": [],
+ "canvas": {
+  "bg": "#8fa6d6"
+ }
+}

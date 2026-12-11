@@ -1,0 +1,61 @@
+{
+ "_name": "Grain Flat",
+ "family": "art-modern",
+ "_about": "Contemporary flat vector illustration with grain: soft rounded shapes, warm coral and amber palette, noise texture in the shadows, friendly characters with tiny faces.",
+ "best_for": "startups, apps, lifestyle, modern friendly explainers",
+ "palette": {
+  "cream": "#fbf1e6",
+  "coral": "#f08b7d",
+  "amber": "#f3ad4c",
+  "teal": "#3a9a94",
+  "navy": "#2a2f5a",
+  "pink": "#f6c6c0"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, springy",
+ "technique": [
+  "Flat rounded shapes; shadows are the same hue darker with a noise grain (fine dots) fading across them.",
+  "Characters with long limbs, tiny heads and simple faces; environments with plants and soft objects.",
+  "Secondary motion everywhere small: plants sway, steam rises."
+ ],
+ "motion": [
+  "Spring-eased poses; a pose library interpolated for characters."
+ ],
+ "signature": [
+  "grain in shadows",
+  "soft rounded shapes",
+  "warm coral palette"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "noise2",
+  "spring",
+  "ease"
+ ],
+ "avoid": [
+  "outlines",
+  "hard black"
+ ],
+ "check": [
+  "grain stays subtle",
+  "characters read at small size"
+ ],
+ "scene_ideas": [
+  "a day with an app",
+  "a friendly onboarding"
+ ],
+ "sound": "lo-fi beat",
+ "fonts": [
+  "Montserrat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#fbf1e6"
+ }
+}

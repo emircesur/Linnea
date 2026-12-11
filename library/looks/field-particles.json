@@ -1,0 +1,63 @@
+{
+ "_name": "Field Particles",
+ "family": "abstract",
+ "_about": "Generative art: a lattice of short strokes bending in a vector field, and particle systems that assemble into the subject, burst apart and stream along the field.",
+ "best_for": "AI, data, science intros, music visuals, abstract brand films",
+ "palette": {
+  "bg": "#05060a",
+  "stroke": "#2a3350",
+  "particle": "#e9f1ff",
+  "warm": "#ffb35c",
+  "cool": "#5cc8ff"
+ },
+ "type": {
+  "display": "Inter 500, small, letter-spaced, white",
+  "case": "lowercase"
+ },
+ "frame_rate": "smooth 30 fps",
+ "technique": [
+  "Field: a grid of short line segments whose angle = LK.noise2(x/s, y/s + t*0.1) * PI, tinted by angle.",
+  "Particles: N seeded particles; each has a home position on the subject (sample points along its outline) and a 'free' position from the field; mix between them by a story curve of t.",
+  "Trails: draw each particle as a short line from its position at t - 0.05 to t (computed, not stored).",
+  "Bursts: push particles outward from a centre with ease.out, then let the field take them."
+ ],
+ "motion": [
+  "Assemble -> hold -> burst -> stream, driven by the narration.",
+  "Never store state: every particle position is a formula of t and its seed."
+ ],
+ "signature": [
+  "field lattice",
+  "particles assembling into the subject"
+ ],
+ "elements": [
+  "background",
+  "field el",
+  "particle el per subject",
+  "text el"
+ ],
+ "kit": [
+  "noise2",
+  "rng",
+  "hash",
+  "ease.out"
+ ],
+ "avoid": [
+  "Math.random",
+  "too many particles for real-time (stay under ~4000)"
+ ],
+ "check": [
+  "the subject is recognisable when assembled",
+  "frames are identical when re-rendered"
+ ],
+ "scene_ideas": [
+  "a model learning",
+  "a logo born from noise"
+ ],
+ "sound": "granular textures, a pulsing electronic bed",
+ "fonts": [
+  "Inter-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#05060a"
+ }
+}

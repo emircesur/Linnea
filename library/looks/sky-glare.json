@@ -1,0 +1,61 @@
+{
+ "_name": "Sky Glare",
+ "family": "animation",
+ "_about": "Photoreal anime light: hyper-detailed skies with towering clouds, lens flares and light leaks, glowing city lights, rain drops catching light, deep blue dusk to warm sunset gradients.",
+ "best_for": "longing, distance, love stories, cinematic emotional peaks",
+ "palette": {
+  "night": "#1b2446",
+  "deep": "#2c3a66",
+  "blue": "#3f7fd0",
+  "sky": "#9fd4ff",
+  "peach": "#ffe8dc",
+  "pink": "#f2b6a8",
+  "gold": "#f8d681",
+  "orange": "#d8a050"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, cinematic",
+ "technique": [
+  "Sky first: layered gradient, big clouds with sunlit rims (bright edges on the sun side), stars in the upper sky at dusk.",
+  "Light effects: lens flares (circles and hexagons along a line through the sun), light leaks, bloom on bright areas (LK.glow).",
+  "Foreground silhouettes (power lines, rooftops) dark against the sky; tiny glints of light."
+ ],
+ "motion": [
+  "Slow pans across the sky; clouds drift; light flares shift with the camera."
+ ],
+ "signature": [
+  "glowing detailed skies",
+  "lens flares",
+  "silhouetted foregrounds"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "glow",
+  "fbm",
+  "noise1"
+ ],
+ "avoid": [
+  "flat skies",
+  "copying any film's shots"
+ ],
+ "check": [
+  "the sky is the brightest, richest part",
+  "flares line up with the sun"
+ ],
+ "scene_ideas": [
+  "a message across distance",
+  "the last train home"
+ ],
+ "sound": "piano, swelling strings",
+ "fonts": [],
+ "canvas": {
+  "bg": "#1b2446"
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "_name": "Floating Memory",
+ "family": "art-masters",
+ "_about": "Dream-memory painting: villagers, animals, lovers and houses floating freely in the sky, upside-down rooftops, deep blues and violets with jewel accents, a childlike lyric logic.",
+ "best_for": "memories, love stories, nostalgia, imagination",
+ "palette": {
+  "blue": "#2a4aa0",
+  "violet": "#6a4aa0",
+  "red": "#c83a3a",
+  "green": "#3a9a6a",
+  "yellow": "#f0c850",
+  "white": "#f4eee4"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "floating, smooth",
+ "technique": [
+  "Gravity off: figures and houses float at various angles and sizes by emotional importance.",
+  "Deep coloured grounds with glowing jewel accents; loose painterly edges.",
+  "Mix scales freely: a giant face, a tiny village."
+ ],
+ "motion": [
+  "Everything drifts slowly as if in water; lovers float upward."
+ ],
+ "signature": [
+  "floating figures and houses",
+  "emotional scale",
+  "deep blues with jewel accents"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise1",
+  "glow"
+ ],
+ "avoid": [
+  "realistic gravity",
+  "grey palettes"
+ ],
+ "check": [
+  "the main figure is clear",
+  "the float feels gentle"
+ ],
+ "scene_ideas": [
+  "a grandparent's village",
+  "first love"
+ ],
+ "sound": "violin, accordion",
+ "fonts": [],
+ "canvas": {
+  "bg": "#2a4aa0"
+ }
+}

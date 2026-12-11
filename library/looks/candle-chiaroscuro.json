@@ -1,0 +1,60 @@
+{
+ "_name": "Candle Chiaroscuro",
+ "family": "art-masters",
+ "_about": "Golden-age chiaroscuro: deep brown darkness, one warm light raking across faces and hands, thick lit impasto against thin dark glazes, gold and umber.",
+ "best_for": "drama, confessions, portraits, 'the truth came out' moments",
+ "palette": {
+  "dark": "#1a120a",
+  "umber": "#3a2614",
+  "gold": "#c89a4a",
+  "light": "#f0d8a8",
+  "red": "#8a2a1a",
+  "flesh": "#d8a878"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow; the light breathes",
+ "technique": [
+  "Start from near-black; paint only what the light touches, falling off quickly into darkness.",
+  "Lit areas get thicker, brighter brushwork (LK.brush with a warm palette); shadows stay thin and smooth.",
+  "Light source warm, from one side and above; faces and hands are the brightest."
+ ],
+ "motion": [
+  "The light flickers softly; heads turn into the light for the key line."
+ ],
+ "signature": [
+  "most of the frame in darkness",
+  "warm raking light",
+  "impasto in the lights"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "vignette",
+  "glow",
+  "noise1"
+ ],
+ "avoid": [
+  "even light",
+  "cool colours"
+ ],
+ "check": [
+  "the brightest area is the subject's face",
+  "shadows go to near-black"
+ ],
+ "scene_ideas": [
+  "a decision in the night",
+  "a portrait of a founder"
+ ],
+ "sound": "low cello, candle crackle",
+ "fonts": [],
+ "canvas": {
+  "bg": "#1a120a"
+ }
+}
