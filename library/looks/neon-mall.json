@@ -1,0 +1,64 @@
+{
+ "_name": "Neon Mall",
+ "family": "art-modern",
+ "_about": "Vaporwave: a purple-to-pink sunset, a neon grid floor running to the horizon, classical busts and palm trees, chromatic aberration, VHS scanlines and glitch.",
+ "best_for": "nostalgia, internet culture, music, irony",
+ "palette": {
+  "night": "#0d0322",
+  "purple": "#4a0f6a",
+  "violet": "#8f7cf6",
+  "pink": "#ff4fd8",
+  "hot_pink": "#ff2f8f",
+  "cyan": "#3ff6ff",
+  "yellow": "#ffd84a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth with glitch frames",
+ "technique": [
+  "Sky: a vertical gradient into a striped setting sun.",
+  "Floor: a perspective grid in cyan or pink scrolling towards the viewer.",
+  "Chromatic aberration: draw key layers three times offset in pure red, green and blue with 'lighter'.",
+  "VHS: LK.scanlines, a slight horizontal jitter band, a date stamp."
+ ],
+ "motion": [
+  "The grid scrolls endlessly; glitches every few seconds (1-2 frames)."
+ ],
+ "signature": [
+  "neon grid floor",
+  "striped sunset",
+  "RGB split"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "scanlines",
+  "glow",
+  "camera",
+  "noise1"
+ ],
+ "avoid": [
+  "realistic lighting",
+  "earth tones"
+ ],
+ "check": [
+  "glitches are brief",
+  "text stays readable"
+ ],
+ "scene_ideas": [
+  "the internet in 1999",
+  "a lo-fi track visual"
+ ],
+ "sound": "slowed-down synth pop",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#0d0322"
+ }
+}

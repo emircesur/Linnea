@@ -1,0 +1,77 @@
+{
+ "_name": "Route Runner",
+ "family": "dimensional",
+ "_about": "A clean 3D map: white city blocks, parks and a river; a coloured route draws itself from start to destination while the camera follows, a red pin drops with a bounce, an ETA card counts down.",
+ "best_for": "journeys, commutes, delivery, 'from A to B', local guides",
+ "palette": {
+  "ground": "#eef0f2",
+  "block": "#ffffff",
+  "block_side": "#d7dbe0",
+  "park": "#bfe3b4",
+  "water": "#a9d4f5",
+  "route": "#2f7cf6",
+  "pin": "#e53935",
+  "card": "#ffffff",
+  "text": "#1b1f24",
+  "label": "#8a9099"
+ },
+ "type": {
+  "display": "Inter 700 for the destination card, Inter 600 for the ETA",
+  "labels": "Inter 500 small grey street/place labels",
+  "case": "Title Case names"
+ },
+ "frame_rate": "smooth 30 fps",
+ "technique": [
+  "City: a grid of streets; blocks are LK.box with random heights (seeded), white tops, light grey sides; parks and a river as flat ground faces.",
+  "Route: a polyline along streets (corners on street lines), drawn on with a thick stroke projected to screen, with a moving dot at the tip.",
+  "Camera follows the dot from above at 50-60 degrees, then pulls back at the end to show the whole route.",
+  "Pin drops with ease.bounce; the destination card pops up; the ETA card counts down minutes to 'Arrived'."
+ ],
+ "motion": [
+  "Route draw-on and camera follow share one easing curve.",
+  "Place labels are decoration; never present them as real geography unless they are."
+ ],
+ "signature": [
+  "route draws itself",
+  "pin drop",
+  "ETA countdown"
+ ],
+ "elements": [
+  "ground (background)",
+  "city el",
+  "route el",
+  "pin el",
+  "ETA card el",
+  "destination card el"
+ ],
+ "kit": [
+  "camera",
+  "box",
+  "render3d",
+  "partial",
+  "land",
+  "ease.bounce",
+  "pill"
+ ],
+ "avoid": [
+  "more than one route",
+  "extra arrows or callouts"
+ ],
+ "check": [
+  "the destination card is fully on screen",
+  "labels don't sit under cards"
+ ],
+ "scene_ideas": [
+  "home to the gym in 9 minutes",
+  "a delivery's journey"
+ ],
+ "sound": "soft UI ticks, a light upbeat bed",
+ "fonts": [
+  "Inter-Bold.ttf",
+  "Inter-SemiBold.ttf",
+  "Inter-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#eef0f2"
+ }
+}

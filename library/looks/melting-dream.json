@@ -1,0 +1,58 @@
+{
+ "_name": "Melting Dream",
+ "family": "art-modern",
+ "_about": "Surrealist dreamscape: a vast flat plain under a clear sky, hard long shadows, impossible objects (soft melting things), smooth illusionistic painting.",
+ "best_for": "time, dreams, paradoxes, strange ideas",
+ "palette": {
+  "sky": "#5f88bd",
+  "sky_deep": "#22407c",
+  "horizon": "#e9dcae",
+  "sea": "#8aa6b8",
+  "sand": "#d2ad70",
+  "brown": "#7a5129",
+  "shadow": "#4f6f86"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow, eerie",
+ "technique": [
+  "Deep space: a flat plain, a far horizon and cliffs, a clear gradient sky, long hard shadows from a low sun.",
+  "Objects painted smoothly and realistically but behaving impossibly: drooping, melting, floating.",
+  "Few objects, lots of empty space."
+ ],
+ "motion": [
+  "Things melt and droop slowly; shadows stretch."
+ ],
+ "signature": [
+  "impossible objects in a realistic finish",
+  "a vast empty plain"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise1"
+ ],
+ "avoid": [
+  "crowded scenes",
+  "cartoon finishes"
+ ],
+ "check": [
+  "the impossible object is the clearest",
+  "shadows are consistent"
+ ],
+ "scene_ideas": [
+  "what time really is",
+  "a strange dream"
+ ],
+ "sound": "theremin, slow clock ticks",
+ "fonts": [],
+ "canvas": {
+  "bg": "#5f88bd"
+ }
+}

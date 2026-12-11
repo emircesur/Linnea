@@ -587,12 +587,16 @@ Answer in the person's language, briefly: what you changed and what to look at."
 
 /// The tools the reel assistant may call: the footage editor's own. Not the film tools, not posting to
 /// accounts, not downloads or settings: those stay with the person.
-fn reel_tool(t: &Tool) -> bool {
-    !t.app_only && !t.name.starts_with("hub_") && !t.name.starts_with("publish_") && !matches!(t.name, "import" | "settings" | "open" | "setup_tools" | "puppet_save" | "puppet_sync" | "puppet_get" | "film_style")
+/// The tools the reel assistant may call. Looks are for films and designs, and look_apply writes into a film
+/// folder, so none of them belong to a footage reel (a transcript must not be able to steer a file write).
+/// film_style is a film tool too.
+pub(crate) fn reel_tool(t: &Tool) -> bool {
+    !t.app_only && !t.name.starts_with("hub_") && !t.name.starts_with("publish_") && !t.name.starts_with("look")
+        && !matches!(t.name, "import" | "settings" | "open" | "setup_tools" | "puppet_save" | "puppet_sync" | "puppet_get" | "film_style")
 }
 
 /// The tools the film assistant may call. hub_file is how it edits the film's code.
-const FILM_TOOLS: &[&str] = &["hub_project", "hub_file", "hub_live", "hub_frame", "hub_notes", "hub_note_update", "hub_2d", "hub_sound", "hub_lipsync", "puppet_list", "puppet_get", "puppet_save", "puppet_link", "puppet_sync", "design_post", "design_pages"];
+const FILM_TOOLS: &[&str] = &["hub_project", "hub_file", "hub_live", "hub_frame", "hub_notes", "hub_note_update", "hub_2d", "hub_sound", "hub_lipsync", "puppet_list", "puppet_get", "puppet_save", "puppet_link", "puppet_sync", "design_post", "design_pages", "look"];
 
 const FILM_ASSISTANT: &str = "You are the film assistant inside Linnea, a local studio where films are written as code. The person watches the film play live from its code in the app and asks you for changes; you make them by editing the film's files with tools. The preview reloads by itself when a file changes.\n\
 The contract:\n\
@@ -696,6 +700,9 @@ fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
     );
     if jsd(&info, "kind", "") == "design" {
         user.push_str(&format!("This is a DESIGN, a still picture ({} page(s)), not a film: its code is design.js, where page i is drawn for t in [i, i+1) and shown at t = i + 0.5; elements use el(id, {{label, ...}}, draw) with ids unique across pages. Look at it with hub_frame (no times: one picture per page). design_post reads and writes the post's caption, hashtags and alt text; design_pages changes the number of pages. There is no sound and nothing moves.\n", crate::design::pages(&f)));
+    }
+    if let Some(b) = js(&crate::film::meta(&f), "look").and_then(crate::looks::brief) {
+        user.push_str(&b);
     }
     if let Some(t) = jf(a, "t") {
         user.push_str(&format!("The person is looking at second {t:.2}.\n"));
@@ -854,7 +861,7 @@ const T: &[Tool] = &[
 /// Every tool: the film tools (hub_*, VideoHub's surface) and the footage editor's.
 pub fn all() -> &'static [&'static Tool] {
     static A: std::sync::OnceLock<Vec<&'static Tool>> = std::sync::OnceLock::new();
-    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(T.iter()).collect())
+    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(crate::looks::TOOLS.iter()).chain(T.iter()).collect())
 }
 
 fn summarize(name: &str, a: &Value, v: &Value) -> String {

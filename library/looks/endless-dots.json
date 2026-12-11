@@ -1,0 +1,55 @@
+{
+ "_name": "Endless Dots",
+ "family": "art-modern",
+ "_about": "Infinity dot installations: polka dots covering everything (walls, objects, people), mirror-like repetition into infinity, red on white or white on black.",
+ "best_for": "obsession, infinity, scale, immersive moods",
+ "palette": {
+  "white": "#fafafa",
+  "red": "#e2231a",
+  "black": "#0a0a0a",
+  "yellow": "#f6d01a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth; dots pulse",
+ "technique": [
+  "Cover surfaces with dots of varying size, wrapping around forms (dots shrink and squash near edges to suggest volume).",
+  "Mirror repetition: draw the room again smaller and dimmer inside itself for an infinity effect.",
+  "Two colours, maximum."
+ ],
+ "motion": [
+  "Dots pulse slowly, grow across surfaces, the camera pushes into infinity."
+ ],
+ "signature": [
+  "dots on everything",
+  "infinite repetition"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "noise1",
+  "glow"
+ ],
+ "avoid": [
+  "more than two colours",
+  "dots that ignore the form"
+ ],
+ "check": [
+  "dots wrap around forms",
+  "the infinity reads"
+ ],
+ "scene_ideas": [
+  "what infinity feels like",
+  "a brand covered in its colour"
+ ],
+ "sound": "ambient drones, bells",
+ "fonts": [],
+ "canvas": {
+  "bg": "#fafafa"
+ }
+}

@@ -268,7 +268,8 @@ function Renders({ act, list, open }: { act: Activity; list: Json[]; open: (id: 
 function Library() {
   const styles = useLoad(() => tool("styles"), []);
   const lib = useLoad(() => tool("library"), []);
-  const [tab, setTab] = useState<"styles" | "captions" | "sounds">("styles");
+  const looks = useLoad(() => tool("looks"), []);
+  const [tab, setTab] = useState<"styles" | "looks" | "captions" | "sounds">("styles");
   const audio = useRef<HTMLAudioElement | null>(null);
   const play = (path: string) => {
     audio.current?.pause();
@@ -283,7 +284,7 @@ function Library() {
           <h1>{tx("Library")}</h1>
           <span className="grow" />
           <div className="seg">
-            {([["styles", tx("Styles")], ["captions", tx("Caption templates")], ["sounds", tx("Sounds")]] as const).map(([k, l]) => (
+            {([["styles", tx("Styles")], ["looks", tx("Looks")], ["captions", tx("Caption templates")], ["sounds", tx("Sounds")]] as const).map(([k, l]) => (
               <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
@@ -312,6 +313,34 @@ function Library() {
               </section>
             );
           })}
+        {tab === "looks" && (
+          <>
+            <p className="sec" style={{ marginBottom: 16, maxWidth: 760 }}>{tx("Looks are the presets for films and designs drawn as code. Ask the assistant for one by name, or describe it in words.")}</p>
+            {(looks.data?.families || []).map((f: Json) => {
+              const rows = (looks.data?.looks || []).filter((l: Json) => l.family === f.id);
+              if (!rows.length) return null;
+              return (
+                <section key={f.id} style={{ marginBottom: 32 }}>
+                  <h2 style={{ marginBottom: 4 }}>{f.id}</h2>
+                  <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>{f.about}</div>
+                  <div className="proj-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+                    {rows.map((l: Json) => (
+                      <div key={l.id} className="card" style={{ padding: 16 }}>
+                        <div className="rowx" style={{ marginBottom: 8 }}>
+                          <span className="opt" style={{ padding: 0, width: "auto" }}><span className="sw" style={{ background: l.bg, borderColor: "transparent" }} /></span>
+                          <b style={{ fontWeight: 500 }} className="grow">{l.name}</b>
+                          <span className="tag">{l.id}</span>
+                        </div>
+                        <div className="sec" style={{ fontSize: 12, lineHeight: "18px" }}>{l.about}</div>
+                        <div className="muted" style={{ fontSize: 12, lineHeight: "18px", marginTop: 8 }}>{tx("Best for")}: {l.best_for}</div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </>
+        )}
         {tab === "captions" && (
           <div className="card list-rows" style={{ maxWidth: 760 }}>
             {(styles.data?.captions || []).map((c: Json) => (

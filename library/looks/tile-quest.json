@@ -1,0 +1,74 @@
+{
+ "_name": "Tile Quest",
+ "family": "screen-science",
+ "_about": "A retro RPG in pixel art: a tiny frame buffer upscaled with hard pixels, a fixed limited palette, chibi sprites on two-frame idles, and a dialogue box with typed text.",
+ "best_for": "gaming, nostalgia, quests and progress stories, 'level up' moments",
+ "palette": {
+  "night": "#1a1c2c",
+  "plum": "#5d275d",
+  "red": "#b13e53",
+  "orange": "#ef7d57",
+  "yellow": "#ffcd75",
+  "lime": "#a7f070",
+  "green": "#38b764",
+  "teal": "#257179",
+  "navy": "#29366f",
+  "blue": "#3b5dc9",
+  "sky": "#41a6f6",
+  "cyan": "#73eff7",
+  "white": "#f4f4f4",
+  "grey": "#94b0c2",
+  "slate": "#566c86",
+  "dark": "#333c57"
+ },
+ "type": {
+  "display": "pixel text drawn on the low-res buffer (a 5x7 bitmap font you draw yourself, or JetBrains Mono at 1 low-res px = 1 big px)",
+  "case": "UPPERCASE in dialogue boxes"
+ },
+ "frame_rate": "on fours or twos; sprites have 2-4 frame cycles",
+ "technique": [
+  "Draw everything at low resolution with LK.pixel(g, W, H, lw, lh, px => ...) (for 1080x1920 use 108x192 or 135x240).",
+  "Use only the palette (pass {palette} to snap; ordered dither for gradients).",
+  "Sprites: chibi characters 12-20 px tall, 1 px dark outline, 2-frame idle bob.",
+  "Dialogue box: a framed rectangle at the bottom, text typed on letter by letter, a blinking ▼ when done."
+ ],
+ "motion": [
+  "Motion in whole low-res pixels only; never sub-pixel slides.",
+  "Sparkles and torches loop on 3-frame cycles."
+ ],
+ "signature": [
+  "hard pixels",
+  "limited palette",
+  "typed dialogue box"
+ ],
+ "elements": [
+  "the whole scene inside LK.pixel; keep one el per sprite/box by drawing each in its own el with the low-res buffer re-blitted, or el per hand-placed layer",
+  "dialogue box el"
+ ],
+ "kit": [
+  "pixel",
+  "bayer",
+  "step",
+  "boil"
+ ],
+ "avoid": [
+  "anti-aliased edges",
+  "colours outside the palette",
+  "using any game's sprites or tiles"
+ ],
+ "check": [
+  "pixels are square and equal",
+  "text in the box stays inside"
+ ],
+ "scene_ideas": [
+  "my career as an RPG",
+  "a new feature unlocked"
+ ],
+ "sound": "8-bit blips per letter, chiptune bed",
+ "fonts": [
+  "JetBrainsMono-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#1a1c2c"
+ }
+}

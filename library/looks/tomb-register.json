@@ -1,0 +1,65 @@
+{
+ "_name": "Tomb Register",
+ "family": "art-ancient",
+ "_about": "Ancient tomb wall painting: figures in strict profile on horizontal registers, flat mineral colours on plaster, framing bands in four colours, columns of glyph-like signs that write themselves.",
+ "best_for": "history, rules and hierarchies, step-by-step rituals, 'how it was done'",
+ "palette": {
+  "plaster": "#eadcb8",
+  "plaster_dark": "#d8c597",
+  "ink": "#2a1810",
+  "red": "#b8322a",
+  "blue": "#2a58a8",
+  "yellow": "#e2b13a",
+  "green": "#2e8a55",
+  "gold": "#e0ab38"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth but restrained; signs write on stroke by stroke",
+ "technique": [
+  "Lay the wall in registers (horizontal bands separated by thin coloured lines); every figure stands on a ground line.",
+  "Figures: head and legs in profile, shoulders frontal, one almond eye drawn front-on; flat fills, a thin dark outline.",
+  "Framing: a border of alternating red, blue, yellow and green blocks with cream between and black seams.",
+  "Write invented glyph-like signs (never real hieroglyphs presented as text) in columns: erase a cell with the wall texture, then draw the new sign with a growing dash (setLineDash).",
+  "Lay a mottled plaster texture over everything with 'multiply' and LK.paper grain."
+ ],
+ "motion": [
+  "Motion is ceremonial: an arm lifts, an offering is raised, a sun disc pulses with a halo outside it (not over it).",
+  "Thin moving lines barely register; animate areas big enough to read (a whole arm, a whole sign)."
+ ],
+ "signature": [
+  "strict profile figures on registers",
+  "four-colour borders",
+  "signs that write themselves"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "drawOn",
+  "step",
+  "noise1"
+ ],
+ "avoid": [
+  "3/4 views or perspective",
+  "inventing translations of real scripts"
+ ],
+ "check": [
+  "every figure stands on a register line",
+  "the sun disc keeps its colour"
+ ],
+ "scene_ideas": [
+  "how a pyramid was built",
+  "the steps of an old craft"
+ ],
+ "sound": "harp and frame drum, sand wind",
+ "fonts": [],
+ "canvas": {
+  "bg": "#eadcb8"
+ }
+}

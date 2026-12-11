@@ -1,0 +1,59 @@
+{
+ "_name": "Fever Sky",
+ "family": "art-masters",
+ "_about": "Expressionist anxiety: a sky of blood-orange waves, wavy lines flowing through land and water, a figure distorted by emotion, a diagonal bridge rushing away.",
+ "best_for": "anxiety, overwhelm, burnout, inner states",
+ "palette": {
+  "blood": "#c8301e",
+  "orange": "#e8743a",
+  "yellow": "#f6a63a",
+  "dark_red": "#5a1a14",
+  "blue": "#2a4a7a",
+  "dark": "#1a1a2a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "the lines flow continuously",
+ "technique": [
+  "Everything is made of long wavy bands (smooth polylines offset by sine waves) that flow through sky, water and land.",
+  "A strong diagonal (a bridge, a road) rushing to one side.",
+  "The figure simplified and distorted; the emotion is in the waves around it."
+ ],
+ "motion": [
+  "Waves flow along their length continuously; the sky pulses with the voice's intensity."
+ ],
+ "signature": [
+  "flowing wavy bands",
+  "blood-orange sky",
+  "rushing diagonal"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "smoothPoly",
+  "noise1",
+  "partial"
+ ],
+ "avoid": [
+  "calm horizontals",
+  "realistic proportions"
+ ],
+ "check": [
+  "the bands flow, not jitter",
+  "the figure stays readable"
+ ],
+ "scene_ideas": [
+  "what a panic attack feels like",
+  "the noise in your head"
+ ],
+ "sound": "dissonant strings, heartbeat",
+ "fonts": [],
+ "canvas": {
+  "bg": "#c8301e"
+ }
+}

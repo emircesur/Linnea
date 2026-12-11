@@ -1,0 +1,65 @@
+{
+ "_name": "Vinyl Sticker",
+ "family": "info",
+ "_about": "Die-cut vinyl stickers slapped onto a bold coloured lid: thick white borders, a hard drop shadow, a slight curl and shine; labels and arrows as stickers too.",
+ "best_for": "listicles, tips, product features, playful infographics",
+ "palette": {
+  "lid": "#2342e2",
+  "ink": "#231613",
+  "white": "#ffffff",
+  "yellow": "#ffd23f",
+  "pink": "#ff6fb5",
+  "green": "#36c275",
+  "orange": "#ff8a3a"
+ },
+ "type": {
+  "display": "Montserrat 900 on white sticker labels, ink colour",
+  "case": "UPPERCASE short labels"
+ },
+ "frame_rate": "smooth with slap landings",
+ "technique": [
+  "Each sticker: the artwork, then the same outline expanded by 10-16 px in white behind it (the die-cut border), then a hard offset shadow (4-8 px, 25% black).",
+  "A diagonal shine strip across the sticker (a light gradient band clipped to it).",
+  "Slight curl: one corner lifts (a small darker triangle with a highlight edge).",
+  "Arrows and labels are stickers too, so everything shares the border language."
+ ],
+ "motion": [
+  "Slap on: scale 1.3 -> 1 with a rotation settle in 0.15 s, a tiny camera shake.",
+  "Stickers can peel off (rotate around a corner) to reveal the next."
+ ],
+ "signature": [
+  "white die-cut borders",
+  "slap landings",
+  "one bold background colour"
+ ],
+ "elements": [
+  "lid (background)",
+  "one el per sticker",
+  "label sticker els"
+ ],
+ "kit": [
+  "land",
+  "ease.back",
+  "noise1",
+  "pill"
+ ],
+ "avoid": [
+  "thin borders",
+  "gradients on the background"
+ ],
+ "check": [
+  "every sticker has a border and a shadow",
+  "labels are short"
+ ],
+ "scene_ideas": [
+  "5 tips in stickers",
+  "a feature list"
+ ],
+ "sound": "sticker slaps, a punchy beat",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#2342e2"
+ }
+}

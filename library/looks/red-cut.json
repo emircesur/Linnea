@@ -1,0 +1,64 @@
+{
+ "_name": "Red Cut",
+ "family": "paper-craft",
+ "_about": "A single red paper sheet in which every shape is cut out, with warm candlelight glowing through the holes from behind.",
+ "best_for": "festive, cultural, traditional tales, celebrations, emotional turns",
+ "palette": {
+  "deep": "#7d0b10",
+  "sheet": "#e11c26",
+  "sheet_dark": "#8d0a13",
+  "light_core": "#fff6d4",
+  "light": "#ffd98a",
+  "light_edge": "#ef9630",
+  "ember": "#ff4d00"
+ },
+ "type": {
+  "display": "Montserrat 800 cut out of the sheet (text is a hole with light behind)",
+  "case": "short words"
+ },
+ "frame_rate": "smooth light flicker, objects move on twos",
+ "technique": [
+  "Paint the light first: a radial gradient (cream core -> gold -> orange) with a flame flicker (LK.noise1(t*6) on its brightness).",
+  "Then fill the sheet over it with 'evenodd' paths: the frame rectangle plus every cut shape, so cuts are holes.",
+  "Add a 2-4 px darker rim inside every hole (the sheet's cut edge) and a subtle paper texture on the sheet.",
+  "Decorative borders: vines, scallops and repeated motifs cut along the edges fill the empty sides."
+ ],
+ "motion": [
+  "Light flickers; the sheet stays almost still (1 px sway).",
+  "Change a scene by sliding a new sheet across, or by the light growing through a new cut."
+ ],
+ "signature": [
+  "light through holes",
+  "one sheet, one colour",
+  "a flame flicker"
+ ],
+ "elements": [
+  "light (background)",
+  "the sheet with its cuts ('sheet'), or one el per cut motif",
+  "text cut-out el"
+ ],
+ "kit": [
+  "noise1",
+  "glow",
+  "step"
+ ],
+ "avoid": [
+  "a second paper colour",
+  "objects drawn on top of the sheet"
+ ],
+ "check": [
+  "every motif reads as a hole",
+  "the flicker is subtle, never a strobe"
+ ],
+ "scene_ideas": [
+  "a lantern festival story",
+  "a family recipe passed down"
+ ],
+ "sound": "candle crackle, a soft bowed string",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#7d0b10"
+ }
+}

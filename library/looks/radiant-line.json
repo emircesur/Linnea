@@ -1,0 +1,59 @@
+{
+ "_name": "Radiant Line",
+ "family": "art-modern",
+ "_about": "Bold street-mural line art: thick black outlines, simple figures with radiating motion marks, solid flat colour fields, dancing and hugging figures in a repeating rhythm.",
+ "best_for": "energy, community, music, social messages, love",
+ "palette": {
+  "yellow": "#ffd51c",
+  "green": "#16a54a",
+  "red": "#e8302a",
+  "blue": "#2a6ad8",
+  "black": "#111111",
+  "white": "#ffffff"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "on twos, bouncy",
+ "technique": [
+  "Figures: thick black outlines (12-16 px), no faces, simple rounded limbs; flat fills or just outlines on a colour field.",
+  "Radiating marks: short strokes around a figure to show motion and energy.",
+  "Fill the frame in a rhythm, like a mural."
+ ],
+ "motion": [
+  "Figures bounce on twos to a beat; radiating marks flicker."
+ ],
+ "signature": [
+  "thick black outlines",
+  "radiating marks",
+  "faceless figures"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "step",
+  "boil",
+  "drawOn"
+ ],
+ "avoid": [
+  "details",
+  "thin lines"
+ ],
+ "check": [
+  "lines are thick and confident",
+  "the rhythm is visible"
+ ],
+ "scene_ideas": [
+  "what community means",
+  "a music launch"
+ ],
+ "sound": "hip-hop beat",
+ "fonts": [],
+ "canvas": {
+  "bg": "#ffd51c"
+ }
+}

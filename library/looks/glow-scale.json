@@ -1,0 +1,75 @@
+{
+ "_name": "Glow Scale",
+ "family": "video-grammar",
+ "_about": "A flat science-explainer grammar in its modern dark era: deep navy-violet grounds with 2-3 glowing accent colours, shapes shaded in the same hue (no outlines), and scale journeys that zoom logarithmically through worlds.",
+ "best_for": "science, scale (atoms to galaxies), biology, big systems, long explainers",
+ "palette": {
+  "ink": "#05020f",
+  "navy": "#0e0631",
+  "violet": "#25155e",
+  "indigo": "#3826a3",
+  "cyan": "#32baee",
+  "orange": "#f48301",
+  "yellow": "#facc12",
+  "core": "#f9ef93",
+  "magenta": "#be3a95",
+  "white": "#e7dfe1"
+ },
+ "type": {
+  "display": "Montserrat 800 chapter cards, word by word",
+  "labels": "Montserrat 700 in saturated pills; annotations typed at ~40 characters per second after a thin white leader line",
+  "case": "Sentence case"
+ },
+ "frame_rate": "smooth 30-60 fps",
+ "technique": [
+  "Pick one era and keep it: dark (deep ink grounds, 2-3 glowing accents) or light (pale grey, low saturation); change the whole palette only on a chapter change.",
+  "Shapes: flat fills with a same-hue darker shadow side and a lighter rim; no black outlines; glow (LK.glow) on light sources only.",
+  "Scale zoom: interpolate the zoom logarithmically (LK.logZoom), redraw the scene at the new scale (never enlarge a picture); dive into an object whose colour fills the screen and becomes the next scene.",
+  "Depth: blur far layers 5-7 px."
+ ],
+ "motion": [
+  "Named-node shots: hold, slow push about 0.9 s, hold; move to the next node in 0.7 s; reveals are fast (0.17-0.28 s).",
+  "Something changes in every sentence (a label, a morph, a transition); the hard cut lands 0-0.2 s before the new sentence.",
+  "Annotations: a thin leader line draws, text types on, holds about 3 s, types off."
+ ],
+ "signature": [
+  "dark ground with glowing accents",
+  "logarithmic scale dives",
+  "same-hue shading, no outlines"
+ ],
+ "elements": [
+  "background",
+  "one el per body or object",
+  "labels and annotations",
+  "chapter card"
+ ],
+ "kit": [
+  "logZoom",
+  "glow",
+  "typed",
+  "pill",
+  "spring"
+ ],
+ "avoid": [
+  "everything floating all the time (only the environment and the current subject move)",
+  "linear zooms",
+  "black outlines or mid-grey grounds",
+  "copying any channel's characters"
+ ],
+ "check": [
+  "a hard cut lands on the sentence",
+  "the zoom speed feels constant"
+ ],
+ "scene_ideas": [
+  "from a cell to a human",
+  "how big is the universe"
+ ],
+ "sound": "orchestral synth score, soft glassy hits",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf",
+  "Montserrat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#0e0631"
+ }
+}

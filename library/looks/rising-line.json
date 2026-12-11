@@ -1,0 +1,66 @@
+{
+ "_name": "Rising Line",
+ "family": "info",
+ "_about": "A minimal line graph: a smooth line draws itself on white (or white on black) while one big number counts up with the tip and lands on the final value.",
+ "best_for": "growth stories, milestones, results, '0 to 100K'",
+ "palette": {
+  "bg": "#ffffff",
+  "line": "#111111",
+  "grid": "#e6e6e6",
+  "label": "#8a8a8a",
+  "bg_dark": "#0b0b0b",
+  "line_dark": "#ffffff"
+ },
+ "type": {
+  "display": "Inter 800 for the number, huge, tabular figures",
+  "labels": "Inter 500 small grey axis labels",
+  "case": "a plain noun label ('Followers', 'Monthly revenue')"
+ },
+ "frame_rate": "smooth; the count is tied to the tip",
+ "technique": [
+  "Plot the user's real values only. Scale so the highest touches the top gridline; a smooth curve through the points (LK.smoothPoly).",
+  "Draw the line with LK.partial; the big number shows the value under the tip times final/last value; prefix/suffix and decimals as given.",
+  "3-4 faint gridlines, axis labels under the axis (every other one if more than 12).",
+  "Shrink the number to fit one line (LK.fitText)."
+ ],
+ "motion": [
+  "The line draws over 2.5-3.5 s with ease.inOut; hold the final value 1 s.",
+  "Nothing else moves."
+ ],
+ "signature": [
+  "one line, one number",
+  "the count follows the tip"
+ ],
+ "elements": [
+  "background",
+  "graph el (line + grid + labels)",
+  "number el",
+  "label el"
+ ],
+ "kit": [
+  "partial",
+  "smoothPoly",
+  "fitText",
+  "ease.inOut"
+ ],
+ "avoid": [
+  "invented data (ask for the points or say the curve is illustrative)",
+  "callout chips, slogans"
+ ],
+ "check": [
+  "the last frame shows the final value",
+  "the number fits one line"
+ ],
+ "scene_ideas": [
+  "a channel's growth",
+  "revenue over a year"
+ ],
+ "sound": "a rising tone under the draw, a soft hit on the landing",
+ "fonts": [
+  "Inter-ExtraBold.ttf",
+  "Inter-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#ffffff"
+ }
+}

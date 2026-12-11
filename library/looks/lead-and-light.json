@@ -1,0 +1,63 @@
+{
+ "_name": "Lead and Light",
+ "family": "print",
+ "_about": "Stained glass: coloured panes with light shining through, held by thick dark lead came; the light shifts across the panes.",
+ "best_for": "spiritual, historic, hopeful, reverent topics",
+ "palette": {
+  "lead": "#14110f",
+  "ruby": "#b3202a",
+  "cobalt": "#1f4fa3",
+  "amber": "#e6a23c",
+  "emerald": "#1f8a5a",
+  "violet": "#6b3fa0",
+  "clear": "#e9e4c9"
+ },
+ "type": {
+  "display": "a serif in cream inside a banner pane",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow; light moves, the glass does not",
+ "technique": [
+  "Split each shape into shards with straight cuts (polygons); fill each pane with its colour plus a radial lighter spot (light from behind).",
+  "Vary each pane a little (glass is uneven): a noise-based lighter/darker mottle.",
+  "Lead lines: 10-14 px dark strokes along every shard edge, round joins, with a thin highlight line on top.",
+  "A light sweep: a soft diagonal band that brightens panes as it passes (globalCompositeOperation 'screen')."
+ ],
+ "motion": [
+  "Panes light up one by one or the sweep crosses the window.",
+  "Change scenes by dimming to the lead only, then relighting."
+ ],
+ "signature": [
+  "thick lead came",
+  "light through glass",
+  "shards with straight cuts"
+ ],
+ "elements": [
+  "background",
+  "one el per window or figure (its shards and lead together)",
+  "banner text el"
+ ],
+ "kit": [
+  "noise2",
+  "glow",
+  "mix",
+  "shade"
+ ],
+ "avoid": [
+  "thin outlines",
+  "smooth curves without leading"
+ ],
+ "check": [
+  "every pane is enclosed by lead",
+  "colours glow, not flat"
+ ],
+ "scene_ideas": [
+  "a story told in a church window",
+  "a hopeful message"
+ ],
+ "sound": "choir pad, bell tones",
+ "fonts": [],
+ "canvas": {
+  "bg": "#14110f"
+ }
+}

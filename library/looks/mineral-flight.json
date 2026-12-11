@@ -1,0 +1,62 @@
+{
+ "_name": "Mineral Flight",
+ "family": "art-ancient",
+ "_about": "An earlier, drier cave-temple mural: earth-red ground, figures sweeping across in fast flying lines, darkened lead-white faces, coarse mineral pigment on dry clay.",
+ "best_for": "energetic history, motion and journeys, ancient dance",
+ "palette": {
+  "earth_red": "#92342d",
+  "clay": "#e8dcc5",
+  "teal": "#3e919c",
+  "grey_green": "#577f7a",
+  "dark": "#2a1a16",
+  "white": "#efe6d6"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth with fast sweeps",
+ "technique": [
+  "Ground: a warm earth-red with a dry, powdery texture (grain, low-frequency mottling).",
+  "Figures sweep in long horizontal diagonals; outlines are fast, thick-thin brush lines; bodies elongated.",
+  "Faces and skin in once-white pigment that has darkened (grey-brown with white highlights on nose and brow).",
+  "Coarse pigment: colour fields broken by tiny gaps of ground (noise mask)."
+ ],
+ "motion": [
+  "Figures cross the frame in sweeping arcs; ribbons trail like speed lines.",
+  "Cuts are horizontal pans along the wall."
+ ],
+ "signature": [
+  "sweeping flying lines",
+  "earth-red ground",
+  "darkened white faces"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "fbm",
+  "noise2",
+  "smoothPoly"
+ ],
+ "avoid": [
+  "clean modern skin tones",
+  "symmetric static poses"
+ ],
+ "check": [
+  "the ground reads as dry clay",
+  "the line has speed"
+ ],
+ "scene_ideas": [
+  "a dance across time",
+  "a horseman's ride"
+ ],
+ "sound": "frame drum, plucked strings",
+ "fonts": [],
+ "canvas": {
+  "bg": "#92342d"
+ }
+}

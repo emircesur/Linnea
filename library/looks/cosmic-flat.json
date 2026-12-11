@@ -1,0 +1,71 @@
+{
+ "_name": "Cosmic Flat",
+ "family": "toon-vector",
+ "_about": "Flat-vector science explainer in deep space: navy-purple sky with twinkling stars and sparkles, flat planets lit from one side with a dark crescent and a soft halo, bright rounded label tags.",
+ "best_for": "space, science, scale comparisons, 'did you know' facts",
+ "palette": {
+  "space_top": "#140c3f",
+  "space_bottom": "#0c0830",
+  "haze": "#3b2a8a",
+  "star": "#ffffff",
+  "tag_pink": "#ff5a8a",
+  "tag_yellow": "#ffcf3a",
+  "tag_teal": "#2fd3c4",
+  "tag_orange": "#ff8a3a"
+ },
+ "type": {
+  "display": "Montserrat 600 white captions, one at a time, low and centred",
+  "labels": "Montserrat 600 white on bright pills",
+  "case": "Sentence case"
+ },
+ "frame_rate": "smooth 30 fps; overshoot landings",
+ "technique": [
+  "Space: vertical gradient, a soft purple haze, ~150 seeded stars (1-3 px) that twinkle with LK.noise1, a few 4-point sparkles.",
+  "Bodies: flat base colour, a few darker bands/blotches, a dark night side on ONE side for everything (one light direction), a blurred halo behind.",
+  "Labels: rounded pills (LK.pill) in bright colours with white text, connected by a short line.",
+  "Keep scale true when showing sizes or distances, and say 'not to scale' on screen when it is not."
+ ],
+ "motion": [
+  "Things drop or slide in one at a time with a small overshoot (LK.land).",
+  "The payoff lands with a small pulse and a hero tag.",
+  "One caption at a time; never paragraphs."
+ ],
+ "signature": [
+  "one light direction with dark crescents",
+  "bright pill tags",
+  "twinkling stars"
+ ],
+ "elements": [
+  "space (background)",
+  "one el per planet/body",
+  "tag els",
+  "caption els"
+ ],
+ "kit": [
+  "land",
+  "pill",
+  "glow",
+  "noise1",
+  "hash"
+ ],
+ "avoid": [
+  "wrong numbers (fact-check every one: this look reads as authoritative)",
+  "any channel's characters or mascots"
+ ],
+ "check": [
+  "every number checked against a source",
+  "tags never cover a body"
+ ],
+ "scene_ideas": [
+  "how big the sun is",
+  "how far the nearest star is"
+ ],
+ "sound": "soft synth pads, glassy pings on landings",
+ "fonts": [
+  "Montserrat-SemiBold.ttf",
+  "Montserrat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#140c3f"
+ }
+}

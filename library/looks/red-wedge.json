@@ -1,0 +1,62 @@
+{
+ "_name": "Red Wedge",
+ "family": "art-modern",
+ "_about": "Constructivist propaganda-style poster: diagonal compositions, red and black on cream, photo-montage fragments in greyscale, a loudspeaker shout of huge type, wedges and circles.",
+ "best_for": "calls to action, revolutions in an industry, bold announcements",
+ "palette": {
+  "paper": "#e9dfc4",
+  "red": "#c8231c",
+  "dark_red": "#8f1711",
+  "black": "#151311",
+  "grey": "#9c9c9c",
+  "ochre": "#e3b03e"
+ },
+ "type": {
+  "display": "Oswald 700 / Fira Sans Extra Condensed 800, uppercase, huge",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "punchy; things slam in",
+ "technique": [
+  "Composition on strong diagonals (rotate the whole layout 15-30 degrees).",
+  "Red wedges and circles, black bars; greyscale photo fragments (halftoned with LK.halftone) cut into shapes.",
+  "Type: Oswald or Fira Sans Extra Condensed in huge uppercase, in a curve or a diagonal, sometimes coming out of a loudspeaker shape."
+ ],
+ "motion": [
+  "Elements slam in along the diagonal with a quick overshoot; type punches on beats."
+ ],
+ "signature": [
+  "diagonals",
+  "red and black on cream",
+  "halftone photomontage"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "halftone",
+  "land",
+  "ease"
+ ],
+ "avoid": [
+  "horizontal calm layouts",
+  "more than red, black and one accent"
+ ],
+ "check": [
+  "the diagonal dominates",
+  "the headline reads in under a second"
+ ],
+ "scene_ideas": [
+  "the launch that changed everything",
+  "a call to join"
+ ],
+ "sound": "marching drums, brass hits",
+ "fonts": [
+  "Oswald-Bold.ttf",
+  "fsec-800.ttf"
+ ],
+ "canvas": {
+  "bg": "#e9dfc4"
+ }
+}

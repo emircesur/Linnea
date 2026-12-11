@@ -82,3 +82,10 @@ and render one existing example in the new style.
 | **Hologram HUD** | the thing the speaker talks about scanned into a glowing line wireframe, target boxes lock onto its parts, values roll in and dock as chips; cut against the face as shot, never over it | a talk about an object (a phone, a book, a list of habits) built as a wireframe model; ported from lemo-opuscar (MIT) | `recipes/hologram-hud/SYSTEM.md` |
 | **Motion Graphics** | flat geometric shapes and Inter type moving on a strict timing grid (expo in and out, one spring accent per scene), counters, bar charts, dot grids, self-drawing paths, and shape wipes (bar, iris, slab, blinds, match cut) instead of crossfades; music-led | films written as code with a voice-over or none: explainers, product launches, data stories, lists, promos, intros; the same look as a reel preset | `recipes/motion/SYSTEM.md` (kit: `recipes/motion/mg.js`, installed by `film_style`) |
 
+## Looks for films and designs (not reels)
+
+Films and designs written as code take a **look** instead of a style: 109 visual languages in fifteen families
+(hand-drawn, paper-craft, print, toon-vector, screen-science, dimensional, cinema, info, quiet-minimal,
+abstract, art-ancient, art-masters, art-modern, animation, video-grammar). Tools: `looks`, `look name=<id>`, `look_apply film=<id> look=<id>`, and `look=` on `hub_new_film` /
+`design_new`. The catalogue, the shared rules and the drawing kit are in `library/looks/README.md`.
+A look and the Motion Graphics style are different things: `film_style name=motion` installs the motion kit, a look sets the visual language.

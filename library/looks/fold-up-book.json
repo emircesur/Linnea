@@ -1,0 +1,68 @@
+{
+ "_name": "Fold-Up Book",
+ "family": "paper-craft",
+ "_about": "A pop-up book: the page opens and cards rise on folds, parallel to the page, with dashed fold lines, brass split-pins and deep shadows.",
+ "best_for": "storybook intros, step reveals, products that 'pop', origin stories",
+ "palette": {
+  "room": "#2c4356",
+  "page": "#16404f",
+  "page_light": "#245e70",
+  "card": "#fbf6ea",
+  "ink": "#27313d",
+  "sun": "#f6c453",
+  "clay": "#cc6235",
+  "steel": "#5e93a8",
+  "cover": "#7a2a22",
+  "brass": "#c79a3b"
+ },
+ "type": {
+  "display": "Montserrat 800 on a card tab that pulls",
+  "case": "Title Case"
+ },
+ "frame_rate": "smooth 30 fps for folds",
+ "technique": [
+  "Fake the fold in 2D: a card standing up is drawn with its height scaled by sin(open angle) and its base fixed on the fold line; a shadow behind it grows as it rises.",
+  "Each card: cream paper, ink outline 3 px, flat colour, a dashed fold line at its base (setLineDash [12, 9]).",
+  "The book: cover edges and page thickness at the bottom of the frame; the spine down the middle.",
+  "Pull tabs and brass split-pins (a circle with a cross) on moving parts."
+ ],
+ "motion": [
+  "Cards rise in order from back to front, each with a small overshoot (LK.land).",
+  "A pull tab slides and the part it drives moves with it."
+ ],
+ "signature": [
+  "cards rising off the page",
+  "fold lines and split-pins",
+  "deep drop shadows"
+ ],
+ "elements": [
+  "the book (background or 'book')",
+  "one el per card",
+  "one el per pull tab",
+  "title tab el"
+ ],
+ "kit": [
+  "land",
+  "ease.inOut",
+  "lerp"
+ ],
+ "avoid": [
+  "flat cards with no shadow",
+  "rotation in more than one axis"
+ ],
+ "check": [
+  "cards never cross their fold line",
+  "front cards overlap back cards"
+ ],
+ "scene_ideas": [
+  "a city that pops up",
+  "a timeline as pages"
+ ],
+ "sound": "paper folds and page turns, a music-box melody",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#2c4356"
+ }
+}

@@ -1,0 +1,57 @@
+{
+ "_name": "Weather River",
+ "family": "art-masters",
+ "_about": "Impressionist landscape of weather: a river under big moving skies, floods, snow, mist; quiet harmonious greys, blues and greens with continuous space.",
+ "best_for": "weather, seasons, climate, calm narration",
+ "palette": {
+  "sky": "#b8c8d8",
+  "cloud": "#e8e8e4",
+  "river": "#8aa0ac",
+  "green": "#8a9a70",
+  "snow": "#f0f0ec",
+  "earth": "#a89070"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow",
+ "technique": [
+  "A coherent landscape: river, banks, trees, a little village; the sky takes half the frame.",
+  "Short horizontal strokes on water, broader ones in the sky; colours close in value, harmonious.",
+  "Weather is the subject: change it (snow, flood, mist) by palette and particles."
+ ],
+ "motion": [
+  "Clouds roll, water flows, snow falls gently."
+ ],
+ "signature": [
+  "the sky as subject",
+  "harmonious close values"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise1",
+  "fbm"
+ ],
+ "avoid": [
+  "generic bright impressionism with saturated blue-green"
+ ],
+ "check": [
+  "the weather reads first",
+  "space is continuous"
+ ],
+ "scene_ideas": [
+  "what a flood does to a town",
+  "a winter morning"
+ ],
+ "sound": "wind, water, gentle strings",
+ "fonts": [],
+ "canvas": {
+  "bg": "#b8c8d8"
+ }
+}

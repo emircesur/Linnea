@@ -1,0 +1,62 @@
+{
+ "_name": "Lamp Shadow",
+ "family": "paper-craft",
+ "_about": "A shadow-puppet theatre: black jointed leather figures with their rods pressed against a lamp-lit cloth in a wooden frame.",
+ "best_for": "myths, fables, history, dramatic tales",
+ "palette": {
+  "room": "#20140c",
+  "frame": "#4a2a14",
+  "cloth_core": "#fff2c6",
+  "cloth": "#f6d08a",
+  "cloth_edge": "#cc8537",
+  "burn": "#7f4216",
+  "puppet": "#0d0907"
+ },
+ "type": {
+  "display": "a serif in dark brown on the cloth's lower edge, or a title painted on the wooden frame",
+  "case": "sentence case"
+ },
+ "frame_rate": "puppets move smoothly but stiffly (joint rotations only); lamp flickers",
+ "technique": [
+  "Cloth: a radial gradient lit from behind, darker towards the frame, flickering softly (LK.noise1).",
+  "Puppets: solid near-black silhouettes built from separate parts joined at pivots (translate/rotate per part); cut-out holes for patterns (evenodd).",
+  "Rods: thin dark lines from each hand down out of frame.",
+  "Puppets close to the cloth are sharp; one held back is blurred and lighter (filter blur 3-6 px)."
+ ],
+ "motion": [
+  "Only joints rotate; bodies glide in straight lines.",
+  "Distance = blur and size: step a puppet back to make it a memory or a threat."
+ ],
+ "signature": [
+  "silhouettes with rods",
+  "lamp-lit cloth",
+  "patterned cut-outs in the leather"
+ ],
+ "elements": [
+  "cloth and frame (background)",
+  "one el per puppet (use a .rppet puppet with states for walk/raise)",
+  "title el"
+ ],
+ "kit": [
+  "noise1",
+  "glow",
+  "rotY"
+ ],
+ "avoid": [
+  "colour on the puppets",
+  "facial detail beyond a profile"
+ ],
+ "check": [
+  "silhouettes stay readable as profiles",
+  "rods never cross the faces"
+ ],
+ "scene_ideas": [
+  "a legend in four scenes",
+  "a historical event retold"
+ ],
+ "sound": "frame drum, low flute, cloth rustle",
+ "fonts": [],
+ "canvas": {
+  "bg": "#20140c"
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "_name": "Gilt Manuscript",
+ "family": "art-ancient",
+ "_about": "A medieval illuminated manuscript page: parchment, burnished gold leaf with a diamond tooling and a light sweep, a big decorated initial, vine borders with tiny creatures, flat-coloured figures.",
+ "best_for": "stories told as chapters, legends, rules and lists, slow storytelling",
+ "palette": {
+  "parchment": "#ecdfc2",
+  "gold_lo": "#9c6a1a",
+  "gold": "#d9a63a",
+  "gold_hi": "#f8de86",
+  "ultramarine": "#2a4aa8",
+  "vermilion": "#c8372b",
+  "green": "#3f7a4a",
+  "ink": "#2a1d14"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "on twos for figures; the gold sweep is smooth",
+ "technique": [
+  "Gold leaf: base gold with fine horizontal burnish lines (high y frequency), a diamond lattice tooled in (dark line + 1 px offset light line), faint square seams where leaves meet.",
+  "Light sweep: a diagonal bright band moving at constant speed across ALL gold (mask the sweep to gold areas), with four-point sparkles where it passes.",
+  "Text as a framed column, a large initial in red and blue with gold; vines with leaves curling into the margins.",
+  "Figures: flat colours, dark outlines, small and stylised; a snail or a mouse in the margin for life."
+ ],
+ "motion": [
+  "Vines sway, leaves turn, a margin creature runs; the sweep crosses the gold every few seconds."
+ ],
+ "signature": [
+  "burnished, tooled gold",
+  "the light sweep",
+  "the decorated initial"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "paper",
+  "glow",
+  "noise1",
+  "step"
+ ],
+ "avoid": [
+  "perspective space",
+  "photographic shading"
+ ],
+ "check": [
+  "gold reads as metal (the sweep, the burnish)",
+  "the text block stays readable"
+ ],
+ "scene_ideas": [
+  "a chapter opening",
+  "a list of rules as an illuminated page"
+ ],
+ "sound": "plainchant pad, quill scratches",
+ "fonts": [],
+ "canvas": {
+  "bg": "#ecdfc2"
+ }
+}

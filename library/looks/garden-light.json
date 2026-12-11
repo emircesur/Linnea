@@ -1,0 +1,61 @@
+{
+ "_name": "Garden Light",
+ "family": "art-masters",
+ "_about": "Plein-air impressionism: visible dabs of broken colour catching the light of a moment, pastel pinks and lilacs, shadows that are coloured, edges dissolving.",
+ "best_for": "moods, moments, travel, nature, lifestyle",
+ "palette": {
+  "lilac": "#d8bede",
+  "pink": "#f0c8cc",
+  "rose": "#f2c4d4",
+  "cream": "#f2e6ee",
+  "leaf": "#7aa070",
+  "sky": "#a8c4e0"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "the paint boils at 8 fps; motion slow",
+ "technique": [
+  "Paint a flat underpainting, then cover it with short dabs (LK.brush) whose colours are picked from the underpainting with hue variation; two passes, broad then small.",
+  "Shadows are blue-violet, lights warm; no black.",
+  "Characters and props as separate layers so big strokes don't shred them."
+ ],
+ "motion": [
+  "Whole picture boils on threes (seed by LK.boil(t, 8)) but only lightly; leaves and water shimmer."
+ ],
+ "signature": [
+  "broken-colour dabs",
+  "coloured shadows",
+  "dissolving edges"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "boil",
+  "step",
+  "noise2"
+ ],
+ "avoid": [
+  "black",
+  "outlines",
+  "re-washing the whole screen every few frames (it flickers)"
+ ],
+ "check": [
+  "the boil is gentle",
+  "objects keep their shapes"
+ ],
+ "scene_ideas": [
+  "a summer afternoon",
+  "a cafe at dawn"
+ ],
+ "sound": "piano, birdsong",
+ "fonts": [],
+ "canvas": {
+  "bg": "#d8bede"
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "_name": "Gilded Fan",
+ "family": "print",
+ "_about": "Art deco: gold on black and deep emerald, strict mirror symmetry, stepped arches, sunburst fans and frozen-fountain curves.",
+ "best_for": "luxury, premium launches, celebrations, invitations, the 'golden age' of anything",
+ "palette": {
+  "black": "#0a0d12",
+  "emerald": "#0d3a3a",
+  "ivory": "#efe6cc",
+  "gold": "#d7ae57"
+ },
+ "type": {
+  "display": "Oswald 500, tall, widely letter-spaced in gold",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "smooth, elegant, ease.inOut; nothing bounces",
+ "technique": [
+  "Design on the vertical centre axis; draw one half and mirror it (scale(-1, 1)).",
+  "Gold lines 2-4 px, with stepped arches (rectangles stacked and narrowing), sunburst rays from a point, and concentric fans.",
+  "Fill large areas with emerald or black, edges framed by double gold lines.",
+  "A subtle gold gradient (light top, darker bottom) on solid gold shapes."
+ ],
+ "motion": [
+  "Lines draw on symmetrically from the axis outward.",
+  "Sunbursts rotate or extend their rays; reveals are curtain-like (from the centre out)."
+ ],
+ "signature": [
+  "mirror symmetry",
+  "sunburst fans",
+  "gold hairlines on black"
+ ],
+ "elements": [
+  "background",
+  "frame ('frame')",
+  "sunburst ('sunburst')",
+  "title el",
+  "one el per ornament group"
+ ],
+ "kit": [
+  "drawOn",
+  "linePts",
+  "ease.inOut"
+ ],
+ "avoid": [
+  "asymmetry",
+  "bright colours other than gold"
+ ],
+ "check": [
+  "the axis is exact",
+  "gold reads as gold (gradient, not flat yellow)"
+ ],
+ "scene_ideas": [
+  "a gala invitation",
+  "a luxury product reveal"
+ ],
+ "sound": "brass swells, a jazz-age bed",
+ "fonts": [
+  "Oswald-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#0a0d12"
+ }
+}

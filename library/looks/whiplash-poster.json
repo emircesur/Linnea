@@ -1,0 +1,61 @@
+{
+ "_name": "Whiplash Poster",
+ "family": "art-modern",
+ "_about": "Art nouveau poster: a figure framed by a halo disc, whiplash curves with swelling line weight, flowing hair ending in spirals, flowers, a decorative banner, muted greens, peaches and gold.",
+ "best_for": "beauty, products, events, elegant brands",
+ "palette": {
+  "green": "#b9cba0",
+  "sage": "#8fac80",
+  "peach": "#ecc9a2",
+  "gold": "#c9a24a",
+  "brown": "#4e3320",
+  "cream": "#f6eedb",
+  "rose": "#d48e8c"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, flowing",
+ "technique": [
+  "Lines are ribbons with swelling width (thin at both ends, thick in the middle), ending in spirals; all contours in dark brown.",
+  "A halo disc with concentric ornament behind the figure; a banner with the title.",
+  "Hair: a solid mass plus thin S-curl strands, never thick sausages.",
+  "Muted flat colours, a soft vertical gradient ground."
+ ],
+ "motion": [
+  "Curves grow and unfurl; hair and flowers sway; the halo turns slowly."
+ ],
+ "signature": [
+  "swelling whiplash lines",
+  "the halo disc",
+  "spiral ends"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "smoothPoly",
+  "partial",
+  "paper"
+ ],
+ "avoid": [
+  "even line weight",
+  "saturated colours"
+ ],
+ "check": [
+  "lines swell and taper",
+  "no line crosses a body part in front of it"
+ ],
+ "scene_ideas": [
+  "a perfume or tea launch",
+  "an event poster"
+ ],
+ "sound": "harp, waltz",
+ "fonts": [],
+ "canvas": {
+  "bg": "#b9cba0"
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "_name": "Inked Cel",
+ "family": "hand-drawn",
+ "_about": "Classic cel animation: black-inked, flat-painted characters and props over a static painted gouache background, with the ink lines boiling on twos.",
+ "best_for": "character stories, sketches with dialogue, retro TV feeling",
+ "palette": {
+  "bg_teal": "#5f9c97",
+  "wall": "#f3d796",
+  "window": "#a5d3d6",
+  "curtain": "#c8574a",
+  "floor": "#a9713f",
+  "ink": "#14121a",
+  "red": "#d8342b",
+  "orange": "#e8743c",
+  "gold": "#ffc83c"
+ },
+ "type": {
+  "display": "Montserrat 900, cream with a thick ink outline, slightly bouncy baseline",
+  "case": "Title Case for cards"
+ },
+ "frame_rate": "on twos (12 fps) for everything that moves; background is static",
+ "technique": [
+  "Paint the background once in flat gouache colours with soft edges (no outlines), slightly desaturated.",
+  "Characters and props: flat fills + one darker shadow shape (hard edge), then 5-6 px ink outlines with round joins.",
+  "Boil only the ink: redraw outlines with LK.wobble seeded by LK.boil(t, 12, 3), amp 1-1.5.",
+  "Add a highlight shape (a small lighter flat shape) on round things."
+ ],
+ "motion": [
+  "Squash and stretch on landings; anticipation before big moves.",
+  "Hold key poses 0.3-0.5 s; move between them on twos."
+ ],
+ "signature": [
+  "ink boil over flat cel paint",
+  "painted background with no lines",
+  "squash and stretch"
+ ],
+ "elements": [
+  "painted background (one el per big set piece, or background)",
+  "one el per character/prop",
+  "dialogue/title card els"
+ ],
+ "kit": [
+  "wobble",
+  "boil",
+  "step",
+  "ease.back"
+ ],
+ "avoid": [
+  "gradients on characters",
+  "outlines on the background"
+ ],
+ "check": [
+  "characters read clearly against the background",
+  "only the ink boils, fills stay still"
+ ],
+ "scene_ideas": [
+  "a two-character gag",
+  "a mascot explaining a feature"
+ ],
+ "sound": "cartoon foley (boing, slide whistle sparingly), upright bass and brushes",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#5f9c97"
+ }
+}

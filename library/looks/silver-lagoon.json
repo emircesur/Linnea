@@ -1,0 +1,61 @@
+{
+ "_name": "Silver Lagoon",
+ "family": "art-masters",
+ "_about": "Airy view painting: a low horizon under a huge silver-grey sky, buildings and boats with loose broken edges, tiny figures as a dark mark with a fleck of white or red, flickering highlights.",
+ "best_for": "places, travel, atmosphere, reflective city stories",
+ "palette": {
+  "sky": "#c8ccc4",
+  "sky_warm": "#e2d8c0",
+  "water": "#8a9a94",
+  "stone": "#c8b89a",
+  "dark": "#3a3a34",
+  "fleck_red": "#b03a2a",
+  "white": "#f4f0e6"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth; water and clouds drift",
+ "technique": [
+  "Low horizon, two thirds sky; clouds wide, warm lights and cool shadows.",
+  "Each material gets its own stroke direction: sky broad, water long horizontals, buildings short verticals (LK.brush with angleAt per region).",
+  "Edges are loose and broken but the structure stays readable.",
+  "People: dark tiny silhouettes with one dab of white or red; flickering white dots on water and architecture."
+ ],
+ "motion": [
+  "Clouds drift, water shimmers by shifting rows, a boat glides; flickers sparkle."
+ ],
+ "signature": [
+  "huge silver sky",
+  "tiny figures with a fleck of colour",
+  "broken loose edges"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "noise1",
+  "fbm"
+ ],
+ "avoid": [
+  "crisp measured architecture",
+  "full-screen noise that reshuffles each frame"
+ ],
+ "check": [
+  "textures are tied to objects, not the screen",
+  "structures remain readable"
+ ],
+ "scene_ideas": [
+  "a morning in an old harbour",
+  "a city's quiet hour"
+ ],
+ "sound": "water lapping, distant bells",
+ "fonts": [],
+ "canvas": {
+  "bg": "#c8ccc4"
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "_name": "Black Proof",
+ "family": "video-grammar",
+ "_about": "A maths-visualisation grammar: pure black ground, saturated thin lines in 3-4 meaning colours, one subject centred, objects that transform into the next object instead of cutting.",
+ "best_for": "maths, machine learning, physics, any concept built step by step",
+ "palette": {
+  "bg": "#000000",
+  "blue": "#58c4dd",
+  "red": "#fc6255",
+  "yellow": "#ffff00",
+  "green": "#83c167",
+  "white": "#ece6e2"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles and formulas, fixed in the top eighth",
+  "labels": "same serif, small",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth 30-60 fps; holds are truly still",
+ "technique": [
+  "Pure black, no glow, no gradients; brightness comes from saturated thin lines (2-4 px).",
+  "One colour = one concept, kept through the whole film; the formula's symbols share the colours of the objects they name.",
+  "Transform, don't cut: the last frame of one shot is the first of the next; morph shapes into new shapes (interpolate point lists of equal length, LK.resample both).",
+  "Titles and questions are written above before the action starts (ask, then show)."
+ ],
+ "motion": [
+  "Default easing is smoothstep-5 (6t^5-15t^4+10t^3), 1-3 s per animation, then a 1 s still hold.",
+  "Staggered reveals ('lagged'): item i occupies [i*r, i*r+1] of the time.",
+  "Zoom through an object exponentially (LK.logZoom) to enter a new scene."
+ ],
+ "signature": [
+  "black ground with meaning colours",
+  "morphing continuity",
+  "still holds"
+ ],
+ "elements": [
+  "formula and object",
+  "morph targets",
+  "title"
+ ],
+ "kit": [
+  "resample",
+  "partial",
+  "ease",
+  "logZoom",
+  "typed"
+ ],
+ "avoid": [
+  "adding bloom or a deep blue gradient (that becomes a tech slideshow)",
+  "linear or fast motion",
+  "more than 3-4 meaning colours"
+ ],
+ "check": [
+  "every motion matches a verb in the narration",
+  "colours mean the same thing throughout"
+ ],
+ "scene_ideas": [
+  "how a neural network sees a digit",
+  "why a formula works"
+ ],
+ "sound": "no music or a quiet piano; the voice leads",
+ "fonts": [],
+ "canvas": {
+  "bg": "#000000"
+ }
+}

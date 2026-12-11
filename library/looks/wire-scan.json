@@ -1,0 +1,66 @@
+{
+ "_name": "Wire Scan",
+ "family": "screen-science",
+ "_about": "A sci-fi instrument panel: objects built as glowing cyan wireframes (rings and meridians that spin), amber readouts, corner brackets, scanning lines and data traces.",
+ "best_for": "tech reviews, futures, analysis of an object, 'scanning' reveals",
+ "palette": {
+  "bg": "#04090d",
+  "cyan": "#49e8ff",
+  "dim": "#1b89a6",
+  "amber": "#ffb03a",
+  "grid": "#0d2a33"
+ },
+ "type": {
+  "display": "JetBrains Mono 500, cyan, uppercase, letter-spaced",
+  "numbers": "amber, tabular, rolling",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "smooth 30 fps with a subtle global flicker",
+ "technique": [
+  "Build objects with LK.lathe-like rings: compute rings (circles at heights) and meridians (lines from bottom to top) and project them (LK.camera); rings stay, meridians rotate.",
+  "Draw lines 1.5-2 px in cyan with LK.glow; hidden-side lines dimmer.",
+  "Panel: corner brackets, a faint grid, scanning horizontal line, small amber readouts that count (prefix/suffix).",
+  "Instability: every so often a 1-frame horizontal offset glitch (seeded by frame number)."
+ ],
+ "motion": [
+  "The object rotates slowly; target boxes lock onto parts with a quick shrink.",
+  "Readouts roll in digit by digit."
+ ],
+ "signature": [
+  "glowing wireframe",
+  "amber readouts",
+  "corner brackets"
+ ],
+ "elements": [
+  "panel and grid (background)",
+  "one el per wireframe object",
+  "one el per readout",
+  "bracket els"
+ ],
+ "kit": [
+  "camera",
+  "rotY",
+  "glow",
+  "scanlines",
+  "hash"
+ ],
+ "avoid": [
+  "filled solids",
+  "warm colours other than amber"
+ ],
+ "check": [
+  "lines glow but stay crisp",
+  "numbers are real or labelled illustrative"
+ ],
+ "scene_ideas": [
+  "a phone, analysed",
+  "how a jet engine breathes"
+ ],
+ "sound": "data chirps, servo whirrs, a dark synth bed",
+ "fonts": [
+  "JetBrainsMono-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#04090d"
+ }
+}

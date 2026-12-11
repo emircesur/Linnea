@@ -1,0 +1,69 @@
+{
+ "_name": "Toybox 3D",
+ "family": "dimensional",
+ "_about": "A 3D cartoon 'what if' short: simple cartoon people with big faces, props in a bright blue studio sky, slow-motion impacts, a red force ripple, quick cuts and 1-3 word captions.",
+ "best_for": "'could X stop Y' and 'what if' science shorts, physics, history myths",
+ "palette": {
+  "sky_top": "#3f8fe0",
+  "sky_bottom": "#bfe3ff",
+  "skin": "#f2c29b",
+  "steel": "#9aa6b2",
+  "wood": "#a8683a",
+  "ripple": "#ff2a2a",
+  "spark": "#ffd36b"
+ },
+ "type": {
+  "display": "Montserrat 900 white, bold, 1-3 words, lower third",
+  "case": "lowercase or Sentence case"
+ },
+ "frame_rate": "smooth; slow motion on impacts",
+ "technique": [
+  "Build people and props from LK.box and LK.lathe parts (head sphere-ish lathe, body capsule, limbs boxes), rendered with LK.render3d and a soft light; or use 2D puppets with shading if 3D is overkill.",
+  "Impacts: time slows (map t through a slow-mo curve), sparks (glowing dots flying out), a short camera shake, bloom on hot things.",
+  "Force ripple: red concentric rings spreading over the hit surface (alpha falls with radius).",
+  "Sky: bright blue gradient; soft contact shadows under everything."
+ ],
+ "motion": [
+  "A cut every 2-4 s on caption beats; one dip to black on the 'But' turn.",
+  "Ride behind a projectile to keep it in a narrow 9:16 frame.",
+  "Script: hook question, common belief, 'But' twist, building examples, the mechanism, payoff."
+ ],
+ "signature": [
+  "slow-motion impacts",
+  "red force ripple",
+  "blue studio sky"
+ ],
+ "elements": [
+  "sky (background)",
+  "one el per character/prop",
+  "ripple el",
+  "captions group"
+ ],
+ "kit": [
+  "camera",
+  "box",
+  "lathe",
+  "render3d",
+  "glow",
+  "noise1"
+ ],
+ "avoid": [
+  "copying any channel's characters or shots",
+  "gore"
+ ],
+ "check": [
+  "faces and props stay out of the caption band",
+  "facts in the script are checked"
+ ],
+ "scene_ideas": [
+  "could armour stop a bullet",
+  "what if you fell into a black hole"
+ ],
+ "sound": "impact hits, whooshes, a low cinematic swell",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#3f8fe0"
+ }
+}

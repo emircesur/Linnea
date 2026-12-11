@@ -1,0 +1,66 @@
+{
+ "_name": "Ochre Cave",
+ "family": "art-ancient",
+ "_about": "Prehistoric rock painting: figures in red and yellow ochre and charcoal soaked into a lumpy limestone wall, negative hand stencils, firelight breathing over it all.",
+ "best_for": "origins, deep history, 'the first time humans…', primal stories",
+ "palette": {
+  "wall": "#ce925a",
+  "wall_dark": "#6e4426",
+  "wall_red": "#b6643a",
+  "charcoal": "#21150d",
+  "red_ochre": "#9c3520",
+  "yellow_ochre": "#cf8f2c",
+  "chalk": "#f0dfbf",
+  "ember": "#ffe082"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "figures on held poses swapping every 7 frames; firelight smooth",
+ "technique": [
+  "Wall: a relief height field from LK.fbm (low frequency strong, mid frequency weak, or it reads as camouflage), shaded from the top-left, painted once into an LK.buffer and reused.",
+  "Every figure: a sparse charcoal 'fuzz' stroke, then a solid charcoal line, then a flat ochre fill; then the wall's texture laid over the paint (source-atop) so pigment sits IN the rock.",
+  "Negative hand prints: a sprayed cloud of dots with a hand shape cut out (destination-out), pale chalk inside.",
+  "Firelight: a radial glow drifting with LK.noise1, composited with 'overlay' (not 'lighter', which washes ochre to pink); embers rising and flickering."
+ ],
+ "motion": [
+  "Animals and people swap between two drawn poses every few frames, bobbing a few px; the camera barely moves.",
+  "Paint does not move like vector art: legs stay charcoal lines, bodies are silhouettes with a darker wash along the back."
+ ],
+ "signature": [
+  "pigment that eats into the rock",
+  "negative hand stencils",
+  "firelight that breathes"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "fbm",
+  "buffer",
+  "wobble",
+  "glow",
+  "noise1",
+  "step"
+ ],
+ "avoid": [
+  "smooth vector curves (downsample outlines to 12-16 points and wobble them)",
+  "multiply-blending paint (chalk white disappears)"
+ ],
+ "check": [
+  "the wall reads as rock, not sand or camouflage",
+  "figures keep their ochre saturation under the firelight"
+ ],
+ "scene_ideas": [
+  "how fire changed us",
+  "the first artists"
+ ],
+ "sound": "crackling fire, low drum, cave reverb",
+ "fonts": [],
+ "canvas": {
+  "bg": "#ce925a"
+ }
+}

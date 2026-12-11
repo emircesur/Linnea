@@ -1,0 +1,63 @@
+{
+ "_name": "Screen Pull",
+ "family": "print",
+ "_about": "A silkscreen gig poster: opaque flat inks pulled one screen at a time, slightly misregistered, with a dark shadow ink overprinted last.",
+ "best_for": "events, launches, bold statements, music",
+ "palette": {
+  "paper": "#f3e6c7",
+  "gold": "#f3a61f",
+  "red": "#e4432a",
+  "teal": "#0b6e72",
+  "navy": "#172a53"
+ },
+ "type": {
+  "display": "Oswald 700 or Fira Sans Extra Condensed 800, huge, tight",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "inks arrive one screen at a time, each on a beat",
+ "technique": [
+  "Separate the picture into 3-4 inks. Paint each ink layer as flat shapes in its own el.",
+  "Misregister each ink by 2-6 px in a different direction; let paper show in the gaps.",
+  "Texture: speckle and slightly lighter ink where the squeegee ran thin (noise mask), halftone dots for tones (LK.halftone).",
+  "The shadow ink (navy) goes last over everything with 'multiply'."
+ ],
+ "motion": [
+  "The poster builds by pulls: each ink wipes in left-to-right in 0.25 s (a squeegee), on the music's beats.",
+  "After it's built, small loops (a halftone that breathes) keep it alive."
+ ],
+ "signature": [
+  "flat inks pulled in order",
+  "misregistration",
+  "overprinted shadow ink"
+ ],
+ "elements": [
+  "paper (background)",
+  "one el per ink layer, or per object per ink",
+  "big title el"
+ ],
+ "kit": [
+  "halftone",
+  "noise2",
+  "ease.out"
+ ],
+ "avoid": [
+  "gradients",
+  "more than four inks"
+ ],
+ "check": [
+  "every ink has a visible offset",
+  "the title reads first"
+ ],
+ "scene_ideas": [
+  "a festival lineup",
+  "a product launch poster"
+ ],
+ "sound": "squeegee swipes on beats, a driving drum loop",
+ "fonts": [
+  "Oswald-Bold.ttf",
+  "fsec-800.ttf"
+ ],
+ "canvas": {
+  "bg": "#f3e6c7"
+ }
+}

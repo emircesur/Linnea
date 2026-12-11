@@ -1,0 +1,69 @@
+{
+ "_name": "Cut and Hold",
+ "family": "video-grammar",
+ "_about": "A storytime animation grammar: simple characters with thick outlines in plain rooms, quick cuts then still holds, reaction close-ups in silence, wide shots for comic smallness, smash cuts to faces.",
+ "best_for": "personal stories, funny anecdotes, relatable life moments",
+ "palette": {
+  "wall": "#dce9ec",
+  "desk": "#e2c29b",
+  "floor": "#e8dcc8",
+  "skin": "#ffe2cc",
+  "line": "#1b1b1f",
+  "mouth": "#f07b7b",
+  "bg_line": "#9aa0a8"
+ },
+ "type": {
+  "display": "Montserrat 900 only for words that must be seen (a number on a screen, a sign)",
+  "case": "as written in the world",
+  "captions": "no burned-in subtitles unless asked"
+ },
+ "frame_rate": "fast changes (about 0.1 s) then real stills",
+ "technique": [
+  "Medium shot by default (head 25-35% of the frame height), the character to one side, what they talk about on the other.",
+  "Backgrounds say only where: 3-5 big flat blocks, lighter, lower contrast and thinner lines (3 px grey) than the characters (8 px black).",
+  "Reaction close-ups: the face fills the frame on a flat colour with a vignette.",
+  "Over-the-shoulder shots show what the character sees."
+ ],
+ "motion": [
+  "Pose changes snap in about 0.1 s, then hold 0.4-0.7 s; only breathing and blinks move during holds.",
+  "One sentence = one shot; cut between sentences in the breath, captions and cuts change on the same frame.",
+  "After an absurd line, leave 0.8-1.5 s of silence on the face; hold at least 0.9 s after the punchline; smash cut: the new shot lands at 1.22x and springs to 1 with a short white flash."
+ ],
+ "signature": [
+  "fast cut then hold",
+  "silent reaction close-ups",
+  "wide shot for comic smallness"
+ ],
+ "elements": [
+  "background blocks",
+  "character puppet (talks and blinks)",
+  "reaction close-up",
+  "on-screen words"
+ ],
+ "kit": [
+  "step",
+  "spring",
+  "land",
+  "vignette"
+ ],
+ "avoid": [
+  "animating everything all the time (too soft, too slow)",
+  "backgrounds as busy as the characters",
+  "no silence for reactions"
+ ],
+ "check": [
+  "cuts land between sentences",
+  "the punchline has a hold after it"
+ ],
+ "scene_ideas": [
+  "the time I broke the build",
+  "my first day at a new job"
+ ],
+ "sound": "room tone, crickets for silences, a low thud on smash cuts",
+ "fonts": [
+  "Montserrat-Black.ttf"
+ ],
+ "canvas": {
+  "bg": "#dce9ec"
+ }
+}

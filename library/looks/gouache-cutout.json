@@ -1,0 +1,60 @@
+{
+ "_name": "Gouache Cutout",
+ "family": "art-modern",
+ "_about": "Painted-paper cut-outs: shapes cut freehand from sheets painted with gouache (cobalt, green, red, yellow), seaweed and star forms, bold collage on white or colour.",
+ "best_for": "joy, creativity, music, simple bold explainers",
+ "palette": {
+  "white": "#fbf8f0",
+  "cobalt": "#1d4fb8",
+  "sky": "#4f95dc",
+  "green": "#1f9a5a",
+  "red": "#d8382a",
+  "yellow": "#f2c230",
+  "black": "#1a1a1a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "on twos; shapes dance",
+ "technique": [
+  "Shapes have scissor-cut edges: slightly irregular, curvy, organic (wobble with low amp, fixed seed).",
+  "Fill each shape with a gouache texture (flat colour plus faint brush streaks).",
+  "Compose like collage on a white or flat colour ground; leaves, stars, figures in motion."
+ ],
+ "motion": [
+  "Shapes swap and dance on twos; a figure falls or flies across."
+ ],
+ "signature": [
+  "freehand cut edges",
+  "gouache colour",
+  "organic shapes"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "wobble",
+  "step",
+  "paper"
+ ],
+ "avoid": [
+  "outlines",
+  "geometric precision"
+ ],
+ "check": [
+  "edges look cut, not drawn",
+  "colours stay flat"
+ ],
+ "scene_ideas": [
+  "the joy of making",
+  "jazz in shapes"
+ ],
+ "sound": "jazz trumpet, upright bass",
+ "fonts": [],
+ "canvas": {
+  "bg": "#fbf8f0"
+ }
+}
