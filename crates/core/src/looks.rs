@@ -284,6 +284,13 @@ pub const TOOLS: &[Tool] = &[
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_reel_assistant_cannot_reach_looks() {
+        for t in super::TOOLS {
+            assert!(!crate::tools::reel_tool(t), "{} must stay out of the reel assistant", t.name);
+        }
+    }
+
     use super::*;
 
     #[test]
