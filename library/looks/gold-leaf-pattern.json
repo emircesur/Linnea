@@ -1,0 +1,59 @@
+{
+ "_name": "Gold Leaf Pattern",
+ "family": "art-masters",
+ "_about": "Golden-period decoration: figures dissolving into flat gold fields full of spirals, eyes, squares and circles; only faces and hands painted naturally; ornament as emotion.",
+ "best_for": "love, luxury, celebration, intimate stories",
+ "palette": {
+  "gold": "#d4a83a",
+  "gold_dark": "#9a7420",
+  "skin": "#f0cfb8",
+  "skin_shadow": "#d8a88c",
+  "black": "#1a1410",
+  "red": "#b83a2a",
+  "green": "#4a7a4a"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow; patterns glint",
+ "technique": [
+  "Bodies are flat gold fields carrying patterns (spirals, rectangles, eyes, circles) clipped to the shapes; faces and hands are soft naturalistic paint.",
+  "Gold with a glint sweep and subtle leaf texture.",
+  "Backgrounds: dense flowers or more gold."
+ ],
+ "motion": [
+  "Patterns slowly rotate or shimmer; a glint passes over the gold."
+ ],
+ "signature": [
+  "gold pattern fields",
+  "naturalistic faces amid flat ornament"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "glow",
+  "noise1",
+  "paper"
+ ],
+ "avoid": [
+  "ornament on faces",
+  "dull flat yellow instead of gold"
+ ],
+ "check": [
+  "faces read clearly",
+  "patterns stay inside their fields"
+ ],
+ "scene_ideas": [
+  "an anniversary",
+  "a precious moment"
+ ],
+ "sound": "harp, soft strings",
+ "fonts": [],
+ "canvas": {
+  "bg": "#d4a83a"
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "_name": "Reportage Reel",
+ "family": "cinema",
+ "_about": "A wartime-era newsreel: scratched high-contrast reportage, fast punch-ins, slammed headlines and a spinning newspaper, a confident announcer pace.",
+ "best_for": "news-style takes, 'breaking' reveals, history, dramatic announcements",
+ "palette": {
+  "black": "#080808",
+  "grey": "#7a7a7a",
+  "white": "#f2f0ea",
+  "paper": "#e8e1cf",
+  "headline": "#111111"
+ },
+ "type": {
+  "display": "Oswald 700 or Fira Sans Extra Condensed 800, uppercase, slammed in (scale 2 -> 1 in 3 frames)",
+  "case": "UPPERCASE headlines"
+ },
+ "frame_rate": "24 fps feel with heavy damage",
+ "technique": [
+  "High-contrast greyscale scene, LK.weave, LK.filmDamage({fps: 24, scratches: 4, dust: 24}), LK.grain at 0.12.",
+  "Punch-ins: a sudden scale-up of the frame (1.0 -> 1.25) on a beat.",
+  "Spinning newspaper: a paper card rotating and scaling up from centre to full frame, landing on a headline.",
+  "Headline slams with a 2-frame white flash."
+ ],
+ "motion": [
+  "Cuts every 1.5-2.5 s, on the narration's beats.",
+  "A map with an arrow drawing across it is a classic insert."
+ ],
+ "signature": [
+  "spinning newspaper",
+  "slammed headlines",
+  "punch-ins with damage"
+ ],
+ "elements": [
+  "scene (background)",
+  "newspaper el",
+  "headline els",
+  "map/arrow els"
+ ],
+ "kit": [
+  "filmDamage",
+  "weave",
+  "grain",
+  "ease.out",
+  "drawOn"
+ ],
+ "avoid": [
+  "colour",
+  "soft fades"
+ ],
+ "check": [
+  "headlines readable at phone size",
+  "damage never hides the headline"
+ ],
+ "scene_ideas": [
+  "the day a product changed everything",
+  "a historic first"
+ ],
+ "sound": "brass fanfare sting, announcer-style voice, projector rattle",
+ "fonts": [
+  "Oswald-Bold.ttf",
+  "fsec-800.ttf"
+ ],
+ "canvas": {
+  "bg": "#080808"
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "_name": "Slate Chalk",
+ "family": "hand-drawn",
+ "_about": "Coloured chalk on a dark green slate, half-wiped smears behind, chalk dust hanging off every line, a wooden ledge with sticks at the bottom.",
+ "best_for": "lessons, formulas, school-style explainers, 'the teacher explains' moments",
+ "palette": {
+  "slate": "#1b2925",
+  "smear": "#dfe8e0",
+  "chalk_white": "#f6f2e6",
+  "orange": "#ef8a58",
+  "yellow": "#f4c04e",
+  "blue": "#7cc6e2",
+  "pink": "#f2a7b8",
+  "wood": "#6b4324"
+ },
+ "type": {
+  "display": "Caveat 700 in chalk white",
+  "numbers": "Caveat, drawn on",
+  "case": "as a teacher writes: sentence case, underlines for the key word"
+ },
+ "frame_rate": "smooth draw-on; dust and texture on twos",
+ "technique": [
+  "Background: the slate colour, then 3-5 very wide low-opacity eraser smears (stroke width 100-140, alpha 0.05-0.08).",
+  "Chalk line: draw the stroke, then erase it with a dotted pattern (destination-out dots from LK.hash) so the line breaks up like chalk on grain.",
+  "Dust: tiny dots scattered off each finished stroke, seeded by stroke index, drifting down a few px over 1 s.",
+  "A ledge with three chalk sticks and an eraser at the bottom edge sells the board instantly."
+ ],
+ "motion": [
+  "Strokes draw on with LK.drawOn; no pen is shown (the hand is off frame), or a chalk stick puppet if the film needs a presenter feel.",
+  "A wipe between topics: the eraser puppet crosses the board and leaves a smear."
+ ],
+ "signature": [
+  "grainy broken chalk lines",
+  "eraser smears",
+  "the ledge"
+ ],
+ "elements": [
+  "slate and smears (background)",
+  "ledge ('ledge')",
+  "one el per diagram or formula",
+  "eraser puppet ('eraser')"
+ ],
+ "kit": [
+  "drawOn",
+  "hash",
+  "rng",
+  "step",
+  "fitText"
+ ],
+ "avoid": [
+  "clean vector lines",
+  "bright saturated fills"
+ ],
+ "check": [
+  "chalk lines read as broken grain, not dashes",
+  "text stays inside the board"
+ ],
+ "scene_ideas": [
+  "a formula derived on the board",
+  "a map of an idea with arrows"
+ ],
+ "sound": "chalk taps and scratches on each stroke, a quiet classroom room tone",
+ "fonts": [
+  "Caveat-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#1b2925"
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "_name": "Primary Grid",
+ "family": "art-modern",
+ "_about": "Modernist school poster: primary red, yellow and blue on off-white, black bars, circles, squares and triangles, bold sans type set sideways, figures built from geometry.",
+ "best_for": "design, education, architecture, clear structured explainers",
+ "palette": {
+  "paper": "#ebe3cf",
+  "red": "#d3262b",
+  "black": "#161514",
+  "blue": "#2a58b4",
+  "yellow": "#efc12f",
+  "grey": "#c6c3bb"
+ },
+ "type": {
+  "display": "Montserrat 800, huge, sometimes rotated 90 degrees",
+  "labels": "Montserrat 600 small caps",
+  "case": "lowercase or UPPERCASE, consistently"
+ },
+ "frame_rate": "snappy and exact",
+ "technique": [
+  "Grid first: compute cells from the frame's inner width minus gaps (never hard-code a size that overflows).",
+  "Shapes: circles, squares, triangles, bars in primaries and black; no gradients.",
+  "Type: Montserrat 800 huge, sometimes rotated 90 degrees; small text in a column.",
+  "Characters built from geometry: a circle head, square torso, bar limbs."
+ ],
+ "motion": [
+  "Shapes slide in on the grid and lock; colours swap in cells on beats (never swap into black, it looks broken)."
+ ],
+ "signature": [
+  "primary colours with black bars",
+  "rotated big type",
+  "geometric figures"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "land",
+  "ease",
+  "pill"
+ ],
+ "avoid": [
+  "decoration",
+  "curves without purpose"
+ ],
+ "check": [
+  "everything aligns to the grid",
+  "nothing overflows the frame"
+ ],
+ "scene_ideas": [
+  "the principles of good design",
+  "a school's manifesto"
+ ],
+ "sound": "minimal electronic, clicks",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf",
+  "Montserrat-SemiBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#ebe3cf"
+ }
+}

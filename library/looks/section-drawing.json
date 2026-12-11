@@ -1,0 +1,67 @@
+{
+ "_name": "Section Drawing",
+ "family": "hand-drawn",
+ "_about": "A technical blueprint: white hairlines on deep blue with a fine grid, objects shown in orthographic section (cut open), live dimension lines that measure as they draw.",
+ "best_for": "how things are built, engineering, product anatomy, precise comparisons",
+ "palette": {
+  "blueprint": "#123f7f",
+  "line": "#eef6ff",
+  "grid": "#bcd8ff",
+  "grid_major": "#d6e7ff",
+  "highlight": "#ffd166"
+ },
+ "type": {
+  "display": "JetBrains Mono 500, uppercase, letter-spaced 0.08em",
+  "labels": "JetBrains Mono 400, small, with leader lines",
+  "numbers": "tabular, with units"
+ },
+ "frame_rate": "smooth, mechanical; draw-on at constant speed",
+ "technique": [
+  "Background: blue, a 30 px minor grid at 28% and a 150 px major grid at 34% opacity.",
+  "Draw outlines with 2-3 px white strokes; cut faces (the section) get 45-degree hatch (LK.hatch spacing 10, tone 0.25).",
+  "Dimension lines: two short ticks, an arrowed line drawn on, and the number counting up to its value as the line grows.",
+  "A title block in the bottom right corner (name, scale, date) sells it."
+ ],
+ "motion": [
+  "Everything draws on with LK.drawOn at a steady speed, outer contour first, section hatch second, dimensions last.",
+  "Camera moves are slow pans along the drawing; no rotation."
+ ],
+ "signature": [
+  "section hatching",
+  "dimension lines that count",
+  "the title block"
+ ],
+ "elements": [
+  "grid (background)",
+  "one el per part outline",
+  "one el per dimension ('dim-height')",
+  "title block ('title-block')"
+ ],
+ "kit": [
+  "drawOn",
+  "hatch",
+  "linePts",
+  "fitText"
+ ],
+ "avoid": [
+  "perspective",
+  "soft colours or gradients",
+  "invented numbers presented as real specs"
+ ],
+ "check": [
+  "dimension numbers match the drawn lengths' story",
+  "mono text never overlaps lines"
+ ],
+ "scene_ideas": [
+  "what is inside a common object",
+  "two designs compared at the same scale"
+ ],
+ "sound": "soft mechanical clicks per dimension, a low ambient drone",
+ "fonts": [
+  "JetBrainsMono-Medium.ttf",
+  "JetBrainsMono-Regular.ttf"
+ ],
+ "canvas": {
+  "bg": "#123f7f"
+ }
+}

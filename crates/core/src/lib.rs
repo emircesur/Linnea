@@ -16,6 +16,7 @@ pub mod jobs;
 pub mod langs;
 pub mod layers;
 pub mod llm;
+pub mod looks;
 pub mod manage;
 pub mod matte;
 pub mod mcp;

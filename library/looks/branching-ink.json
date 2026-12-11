@@ -1,0 +1,62 @@
+{
+ "_name": "Branching Ink",
+ "family": "quiet-minimal",
+ "_about": "Pure black, one white dot that grows into a hairline tree splitting in two at every step; the tips light up, a pulse ring and sparks, one quiet lowercase line.",
+ "best_for": "choices, habits, compounding, reflective self-improvement lines",
+ "palette": {
+  "bg": "#000000",
+  "line": "#ffffff",
+  "dim": "#5a5a5a"
+ },
+ "type": {
+  "display": "Inter 400, lowercase, small, one line ending with a full stop",
+  "case": "lowercase"
+ },
+ "frame_rate": "smooth and calm",
+ "technique": [
+  "Recursive binary tree: depth 6-10, each branch splits into two with angles and lengths from a seeded rng; draw each level after the previous (level i between t_i and t_i+1).",
+  "Hairlines 1-1.5 px white; the root dot solid white.",
+  "At the end, every tip lights up (a 2-3 px dot), a pulse ring expands from the root, sparks drift up from the crown.",
+  "Text: one line; it swaps to a second line when the tips land. `light` variant: black on white."
+ ],
+ "motion": [
+  "Each level takes about 0.25 s; total length follows the depth.",
+  "No camera moves; stillness is the point."
+ ],
+ "signature": [
+  "one dot becomes many",
+  "hairlines on pure black",
+  "one lowercase line"
+ ],
+ "elements": [
+  "background",
+  "tree el",
+  "tips/pulse el",
+  "text el"
+ ],
+ "kit": [
+  "rng",
+  "drawOn",
+  "ease.out",
+  "glow"
+ ],
+ "avoid": [
+  "emoji, bold, exclamation marks",
+  "colour"
+ ],
+ "check": [
+  "the tree stays inside the frame",
+  "text sits on one line"
+ ],
+ "scene_ideas": [
+  "one choice, then the next",
+  "small habits compound"
+ ],
+ "sound": "a single soft piano note per level, room tone",
+ "fonts": [
+  "Inter-Regular.ttf"
+ ],
+ "canvas": {
+  "bg": "#000000"
+ }
+}

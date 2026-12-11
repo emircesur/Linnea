@@ -1,0 +1,73 @@
+{
+ "_name": "Marker Board",
+ "family": "hand-drawn",
+ "_about": "A dry-wipe board where one dark marker draws the whole story stroke by stroke, then a few colour markers zigzag the fills in.",
+ "best_for": "explainers, step-by-step processes, 'here is how it works' over a voice",
+ "palette": {
+  "board": "#f6f5f0",
+  "ink": "#1b2230",
+  "fill_warm": "#c8643a",
+  "fill_deep": "#7a3d12",
+  "soft": "#7b8798",
+  "marker_cap": "#c23b2e"
+ },
+ "type": {
+  "display": "Caveat 700, handwriting, 0.9x line height",
+  "labels": "Caveat 400",
+  "case": "sentence case, short labels written on as they are drawn"
+ },
+ "frame_rate": "smooth 30 fps for the pen, but every stroke is a draw-on, never a fade",
+ "technique": [
+  "Keep every outline as a list of points (LK.ellipsePts, LK.linePts, or your own) and draw it with LK.drawOn(g, pts, k) where k runs 0..1 over the stroke's own seconds.",
+  "Plan a stroke order like a person would: big outline first, details next, fills last. Give each stroke a start and end second in one STROKES table so timing is editable in one place.",
+  "Fills are zigzag marker scribbles clipped to the shape (LK.scribble with width 14-18 and gap 22-28), in 2-3 colours at most.",
+  "Draw a marker (a capped pen, as a puppet) riding the tip returned by drawOn; it travels in a straight line between strokes and lifts off frame at the end."
+ ],
+ "motion": [
+  "Pen speed is constant per stroke; long strokes take longer, never a fixed 0.5 s each.",
+  "Between strokes the pen glides for 0.1-0.2 s; nothing else moves while it draws.",
+  "Text is written on with the pen too (draw letters as strokes, or reveal Caveat text with a left-to-right clip in sync with the pen)."
+ ],
+ "signature": [
+  "one visible marker drawing everything",
+  "black line first, colour scribbles second",
+  "a white board with nothing else on it"
+ ],
+ "elements": [
+  "board (background, may stay outside el)",
+  "one el per object outline group ('kettle-outline', 'cup-outline')",
+  "one el per fill ('cup-fill')",
+  "the marker puppet ('marker')",
+  "labels ('label-1'..)"
+ ],
+ "kit": [
+  "drawOn",
+  "scribble",
+  "ellipsePts",
+  "linePts",
+  "resample",
+  "partial"
+ ],
+ "avoid": [
+  "fading or popping shapes in",
+  "more than three fill colours",
+  "drawing two strokes at once"
+ ],
+ "check": [
+  "at a mid-stroke second the line ends exactly at the pen tip",
+  "fills stay inside their outlines",
+  "the last frame shows the whole drawing with the pen gone"
+ ],
+ "scene_ideas": [
+  "a process told as one drawing that grows",
+  "a before/after: draw, wipe half with an eraser, redraw"
+ ],
+ "sound": "marker squeak on long strokes (quiet), soft paper ambience, one light piano bed",
+ "fonts": [
+  "Caveat-Bold.ttf",
+  "Caveat-Regular.ttf"
+ ],
+ "canvas": {
+  "bg": "#f6f5f0"
+ }
+}

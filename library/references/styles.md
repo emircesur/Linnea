@@ -80,3 +80,9 @@ and render one existing example in the new style.
 | **Data Story** | a chart draws itself on cream paper with a red-blue pencil when a line carries a quantity, handwritten notes, a figure caption with its source; the speaker's face as shot between the pages | lines that carry a quantity, with a primary source for every number (a chart with no verified number shows none); ported from lemo-opuscar (MIT) | `recipes/data-story/SYSTEM.md` |
 | **Hologram HUD** | the thing the speaker talks about scanned into a glowing line wireframe, target boxes lock onto its parts, values roll in and dock as chips; cut against the face as shot, never over it | a talk about an object (a phone, a book, a list of habits) built as a wireframe model; ported from lemo-opuscar (MIT) | `recipes/hologram-hud/SYSTEM.md` |
 
+## Looks for films and designs (not reels)
+
+Films and designs written as code take a **look** instead of a style: 109 visual languages in fifteen families
+(hand-drawn, paper-craft, print, toon-vector, screen-science, dimensional, cinema, info, quiet-minimal,
+abstract, art-ancient, art-masters, art-modern, animation, video-grammar). Tools: `looks`, `look name=<id>`, `look_apply film=<id> look=<id>`, and `look=` on `hub_new_film` /
+`design_new`. The catalogue, the shared rules and the drawing kit are in `library/looks/README.md`.

@@ -1,0 +1,70 @@
+{
+ "_name": "Retro Polygon",
+ "family": "dimensional",
+ "_about": "Late-90s console 3D: chunky low-resolution pixels, wobbly vertices, dithered colour, flat warm lighting and small yellow captions with a thin black outline.",
+ "best_for": "strange true stories, history, animals, eerie or melancholic facts",
+ "palette": {
+  "sky": "#f2b37a",
+  "shadow": "#4b3a5a",
+  "warm": "#e8c38a",
+  "snow": "#f4f1ea",
+  "caption": "#ffe14d",
+  "caption_outline": "#000000"
+ },
+ "type": {
+  "display": "a small sans (Inter 700 at the low resolution) in yellow with a 1 px black outline",
+  "case": "lowercase, no full stops",
+  "position": "about two thirds down"
+ },
+ "frame_rate": "render at 1/3 resolution, smooth timing",
+ "technique": [
+  "Render the 3D (LK.camera + LK.render3d) into LK.pixel at 360x640 for a 1080x1920 film, then show it nearest-neighbour.",
+  "Snap projected vertices to whole low-res pixels (wobble) and dither colours (palette + dither 0.6).",
+  "Models: few boxes, cones and cylinders; textures painted at 16-64 px and nearest-sampled (draw them per face as flat colours if simpler).",
+  "Wide lens close to the subject; fog towards the sky colour."
+ ],
+ "motion": [
+  "Slow camera dollies; a big object passing close to camera hides a cut.",
+  "Snow or petals as low-res particles."
+ ],
+ "signature": [
+  "chunky pixels",
+  "vertex wobble",
+  "small yellow outlined captions"
+ ],
+ "elements": [
+  "the 3D scene (pixel buffer) el",
+  "one caption el per line"
+ ],
+ "kit": [
+  "pixel",
+  "camera",
+  "render3d",
+  "box",
+  "lathe",
+  "bayer"
+ ],
+ "avoid": [
+  "smooth high-res edges",
+  "glossy lighting"
+ ],
+ "check": [
+  "captions are crisp at the low resolution",
+  "the subject stays inside the safe area"
+ ],
+ "scene_ideas": [
+  "a loyal dog's story",
+  "an abandoned place"
+ ],
+ "sound": "lo-fi synth pads, station ambience",
+ "fonts": [
+  "Inter-Bold.ttf"
+ ],
+ "canvas": {
+  "bg": "#f2b37a",
+  "low_res": [
+   360,
+   640
+  ]
+ }
+}

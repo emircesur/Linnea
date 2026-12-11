@@ -859,7 +859,17 @@ fn t_films(c: &Ctx, _a: &Value) -> Result<Value> {
 }
 
 fn t_new(c: &Ctx, a: &Value) -> Result<Value> {
-    new_film(&c.cfg, a)
+    if let Some(look) = js(a, "look").filter(|s| !s.is_empty()) {
+        if crate::looks::load(look).is_none() {
+            anyhow::bail!("no look '{look}'. `looks` lists them.");
+        }
+    }
+    let mut r = new_film(&c.cfg, a)?;
+    if let Some(look) = js(a, "look").filter(|s| !s.is_empty()) {
+        r["look"] = crate::looks::apply(&c.cfg, jsd(&r, "film", ""), look)?;
+        r["next"] = r["look"]["next"].clone();
+    }
+    Ok(r)
 }
 
 fn t_project(c: &Ctx, a: &Value) -> Result<Value> {
@@ -1473,7 +1483,7 @@ const F: (&str, &str, &str) = ("film!", "string", "Film id, title or folder (see
 pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_workspace", desc: "Where this PC keeps its video work: the workspace, the films folder (make every new film there, one folder per film) and the outputs folder (finished renders; never write there).", params: &[], long: false, app_only: false, run: t_workspace },
     Tool { name: "hub_films", desc: "List the films: title, size, length, open notes, versions.", params: &[], long: false, app_only: false, run: t_films },
-    Tool { name: "hub_new_film", desc: "Start a new film written as code from the template: index.html with a fixed-size canvas and film.js where window.renderOut(t) draws second t. Default 1080x1920, 30 fps, 10 s.", params: &[("title!", "string", "Film title"), ("width", "number", "Width px"), ("height", "number", "Height px"), ("fps", "number", "Frames per second"), ("dur", "number", "Length in seconds")], long: false, app_only: false, run: t_new },
+    Tool { name: "hub_new_film", desc: "Start a new film written as code from the template: index.html with a fixed-size canvas and film.js where window.renderOut(t) draws second t. Default 1080x1920, 30 fps, 10 s.", params: &[("title!", "string", "Film title"), ("width", "number", "Width px"), ("height", "number", "Height px"), ("fps", "number", "Frames per second"), ("dur", "number", "Length in seconds"), ("look", "string", "A look id from `looks`: brings its drawing kit and fonts in (look_apply)")], long: false, app_only: false, run: t_new },
     Tool { name: "hub_project", desc: "A film's contract as Linnea reads it (page, size, fps, length, sound, words, scenes, chunks), its versions and note counts. `set` merges into .videohub/project.json (title, status, live {page, fps, dur, width, height, audio}, render {env {DUR}, mux, workers}, transcript {file, offset}).", params: &[F, ("set", "object", "Keys to merge")], long: false, app_only: false, run: t_project },
     Tool { name: "hub_live", desc: "Open the film in Linnea's live preview WITHOUT RENDERING: it plays from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. First it loads the page headless and reports problems: READY never set, renderOut missing or throwing, console errors, the canvas size. Call it as soon as a new film (or a big change) plays, then stop and wait for the user's notes. It also lists anything drawn outside el() / KE (checks.not_editable): such drawings are not in the Layers panel, so fix them before stopping.", params: &[F, ("t", "number", "Second to show")], long: false, app_only: false, run: t_live },
     Tool { name: "hub_anim", desc: "The film's last recorded version (or a stretch of it) as an animated GIF, WebP or PNG (APNG), or a sequence of PNG pictures, into the film's exports/ folder. For posts and WhatsApp. Needs one recorded version.", params: &[F, ("format", "string", "gif (default) | webp | apng | png-seq"), ("from", "number", "Start second, default 0"), ("to", "number", "End second, default the end"), ("fps", "number", "Pictures per second, default 12 (GIF) or 15"), ("width", "number", "Width in pixels, default 480"), ("quality", "number", "WebP quality 1..100, default 75")], long: true, app_only: false, run: t_anim },

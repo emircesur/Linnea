@@ -1,0 +1,67 @@
+{
+ "_name": "Construction Paper",
+ "family": "paper-craft",
+ "_about": "Layered cut construction paper with soft drop shadows between layers, moved on threes like stop motion.",
+ "best_for": "playful explainers, kids, food, warm brand stories",
+ "palette": {
+  "mustard": "#e7b24a",
+  "sun": "#f4d68a",
+  "table": "#7d3f1f",
+  "table_edge": "#5e2c14",
+  "terracotta": "#c95f33",
+  "teal": "#4f8496",
+  "teal_dark": "#27424f",
+  "cream": "#f1e3c4"
+ },
+ "type": {
+  "display": "Montserrat 800 cut from paper (a cream shape with a drop shadow), slightly rotated",
+  "case": "Title Case"
+ },
+ "frame_rate": "on threes (LK.step(t, 8)); every layer jitters 1-2 px per drawing",
+ "technique": [
+  "Every shape is a flat fill with a soft shadow below it (shadowBlur 10-16, offset 4-8 px, 30% black).",
+  "Edges are slightly irregular: wobble the outline points a little (amp 1-2), fixed seed, so the cut looks hand-cut.",
+  "Paper grain over each layer (LK.paper at low alpha or a hash-dot texture).",
+  "Per drawing, nudge each layer by LK.noise1(step index, layer) * 1.5 px: the hand-placed jitter."
+ ],
+ "motion": [
+  "Move on threes; positions jump, they never glide.",
+  "Things slide in from off frame along the table, overlap, and rest."
+ ],
+ "signature": [
+  "drop shadows between paper layers",
+  "threes",
+  "hand-cut edges"
+ ],
+ "elements": [
+  "background sheet",
+  "one el per paper piece",
+  "title cut-out el"
+ ],
+ "kit": [
+  "step",
+  "noise1",
+  "wobble",
+  "paper"
+ ],
+ "avoid": [
+  "outlines",
+  "smooth 30 fps motion",
+  "gradients inside a piece"
+ ],
+ "check": [
+  "every piece has a shadow",
+  "layers jitter but never drift away"
+ ],
+ "scene_ideas": [
+  "how bread is made",
+  "a city skyline built piece by piece"
+ ],
+ "sound": "paper slides and taps, a marimba bed",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#e7b24a"
+ }
+}

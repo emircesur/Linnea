@@ -1,0 +1,64 @@
+{
+ "_name": "Early Render",
+ "family": "art-modern",
+ "_about": "Early ray-traced computer graphics: shiny plastic and chrome on a checkerboard floor, perfect spheres, hard shadows and reflections, teal and magenta gradients.",
+ "best_for": "tech nostalgia, the history of computers, 90s vibes",
+ "palette": {
+  "teal": "#64a6a6",
+  "teal_dark": "#3f8285",
+  "magenta": "#df62ae",
+  "purple": "#a24cc4",
+  "peach": "#f5a08a",
+  "gold": "#f8c070",
+  "check_a": "#f0f0f0",
+  "check_b": "#202020"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "smooth, slow camera",
+ "technique": [
+  "Plastic shading for each part: flat base colour, a strong specular dot, a soft gradient; chrome as a reflected gradient strip.",
+  "Checkerboard floor in perspective; reflections as mirrored, faded copies.",
+  "Hard shadows offset from objects."
+ ],
+ "motion": [
+  "Slow camera orbits; spheres bounce; a wireframe-to-render reveal."
+ ],
+ "signature": [
+  "checkerboard floor",
+  "shiny plastic and chrome",
+  "perfect spheres"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "camera",
+  "render3d",
+  "lathe",
+  "glow"
+ ],
+ "avoid": [
+  "soft realistic lighting",
+  "texture-heavy surfaces"
+ ],
+ "check": [
+  "highlights are crisp",
+  "the floor's perspective holds"
+ ],
+ "scene_ideas": [
+  "the first computers that drew",
+  "90s tech in 20 seconds"
+ ],
+ "sound": "synth arpeggio",
+ "fonts": [
+  "Montserrat-ExtraBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#64a6a6"
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "_name": "Parts Float",
+ "family": "dimensional",
+ "_about": "An exploded-view breakdown: a device floats on a dark studio backdrop and comes apart layer by layer, each part with a thin leader line and a numbered label.",
+ "best_for": "'what's inside' teardowns, product anatomy, feature lists",
+ "palette": {
+  "bg": "#101114",
+  "backdrop_glow": "#23262d",
+  "body": "#2b2f36",
+  "glass": "#3d4f66",
+  "board": "#1f6f4a",
+  "battery": "#2a2a2a",
+  "accent": "#F08A5D",
+  "label": "#e8e8e8",
+  "note": "#9aa0a8"
+ },
+ "type": {
+  "display": "JetBrains Mono 500 header in capitals (NAME / EXPLODED VIEW)",
+  "labels": "Inter 600 names, Inter 400 notes in grey, numbers 01..06 in the accent",
+  "case": "Sentence case labels"
+ },
+ "frame_rate": "smooth 30 fps",
+ "technique": [
+  "Build each layer as a flat rounded slab (LK.box thin, or a rounded rect in 3D via faces) and render with LK.render3d; paint a face texture (screen, battery stripe) as a separate face colour.",
+  "Assembled heights, then exploded heights: each layer lifts to its own height with ease.inOut, in order (top layer leaves first).",
+  "Leader lines: from an anchor point on each part to a right-hand label column; draw on after the part settles; a dot at the anchor in the accent.",
+  "The device turns slowly the whole time."
+ ],
+ "motion": [
+  "Hold assembled 1 s, explode over 1.5 s, labels draw on one by one 0.15 s apart, hold.",
+  "Numbers run 01..06 top to bottom in screen order."
+ ],
+ "signature": [
+  "layers lifting apart",
+  "leader lines to a label column",
+  "accent numbers"
+ ],
+ "elements": [
+  "backdrop (background)",
+  "one el per part",
+  "one el per label (number + name + note)",
+  "header el"
+ ],
+ "kit": [
+  "camera",
+  "box",
+  "render3d",
+  "drawOn",
+  "ease.inOut"
+ ],
+ "avoid": [
+  "more than 6 labels",
+  "slogans in notes"
+ ],
+ "check": [
+  "labels sit right of the device inside the safe area",
+  "leader lines never cross"
+ ],
+ "scene_ideas": [
+  "what's inside a phone",
+  "anatomy of a sneaker"
+ ],
+ "sound": "soft mechanical whirrs, a click per label",
+ "fonts": [
+  "JetBrainsMono-Medium.ttf",
+  "Inter-SemiBold.ttf",
+  "Inter-Regular.ttf"
+ ],
+ "canvas": {
+  "bg": "#101114"
+ }
+}

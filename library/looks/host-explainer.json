@@ -1,0 +1,70 @@
+{
+ "_name": "Host Explainer",
+ "family": "video-grammar",
+ "_about": "A presenter explainer grammar: a cartoon host walks between paper pages, charts and keywords, points, reacts, and leads the viewer through a business or history story; a top bar keeps the year.",
+ "best_for": "business history, how companies work, product mechanics with emotion",
+ "palette": {
+  "paper": "#f3ead8",
+  "ink": "#1f1f24",
+  "red": "#d8392b",
+  "blue": "#2a5aa8",
+  "yellow": "#f2c230",
+  "grey": "#8a8f98"
+ },
+ "type": {
+  "display": "Oswald 700 for keywords and the top bar year",
+  "body": "Inter 600",
+  "numbers": "Oswald 700, landing when spoken",
+  "case": "Sentence case"
+ },
+ "frame_rate": "smooth camera; host poses snap",
+ "technique": [
+  "Plan a layout per beat: host side-on explaining, a full-screen number, left/right comparison, the host stepping into the chart, a reaction close-up; never the same host-left/chart-right all film.",
+  "The host is a puppet (the library's `talker` or your own) with full-body and chest-up poses; poses change by hard switch with a tiny pop (never cross-fade two outlines).",
+  "Anchor the host by the feet; set position and size explicitly at the start of each section.",
+  "A top bar with the year reads the same time source as captions and section titles."
+ ],
+ "motion": [
+  "Mouth moves only while the voice speaks; walking uses a full cycle.",
+  "Numbers count and land exactly when said; no '+' or 'over' while counting; the emphasis circle comes after the number settles.",
+  "Pages turn under the host; the host and the top bar continue across the turn."
+ ],
+ "signature": [
+  "a host moving between pages and charts",
+  "numbers landing on the word",
+  "a year bar"
+ ],
+ "elements": [
+  "page (background)",
+  "host puppet",
+  "chart els",
+  "keyword els",
+  "top bar"
+ ],
+ "kit": [
+  "count",
+  "spring",
+  "land",
+  "drawOn"
+ ],
+ "avoid": [
+  "the host covering text",
+  "zooming into a flat picture of the whole frame (crop by redrawing the scene)"
+ ],
+ "check": [
+  "text never sits under the host",
+  "the year bar matches the narration"
+ ],
+ "scene_ideas": [
+  "how a rocket company survived",
+  "the rise of a product"
+ ],
+ "sound": "upbeat documentary bed, page turns",
+ "fonts": [
+  "Oswald-Bold.ttf",
+  "Inter-SemiBold.ttf"
+ ],
+ "canvas": {
+  "bg": "#f3ead8"
+ }
+}

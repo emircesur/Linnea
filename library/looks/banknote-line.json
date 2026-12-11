@@ -1,0 +1,64 @@
+{
+ "_name": "Banknote Line",
+ "family": "print",
+ "_about": "Fine-line engraving like a banknote vignette: tone is carried only by the width of tight parallel lines that follow each form; guilloche rosettes frame it.",
+ "best_for": "money, finance, prestige, history, authority",
+ "palette": {
+  "paper": "#efe9d8",
+  "ink": "#203a33",
+  "ink_alt": "#4a2f4f",
+  "seal": "#9c2f2f"
+ },
+ "type": {
+  "display": "Oswald 500, letter-spaced, uppercase in a framed ribbon",
+  "numbers": "large ornate numerals in a cartouche",
+  "case": "UPPERCASE"
+ },
+ "frame_rate": "slow and smooth; things engrave in by lines",
+ "technique": [
+  "Decide a tone field per object (light from top-left): toneAt(x, y) returns 0..1.",
+  "Engrave with LK.hatch(g, clip, box, {toneAt, spacing: 6-8, angle per region}) so line width carries the tone; different regions use different angles.",
+  "Guilloche: overlapping sine-modulated circles (r + a*sin(k*theta)) drawn as 1 px lines in a rosette.",
+  "Frame with an ornamental border and a cartouche for numbers."
+ ],
+ "motion": [
+  "Reveal by engraving: lines appear from one side as a moving mask.",
+  "Guilloches rotate very slowly (they are hypnotic)."
+ ],
+ "signature": [
+  "line-width tone",
+  "guilloche rosettes",
+  "the ornate frame"
+ ],
+ "elements": [
+  "paper (background)",
+  "the frame ('frame')",
+  "one el per engraved object",
+  "rosettes",
+  "numeral cartouche"
+ ],
+ "kit": [
+  "hatch",
+  "ellipsePts",
+  "paper"
+ ],
+ "avoid": [
+  "flat fills",
+  "more than two inks"
+ ],
+ "check": [
+  "tone reads from the lines alone",
+  "lines don't moiré at the render size"
+ ],
+ "scene_ideas": [
+  "the history of a currency",
+  "what inflation does"
+ ],
+ "sound": "paper crinkle, a stately piano",
+ "fonts": [
+  "Oswald-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#efe9d8"
+ }
+}

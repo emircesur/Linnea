@@ -1,0 +1,66 @@
+{
+ "_name": "Construction Proof",
+ "family": "info",
+ "_about": "A geometry diagram on deep navy: construction lines, a compass arc, a marked angle, a plotted curve and points labelled in a clean mono, all drawn on.",
+ "best_for": "maths, physics, logic, 'proof' style reasoning",
+ "palette": {
+  "bg": "#0d1530",
+  "white": "#e9eef8",
+  "yellow": "#ffd166",
+  "teal": "#58d6c7",
+  "pink": "#ff7ba6",
+  "faint": "#3a4a7a"
+ },
+ "type": {
+  "display": "JetBrains Mono 500 for labels (A, B, θ, values)",
+  "math": "italic serif for variables if needed",
+  "case": "as notation"
+ },
+ "frame_rate": "smooth constant-speed draw-on",
+ "technique": [
+  "Faint construction lines first (1 px, 40% alpha), then the real figure (3 px), then highlights in yellow/teal/pink.",
+  "Angles: an arc drawn on with the value counting up beside it.",
+  "Plots: axes with ticks, a curve drawn with LK.partial and a dot riding the tip with its coordinates.",
+  "Labels sit at points with small offset; a dashed projection line to the axes when needed."
+ ],
+ "motion": [
+  "One idea per step; the previous step dims to 40% when the next starts.",
+  "Never animate faster than the narration can explain."
+ ],
+ "signature": [
+  "construction lines",
+  "values that count with the drawing",
+  "dimmed previous steps"
+ ],
+ "elements": [
+  "background",
+  "one el per figure step",
+  "label els",
+  "plot el"
+ ],
+ "kit": [
+  "drawOn",
+  "partial",
+  "linePts",
+  "ellipsePts"
+ ],
+ "avoid": [
+  "decorative noise",
+  "wrong maths (check every value)"
+ ],
+ "check": [
+  "labels never overlap lines",
+  "every number is correct"
+ ],
+ "scene_ideas": [
+  "why the angles of a triangle add to 180",
+  "compound interest, plotted"
+ ],
+ "sound": "soft clicks, a thoughtful piano",
+ "fonts": [
+  "JetBrainsMono-Medium.ttf"
+ ],
+ "canvas": {
+  "bg": "#0d1530"
+ }
+}

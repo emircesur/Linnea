@@ -1,0 +1,66 @@
+{
+ "_name": "Point Survey",
+ "family": "screen-science",
+ "_about": "A lidar survey: a scene made only of points, ground rings rippling out, fresh returns glowing then settling, a rotating sweep beam, height-coded colour.",
+ "best_for": "maps, cities, autonomous tech, measuring the world",
+ "palette": {
+  "bg": "#020405",
+  "low": "#1d4fd8",
+  "mid": "#20c997",
+  "high": "#ffd43b",
+  "hot": "#ff6b3a",
+  "sweep": "#e9fbff"
+ },
+ "type": {
+  "display": "JetBrains Mono 400 small, top-left HUD lines (coordinates, point count)",
+  "case": "lowercase"
+ },
+ "frame_rate": "smooth; the sweep rotates at constant speed",
+ "technique": [
+  "Sample object surfaces as 3D points (on boxes and lathes), project them with LK.camera, draw 1-3 px dots.",
+  "Colour by height (low -> mid -> high), with depth fading dimmer.",
+  "A point becomes visible when the sweep angle passes it; it glows bright for 0.3 s, then settles to its stored level.",
+  "Ground: concentric rings of points around the scanner, warped by noise for terrain."
+ ],
+ "motion": [
+  "The camera orbits slowly; the sweep goes round; new objects appear only as they are scanned.",
+  "A count readout climbs with the visible points."
+ ],
+ "signature": [
+  "points only",
+  "height colour",
+  "the sweep reveal"
+ ],
+ "elements": [
+  "background",
+  "one el per scanned object (its points)",
+  "the sweep el",
+  "HUD els"
+ ],
+ "kit": [
+  "camera",
+  "rotY",
+  "hash",
+  "noise2",
+  "glow"
+ ],
+ "avoid": [
+  "solid surfaces",
+  "lines between points"
+ ],
+ "check": [
+  "points never draw before the sweep reaches them",
+  "frames stay fast (keep point counts in the low thousands)"
+ ],
+ "scene_ideas": [
+  "a self-driving car's view",
+  "a ruin scanned"
+ ],
+ "sound": "sonar pings, low drones",
+ "fonts": [
+  "JetBrainsMono-Regular.ttf"
+ ],
+ "canvas": {
+  "bg": "#020405"
+ }
+}

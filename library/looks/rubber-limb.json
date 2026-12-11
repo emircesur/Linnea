@@ -1,0 +1,60 @@
+{
+ "_name": "Rubber Limb",
+ "family": "animation",
+ "_about": "Early sound-era cartoon: black-and-white characters with rubber-hose limbs, pie-cut eyes and white gloves, everything bouncing to the beat, film grain and vignette.",
+ "best_for": "fun, music, retro comedy, mascots",
+ "palette": {
+  "paper": "#f2e8d2",
+  "grey": "#a39a84",
+  "dark": "#5e574b",
+  "black": "#111111",
+  "white": "#fbf7ec"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "on twos, bouncing to the beat",
+ "technique": [
+  "Characters: round bodies, limbs as smooth curves (bezier hoses) with no joints, white gloves, pie-cut eyes.",
+  "Everything bounces in time: even trees and houses squash and stretch on the beat.",
+  "Greyscale only; LK.grain, LK.vignette, a light LK.filmDamage."
+ ],
+ "motion": [
+  "Bounce cycles locked to the music's beat (hub_beats); squash and stretch everywhere."
+ ],
+ "signature": [
+  "rubber-hose limbs",
+  "everything dancing on the beat",
+  "black and white film"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "step",
+  "filmDamage",
+  "grain",
+  "vignette",
+  "smoothPoly"
+ ],
+ "avoid": [
+  "colour",
+  "copying any studio's characters"
+ ],
+ "check": [
+  "the bounce lands on beats",
+  "limbs stay smooth curves"
+ ],
+ "scene_ideas": [
+  "a jingle for a brand",
+  "a retro product gag"
+ ],
+ "sound": "ragtime band, slide whistle",
+ "fonts": [],
+ "canvas": {
+  "bg": "#f2e8d2"
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "_name": "Smoke Veil",
+ "family": "art-masters",
+ "_about": "High renaissance oil: soft smoky transitions with no hard edges, a warm dim room with one pool of window light, a misty blue distance through the window.",
+ "best_for": "portraits, mystery, timeless stories, quiet authority",
+ "palette": {
+  "umber": "#43321f",
+  "shadow": "#22180e",
+  "flesh": "#a88c64",
+  "red": "#5c2418",
+  "mist": "#9fb4b8",
+  "mist_dark": "#7d9294"
+ },
+ "type": {
+  "display": "a serif (Georgia or the system serif) for titles, set small and quiet so the picture leads",
+  "case": "sentence case"
+ },
+ "frame_rate": "slow and smooth",
+ "technique": [
+  "Paint the room once and soften it (filter blur 1-1.5 px); darken towards the edges so only the light pool is bright.",
+  "Sfumato: shadows melt into lights through soft gradients; no outlines anywhere; blur the transitions, not the subject.",
+  "Oil texture: thousands of very faint short strokes in random directions (alpha ~0.025), NOT flowing ones (that turns into swirling impasto).",
+  "Keep the subject sharpest; the distant landscape soft and blue (aerial perspective)."
+ ],
+ "motion": [
+  "Small breathing motions, slow eye moves, a candle-slow light shift."
+ ],
+ "signature": [
+  "smoky transitions",
+  "one pool of light",
+  "blue misty distance"
+ ],
+ "elements": [
+  "background painted once (may stay outside el)",
+  "one el per figure or object",
+  "one el per title or label"
+ ],
+ "kit": [
+  "brush",
+  "vignette",
+  "noise2"
+ ],
+ "avoid": [
+  "bright high-contrast floors",
+  "sharp outlines",
+  "a sharper background than subject (depth inverted)"
+ ],
+ "check": [
+  "the subject is the sharpest thing",
+  "no hard edges anywhere"
+ ],
+ "scene_ideas": [
+  "the mystery of a smile",
+  "an inventor's notebook"
+ ],
+ "sound": "lute, room tone",
+ "fonts": [],
+ "canvas": {
+  "bg": "#43321f"
+ }
+}
