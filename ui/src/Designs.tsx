@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Copy, CopyPlus, Download, FolderOpen, Minus, Pencil, Plus, Scaling, Trash2, X } from "lucide-react";
 import { Activity, fileUrl, Json, tool, useLoad } from "./api";
 import { arrange, CardActions, deleteItem, ListTools, renameItem, useStars } from "./Manage";
+import { LookPicker } from "./look-picker";
 
 type Size = { id: string; platform: string; name: string; width: number; height: number; note: string };
 
@@ -31,8 +32,8 @@ export function SizePicker({ value, onPick, custom }: { value: string; onPick: (
       </div>
       {value === "custom" && custom ? (
         <div className="rowx" style={{ gap: 8 }}>
-          <div className="field"><label>{tx("Width, px")}</label><input className="input num" type="number" min={16} max={8192} style={{ width: 110 }} value={custom.w} onChange={(e) => custom.set(+e.target.value, custom.h)} /></div>
-          <div className="field"><label>{tx("Height, px")}</label><input className="input num" type="number" min={16} max={8192} style={{ width: 110 }} value={custom.h} onChange={(e) => custom.set(custom.w, +e.target.value)} /></div>
+          <div className="field"><label>{tx("Width, px")}</label><input className="input num" type="number" min={16} max={8192} style={{ width: 110 }} value={custom.w} onChange={(e) => custom.set(Math.round(+e.target.value) || 0, custom.h)} /></div>
+          <div className="field"><label>{tx("Height, px")}</label><input className="input num" type="number" min={16} max={8192} style={{ width: 110 }} value={custom.h} onChange={(e) => custom.set(custom.w, Math.round(+e.target.value) || 0)} /></div>
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 6 }}>
@@ -59,6 +60,8 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
   const [cw, setCw] = useState(1080);
   const [ch, setCh] = useState(1080);
   const [pages, setPages] = useState(1);
+  const [look, setLook] = useState("");
+  const [busy, setBusy] = useState(false);
   const [fresh, setNew] = useState(false);   // the "new design" box stays closed so the list is at the top of the page
   const [resizing, setResizing] = useState<Json | null>(null);
   const stars = useStars("designs");
@@ -66,14 +69,18 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
   const [sort, setSort] = useState("recent");
   const all: Json[] = designs.data?.designs || [];
   const list = arrange(all, q, sort, stars.has, (f) => f.rev || 0);
+  const badCustom = size === "custom" && !(cw >= 16 && cw <= 8192 && ch >= 16 && ch <= 8192);
   const make = async () => {
-    if (!title.trim()) return;
+    if (!title.trim() || busy) return;
+    if (badCustom) return say(tx("Width and height are 16 to 8192 pixels"));
+    setBusy(true);
     try {
-      const r = await tool("design_new", { title, pages, ...(size === "custom" ? { width: cw, height: ch } : { size }) });
+      const r = await tool("design_new", { title: title.trim(), pages, ...(size === "custom" ? { width: Math.round(cw), height: Math.round(ch) } : { size }), ...(look ? { look } : {}) });
       open(r.design);
     } catch (e: any) {
       say(e.message);
     }
+    setBusy(false);
   };
   const duplicate = async (f: Json) => { try { const r = await tool("film_duplicate", { film: f.id }); say(tx("\"{0}\" created", r.title)); designs.reload(); } catch (e: any) { say(e.message); } };
   return (
@@ -85,10 +92,11 @@ export function Designs({ act, open, say }: { act: Activity; open: (id: string) 
         </div>
         {(fresh || (!all.length && !!designs.data)) && <>
         <div className="card" style={{ padding: 16, marginBottom: 24, display: "flex", flexDirection: "column", gap: 14 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 12, alignItems: "end" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto auto", gap: 12, alignItems: "end" }}>
             <div className="field"><label>{tx("New design")}</label><input className="input" placeholder={tx("Title")} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && make()} /></div>
             <div className="field"><label>{tx("Pages")}</label><input className="input num" style={{ width: 80 }} type="number" min={1} max={50} value={pages} onChange={(e) => setPages(Math.max(1, Math.min(50, Math.round(+e.target.value) || 1)))} title={tx("More than one page makes a carousel")} /></div>
-            <button className="btn primary" disabled={!title.trim()} onClick={make}><Plus />{tx("Create")}</button>
+            <div className="field"><label>{tx("Look")}</label><LookPicker value={look} onChange={setLook} /></div>
+            <button className="btn primary" disabled={!title.trim() || busy || badCustom} onClick={make}><Plus />{busy ? tx("Creating") : tx("Create")}</button>
           </div>
           <SizePicker value={size} onPick={(s) => setSize(s.id)} custom={{ w: cw, h: ch, set: (w, h) => { setCw(w); setCh(h); } }} />
         </div>
@@ -148,7 +156,7 @@ export function ResizeDialog({ design, close, done, say }: { design: Json; close
         <div className="rowx"><h2 style={{ margin: 0 }} className="grow">{tx("Copy \"{0}\" at another size", design.title)}</h2><button className="btn icon sm ghost" onClick={close}><X /></button></div>
         <p className="sec" style={{ fontSize: 12, margin: 0 }}>{tx("A copy is made; the original stays as it is. The code draws relative to the size, and your layers and moves are scaled along. Look over every page afterwards.")}</p>
         <SizePicker value={size} onPick={(s) => setSize(s.id)} custom={{ w: cw, h: ch, set: (w, h) => { setCw(w); setCh(h); } }} />
-        <div className="rowx"><span className="grow" /><button className="btn primary" disabled={!size || busy} onClick={go}><Scaling />{tx("Make the copy")}</button></div>
+        <div className="rowx"><span className="grow" /><button className="btn primary" disabled={!size || busy || (size === "custom" && !(cw >= 16 && cw <= 8192 && ch >= 16 && ch <= 8192))} onClick={go}><Scaling />{tx("Make the copy")}</button></div>
       </div>
     </div>
   );
@@ -202,8 +210,8 @@ export function ExportMenu({ design, page, pages, disabled, say, done }: { desig
     try {
       const r = await tool("design_export", { design, format, ...(format !== "png" ? { quality } : {}), ...(which === "this" ? { page: page + 1 } : {}), ...(clear && format !== "jpg" ? { transparent: true } : {}) });
       setOpen(false);
-      say(tx("{0} picture(s) exported", r.files.length));
-      tool("reveal", { path: r.files[0].file }).catch(() => {});
+      say(tx("{0} picture(s) exported", r.files?.length || 0));
+      if (r.files?.[0]) tool("reveal", { path: r.files[0].file }).catch(() => {});
       done?.();
     } catch (e: any) {
       say(e.message);
@@ -234,12 +242,25 @@ export function PostPanel({ design, say }: { design: string; say: (s: string) =>
   const [post, setPost] = useState<Json | null>(null);
   const [text, setText] = useState("");
   const timer = useRef<any>(0);
-  useEffect(() => { tool("design_post", { design }).then((r) => { setPost(r.post || {}); setText(r.text || ""); }).catch((e) => say(e.message)); }, [design]);
-  const change = (patch: Json) => {
-    const next = { ...(post || {}), ...patch };
-    setPost(next);
+  // every change since the last save: a caption typed and then a hashtag within the wait both reach the file
+  const pending = useRef<Json>({});
+  const send = (d: string) => {
+    const patch = pending.current;
+    pending.current = {};
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => tool("design_post", { design, ...patch }).then((r) => setText(r.text || "")).catch((e) => say(e.message)), 400);
+    timer.current = 0;
+    if (!Object.keys(patch).length) return Promise.resolve();
+    return tool("design_post", { design: d, ...patch }).then((r) => setText(r.text || "")).catch((e) => say(e.message));
+  };
+  useEffect(() => {
+    tool("design_post", { design }).then((r) => { setPost(r.post || {}); setText(r.text || ""); }).catch((e) => say(e.message));
+    return () => { send(design); }; // leaving (or another design) saves what is still waiting
+  }, [design]);
+  const change = (patch: Json) => {
+    setPost((p: Json | null) => ({ ...(p || {}), ...patch }));
+    pending.current = { ...pending.current, ...patch };
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => send(design), 400);
   };
   if (!post) return <div className="muted" style={{ fontSize: 12 }}>{tx("Loading")}</div>;
   const tags = Array.isArray(post.hashtags) ? post.hashtags.join(" ") : String(post.hashtags || "");

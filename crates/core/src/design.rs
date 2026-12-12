@@ -125,7 +125,7 @@ fn summary(c: &Ctx, f: &Film) -> Value {
     let i = film::info(&c.cfg, f);
     let m = film::meta(f);
     let exports = read_json_or(&f.dir.join(".videohub").join("exports.json"), json!([]));
-    let cover = std::fs::read_dir(f.dir.join(".videohub").join("snaps")).ok().and_then(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().map(|x| x == "jpg").unwrap_or(false) && !p.to_string_lossy().contains("sheet")).max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())).map(|p| fwd(&p));
+    let cover = film::cover_of(&f.dir.join(".videohub").join("snaps"));
     json!({"id": f.id, "title": i["title"], "dir": i["dir"], "width": i["width"], "height": i["height"], "pages": pages(f), "size": m["size"], "post": m["post"],
            "exports": exports.as_array().map(|a| a.len()).unwrap_or(0), "latest": exports.as_array().and_then(|a| a.last().cloned()), "cover": cover, "rev": film::rev(f)})
 }

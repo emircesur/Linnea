@@ -86,6 +86,16 @@ pub fn load(id: &str) -> Option<Value> {
 }
 
 /// One row per look, grouped by family in FAMILIES order.
+/// Up to five colours of a look's palette, for a swatch row in the app.
+fn swatches(p: &Value) -> Vec<String> {
+    let all: Vec<&Value> = match p {
+        Value::Object(m) => m.values().collect(),
+        Value::Array(a) => a.iter().collect(),
+        _ => vec![],
+    };
+    all.into_iter().filter_map(|c| c.as_str()).filter(|c| c.starts_with('#')).take(5).map(|c| c.to_string()).collect()
+}
+
 pub fn list(family: Option<&str>, query: Option<&str>) -> Vec<Value> {
     let q = query.map(|s| s.to_lowercase());
     let mut rows: Vec<(usize, Value)> = vec![];
@@ -102,7 +112,7 @@ pub fn list(family: Option<&str>, query: Option<&str>) -> Vec<Value> {
             }
         }
         let order = FAMILIES.iter().position(|(f, _)| *f == fam).unwrap_or(FAMILIES.len());
-        rows.push((order, json!({"id": id, "name": v["_name"], "family": fam, "about": v["_about"], "best_for": v["best_for"], "bg": v["canvas"]["bg"]})));
+        rows.push((order, json!({"id": id, "name": v["_name"], "family": fam, "about": v["_about"], "best_for": v["best_for"], "bg": v["canvas"]["bg"], "palette": swatches(&v["palette"])})));
     }
     rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| jsd(&a.1, "id", "").cmp(jsd(&b.1, "id", ""))));
     rows.into_iter().map(|r| r.1).collect()
