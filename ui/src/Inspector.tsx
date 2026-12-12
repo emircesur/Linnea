@@ -5,12 +5,14 @@ import { tx } from "./i18n";
 import { StyleLayer } from "./layer-styles";
 import { FieldLabel } from "./auto-label";
 import { RolesText, PointsColor } from "./roles";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { addFontFile, addLibraryFont, cssFont, FONT_ACCEPT, fontOptions, loadLibrary, onFontsChange } from "./user-fonts";
+
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical,
   AlignVerticalSpaceAround, Group, ChevronDown, ChevronLeft, ChevronRight, Copy, Diamond, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Lock, Maximize, Trash2, Unlock, Wand2, Bookmark,
 } from "lucide-react";
-import { Json, tool } from "./api";
+import { filmUrl, Json, tool } from "./api";
 import { evalItem, Item, Layers } from "./Layers";
 import {
   align, ANIMS, animated, BLENDS, copyStyle, distribute, duplicate, EASES, FONTS, keyAll, keyAt, keyTimes, kindLabel, layerName, LOOKS, motion, MOTIONS, moveKeyTime,
@@ -130,6 +132,9 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
   const [motionPick, setMotionPick] = useState("rise");
   const [curveAt, setCurveAt] = useState(-1);
   const picRef = useRef<HTMLInputElement>(null);
+  const fontRef = useRef<HTMLInputElement>(null);
+  const [, setFontsSeen] = useState(0);
+  useEffect(() => { loadLibrary(); return onFontsChange(() => setFontsSeen((n) => n + 1)); }, []);
   if (!it) return null;
   const put = (f: (x: Item) => Item) => L.update(items.map((x) => (x.id === id ? f(x) : x)));
   const set = (p: Json) => put((x) => ({ ...x, ...p }));
@@ -255,7 +260,16 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
         }>
           {textual && (
             <>
-              <SelectField label={tx("Font")} value={it.font || ""} options={FONTS.some(([f]) => f === (it.font || "")) ? FONTS : [...FONTS, [it.font, it.font]]} onChange={(v) => set({ font: v || undefined })} />
+              <SelectField label={tx("Font")} value={it.font || ""} options={[...fontOptions(FONTS, it.font || "", tx("your fonts")), ["add:", tx("Add a font…")]]} onChange={async (v) => {
+                if (v === "add:") { fontRef.current?.click(); return; }
+                if (!v.startsWith("lib:")) { set({ font: v || undefined }); return; }
+                try { const f = await addLibraryFont(v.slice(4), L.target, L.url ? filmUrl(L.url) : undefined); set({ font: cssFont(f.family), weight: f.weight, italic: f.italic || undefined }); } catch (e: any) { say?.(e.message); }
+              }} />
+              <input ref={fontRef} type="file" accept={FONT_ACCEPT} hidden onChange={async (e) => {
+                const f = e.target.files?.[0]; e.target.value = "";
+                if (!f) return;
+                try { const font = await addFontFile(f, L.target, L.url ? filmUrl(L.url) : undefined); set({ font: cssFont(font.family), weight: font.weight, italic: font.italic || undefined }); say?.(tx("Font added: {0}", font.family)); } catch (err: any) { say?.(err.message); }
+              }} />
               <div className="g2">
                 {it.kind !== "lower" && num("size", tx("Size"), 1, { min: 4 })}
                 {it.kind !== "lower" && num("weight", tx("Weight"), 100, { min: 100, max: 900 })}

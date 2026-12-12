@@ -37,6 +37,7 @@ pub mod studio;
 pub mod timeline;
 pub mod tools;
 pub mod update;
+pub mod userfonts;
 pub mod util;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

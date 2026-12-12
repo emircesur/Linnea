@@ -9,6 +9,7 @@ import { evalItem, Item } from "./Motion";
 import { copyItems, duplicate, group, hasClip, hideThenRemove, layerName, pasteItems, r2, remove, reorder, replace, setProp, shift, split, topOf, trim, uid, ungroup, withInside } from "./LayerOps";
 import { groupsOf } from "./Motion";
 import { clipKind } from "./Clip";
+import { addFontFile, cssFont, isFontFile } from "./user-fonts";
 
 export { evalItem } from "./Motion";
 export type { Item, Key } from "./Motion";
@@ -60,7 +61,7 @@ export function useLayers(toolName: string, args: Json, push: (items: Item[]) =>
     r.readAsDataURL(file);
   });
   const install = () => tool(toolName, { ...args, install: true }).then(load);
-  return { items, update, preview, installed, install, addImage, upload, url, reload: load, loaded };
+  return { items, update, preview, installed, install, addImage, upload, url, reload: load, loaded, target: args };
 }
 export type Layers = ReturnType<typeof useLayers>;
 
@@ -105,6 +106,27 @@ export async function dropOnFrame(e: React.DragEvent, px: number, py: number, L:
   }
   const f = e.dataTransfer.files?.[0];
   if (!f) return;
+  if (isFontFile(f)) {
+    // a font: into the library and this page; a text layer under the pointer takes it, else a new text in it
+    let font;
+    try { font = await addFontFile(f, L.target, L.url ? filmUrl(L.url) : undefined); } catch (err) { console.warn("font", err); return; }
+    const css = cssFont(font.family);
+    const hit = [...L.items].reverse().find((it) => {
+      if (!["text", "marker", "counter", "lower"].includes(it.kind) || t < (it.t0 ?? 0) || t > (it.t1 ?? Infinity)) return false;
+      const s = evalItem(L.items, it, t);
+      return px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h;
+    });
+    if (hit) {
+      L.update(L.items.map((x) => (x.id === hit.id ? { ...x, font: css, weight: font.weight, italic: font.italic || undefined } : x)));
+      select?.(hit.id);
+    } else {
+      const it = { ...newItem("text", t, t + 3, W, H), text: font.family, font: css, weight: font.weight, italic: font.italic || undefined };
+      const pl = { ...it, x: Math.round(px - it.w / 2), y: Math.round(py - it.h / 2) };
+      L.update([...L.items, pl]);
+      select?.(pl.id);
+    }
+    return;
+  }
   if (f.type.startsWith("audio/") && DROP.sound) {
     DROP.sound(await L.upload(f), t);
   } else if (f.type.startsWith("video/")) {
