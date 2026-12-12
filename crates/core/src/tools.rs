@@ -91,8 +91,9 @@ fn settings(c: &Ctx, a: &Value) -> Result<Value> {
             let locked = locked_changes(&cfg.0, &set);
             if !locked.is_empty() {
                 bail!(
-                    "{} can be changed only by the person, in Linnea's Settings screen or with `linnea settings` in a terminal: these settings run programs, hold keys, send work to a server or give agents more steps. Nothing was changed; ask the person to do it.",
-                    locked.join(", ")
+                    "{} can be changed only by the person, in Linnea's Settings screen or with `linnea settings` in a terminal: these settings run programs, hold keys, send work to a server or give agents more steps. Nothing was changed; ask the person to do it.{}",
+                    locked.join(", "),
+                    if locked.iter().any(|l| l == "mode") { " To work in another mode for this connection when the person asks, call `mode preset=…`." } else { "" }
                 );
             }
         }
@@ -628,9 +629,9 @@ fn film_pictures(name: &str, v: &Value) -> Vec<Vec<u8>> {
 }
 
 /// The last few requests and answers, so "a bit bigger" means something on the next turn.
-fn history(path: &std::path::Path) -> String {
+fn history(path: &std::path::Path, keep: usize) -> String {
     let h = read_json_or(path, json!([]));
-    let last: Vec<&Value> = h.as_array().map(|a| a.iter().rev().take(3).collect()).unwrap_or_default();
+    let last: Vec<&Value> = h.as_array().map(|a| a.iter().rev().take(keep).collect()).unwrap_or_default();
     if last.is_empty() {
         return String::new();
     }
@@ -679,6 +680,11 @@ fn step_text(name: &str, a: &Value, tr: bool) -> String {
     }
 }
 
+/// The mode's wish for short answers, as a line for the assistants.
+fn short_reply(mode: &crate::modes::Profile) -> &'static str {
+    if mode.short_replies() { " Keep the answer to one or two short sentences." } else { "" }
+}
+
 /// The interface language, for what the assistants write to the person.
 pub(crate) fn person_language(cfg: &Config) -> &'static str {
     match cfg.str("ui.lang").as_str() { "tr" => "Turkish", "pt" => "Brazilian Portuguese", "de" => "German", _ => "English" }
@@ -710,9 +716,11 @@ fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
     if let Some(e) = js(a, "element").filter(|e| !e.is_empty()) {
         user.push_str(&format!("They have the element with id `{e}` selected.\n"));
     }
+    let mode = crate::modes::profile(&c.cfg);
+    let max_steps = mode.steps();
     let hist_path = f.dir.join(".videohub").join("assistant.json");
-    user.push_str(&history(&hist_path));
-    user.push_str(&format!("\nThe person uses the app in {}; answer in it.\nRequest: {prompt}", person_language(&c.cfg)));
+    user.push_str(&history(&hist_path, mode.history()));
+    user.push_str(&format!("\nThe person uses the app in {}; answer in it.{}\nRequest: {prompt}", person_language(&c.cfg), short_reply(&mode)));
     let mut steps = 0;
     let mut changed: Vec<String> = vec![];
     let cfg = c.cfg.clone();
@@ -727,7 +735,7 @@ fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
     let _ = write_json(&live_path, &json!({"running": true, "prompt": prompt, "started": since, "steps": []}));
     let mut exec = |name: &str, args: &Value| -> llm::ToolOut {
         steps += 1;
-        rep.p((steps as f64 / 30.0).min(0.95), name);
+        rep.p((steps as f64 / max_steps as f64).min(0.95), name);
         if rep.cancelled() {
             return "Error: cancelled by the user".to_string().into();
         }
@@ -738,7 +746,7 @@ fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
         let mut args = if args.is_object() { args.clone() } else { json!({}) };
         args["film"] = json!(id);
         if name == "hub_frame" && args.get("scale").is_none() {
-            args["scale"] = json!(0.5);
+            args["scale"] = json!(mode.assistant_frame_scale());
         }
         log.push(json!({"text": step_text(name, &args, tr_ui), "tool": name}));
         let _ = write_json(&live_path, &json!({"running": true, "prompt": prompt, "started": since, "steps": log}));
@@ -770,7 +778,7 @@ fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
         let _ = write_json(&live_path, &json!({"running": true, "prompt": prompt, "started": since, "steps": log}));
         out
     };
-    let result = llm::agent(&c.cfg, FILM_ASSISTANT, &user, &specs, &mut exec, 30);
+    let result = llm::agent(&c.cfg, FILM_ASSISTANT, &user, &specs, &mut exec, max_steps);
     let _ = write_json(&live_path, &json!({"running": false, "prompt": prompt, "started": since, "steps": log}));
     let answer = result?;
     remember(&hist_path, json!({"q": prompt, "a": answer, "since": since, "changed": changed, "steps": log.len()}));
@@ -788,14 +796,17 @@ fn ask(c: &Ctx, a: &Value) -> Result<Value> {
         p.id(), p.title(), json!({"media": state["media"], "transcript": state["transcript"], "reels": state["reels"], "open_notes": p.notes().iter().filter(|n| jsd(n, "status", "") == "open").collect::<Vec<_>>()}),
         project::taste()["rules"]
     );
-    let user = format!("{user}\nThe person uses the app in {}; answer in it.", person_language(&c.cfg));
+    let mode = crate::modes::profile(&c.cfg);
+    // the reel assistant takes four fifths of the film assistant's steps (24 of 30 in Linnea's mode)
+    let max_steps = (mode.steps() * 4 / 5).max(3);
+    let user = format!("{user}\nThe person uses the app in {}; answer in it.{}", person_language(&c.cfg), short_reply(&mode));
     let mut steps = 0;
     let cfg = c.cfg.clone();
     let rep = c.rep.clone();
     let pid = p.id().to_string();
     let mut exec = |name: &str, args: &Value| -> llm::ToolOut {
         steps += 1;
-        rep.p((steps as f64 / 24.0).min(0.95), name);
+        rep.p((steps as f64 / max_steps as f64).min(0.95), name);
         if rep.cancelled() {
             return "Error: cancelled by the user".to_string().into();
         }
@@ -813,15 +824,15 @@ fn ask(c: &Ctx, a: &Value) -> Result<Value> {
         }
     };
     let hist_path = crate::config::state_dir(&p.dir).join("assistant.json");
-    let user = format!("{user}\n{}", history(&hist_path));
-    let answer = llm::agent(&c.cfg, ASSISTANT, &user, &specs, &mut exec, 24)?;
+    let user = format!("{user}\n{}", history(&hist_path, mode.history()));
+    let answer = llm::agent(&c.cfg, ASSISTANT, &user, &specs, &mut exec, max_steps)?;
     remember(&hist_path, json!({"q": prompt, "a": answer}));
     Ok(json!({"answer": answer, "steps": steps}))
 }
 
 const T: &[Tool] = &[
         Tool { name: "doctor", desc: "Check this machine: ffmpeg, yt-dlp, whisper.cpp and its model, the face model, fonts, the encoder, API keys. Each missing part comes with its fix.", params: &[], long: false, app_only: false, run: doctor },
-        Tool { name: "settings", desc: "Read the settings; `set` merges changes (transcribe.backend whisper.cpp|openai|groq|elevenlabs, transcribe.lang, llm.provider none|anthropic|openai|local, llm.model, render.encoder auto|x264, ui.theme). Tool paths (tools.*), keys.*, llm.base_url, images.local_url, eye_contact.*, workspace, films.roots, render.agent and publish.agent are changed only by the person, in Linnea's Settings screen or a terminal. Keys are never returned.", params: &[("set", "object", "Settings to merge")], long: false, app_only: false, run: settings },
+        Tool { name: "settings", desc: "Read the settings; `set` merges changes (transcribe.backend whisper.cpp|openai|groq|elevenlabs, transcribe.lang, llm.provider none|anthropic|openai|local, llm.model, render.encoder auto|x264, ui.theme). Tool paths (tools.*), keys.*, llm.base_url, images.local_url, eye_contact.*, workspace, films.roots, render.agent, publish.agent and the saved mode are changed only by the person, in Linnea's Settings screen or a terminal. Keys are never returned.", params: &[("set", "object", "Settings to merge")], long: false, app_only: false, run: settings },
         Tool { name: "projects", desc: "List the projects in the workspace.", params: &[], long: false, app_only: false, run: projects },
         Tool { name: "project", desc: "One project's state: source, media, transcript, reels, clip candidates, notes, renders. `set` changes title, status or active_reel.", params: &[P, ("set", "object", "title / status / active_reel")], long: false, app_only: false, run: project },
         Tool { name: "import", desc: "Start a project from a video file on this computer or from a link (YouTube and anything yt-dlp reads). Makes the preview proxy, voice track and waveform.", params: &[("source!", "string", "File path or URL"), ("title", "string", "Project title")], long: true, app_only: false, run: import },
@@ -861,7 +872,7 @@ const T: &[Tool] = &[
 /// Every tool: the film tools (hub_*, VideoHub's surface) and the footage editor's.
 pub fn all() -> &'static [&'static Tool] {
     static A: std::sync::OnceLock<Vec<&'static Tool>> = std::sync::OnceLock::new();
-    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(crate::looks::TOOLS.iter()).chain(crate::userfonts::TOOLS.iter()).chain(crate::voiceover::TOOLS.iter()).chain(crate::track::TOOLS.iter()).chain(T.iter()).collect())
+    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(crate::looks::TOOLS.iter()).chain(crate::userfonts::TOOLS.iter()).chain(crate::voiceover::TOOLS.iter()).chain(crate::track::TOOLS.iter()).chain(crate::modes::TOOLS.iter()).chain(T.iter()).collect())
 }
 
 fn summarize(name: &str, a: &Value, v: &Value) -> String {

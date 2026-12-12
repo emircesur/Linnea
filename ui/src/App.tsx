@@ -11,6 +11,7 @@ import { ThumbStudio } from "./Studio";
 import { Designs } from "./Designs";
 import { Palette } from "lucide-react";
 import { SecurityLog } from "./security-panel";
+import { ModeSettings } from "./modes-panel";
 import { PuppetsPage } from "./PuppetsPage";
 import { KeysEditor } from "./Ai";
 import { arrange, CardActions, deleteItem, ListTools, renameItem, useStars } from "./Manage";
@@ -399,6 +400,9 @@ function ToolsDownloadOne({ what, label, say }: { what: string[]; label: string;
   );
 }
 
+const SET_TABS = ["general", "modes", "ai", "tools", "folders", "security"] as const;
+type SetTab = (typeof SET_TABS)[number];
+
 function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof useLoad<Json>>; settings: ReturnType<typeof useLoad<Json>>; say: (s: string) => void; upd: Update }) {
   const d = doctor.data;
   const s = settings.data;
@@ -414,172 +418,198 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
     }
   };
   const [keys, setKeys] = useState<Record<string, string>>({});
+  // the open tab, kept on this computer
+  const [tab, setTab0] = useState<SetTab>(() => { try { const t = localStorage.getItem("ws.settingsTab") as SetTab; return t && SET_TABS.includes(t) ? t : "general"; } catch { return "general"; } });
+  const setTab = (t: SetTab) => { setTab0(t); try { localStorage.setItem("ws.settingsTab", t); } catch { /* private window */ } };
   const exe = (info.data?.exe || "").replace(/\//g, "\\") + "\\linnea.exe";
   const names: Record<string, string> = { ffmpeg: "ffmpeg", ffprobe: "ffprobe", "yt-dlp": "yt-dlp", whisper: "whisper.cpp" };
   const themes: [string, string, string, string][] = [["grafit", tx("Graphite"), "#18181a", "#0e0e10"], ["gece", tx("Night"), "#141820", "#0b0e13"], ["kagit", tx("Paper"), "#ffffff", "#f2f1ee"], ["workshop", tx("Workshop"), "#272c36", "#1b1f27"]];
   if (!d || !s) return <div className="page"><div className="muted">{tx("Loading")}</div></div>;
+  const tabs: [SetTab, string][] = [["general", tx("General")], ["modes", tx("Modes")], ["ai", tx("AI and agents")], ["tools", tx("Tools")], ["folders", tx("Folders")], ["security", tx("Security")]];
   return (
     <div className="page">
       <div className="sets">
         <div className="page-head" style={{ marginBottom: 0 }}><h1>{tx("Settings")}</h1></div>
-        <UpdateSettings u={upd} auto={s.update?.check !== false} setAuto={(b) => set({ update: { check: b } })} say={say} />
-        <section>
-          <h2>{tx("Tools")}</h2>
-          <div className="card box list-rows">
-            {d.tools.map((t: Json) => (
-              <div className="line" key={t.tool}>
-                <div className="rowx"><span className={`dot ${t.ok ? "ok" : "bad"}`} />{names[t.tool]}</div>
-                <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{t.ok ? t.path : t.fix}</small>
+        <div className="tabs set-tabs" role="tablist">
+          {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+        </div>
+        {tab === "general" && (
+          <>
+          <section>
+            <h2>{tx("Language")}</h2>
+            <div className="seg">
+              {([["en", "English"], ["tr", "Türkçe"], ["pt", "Português"], ["de", "Deutsch"]] as const).map(([k, l]) => (
+                <button key={k} className={lang === k ? "on" : ""} onClick={() => tool("settings", { set: { ui: { lang: k } } }).then(() => setLang(k)).catch((e) => say(e.message))}>{l}</button>
+              ))}
+            </div>
+          </section>
+          <section>
+            <h2>{tx("Appearance")}</h2>
+            <div className="grid2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+              {themes.map(([id, label, a, b]) => (
+                <button key={id} className={`opt ${s.ui.theme === id ? "on" : ""}`} style={{ flexDirection: "column", gap: 8 }} onClick={() => set({ ui: { theme: id } })}>
+                  <span className="theme-sw"><span style={{ background: a }} /><span style={{ background: b, display: "grid", placeItems: "center" }}><span style={{ width: 8, height: 8, background: "var(--accent)", borderRadius: 4 }} /></span></span>
+                  <b>{label}</b>
+                </button>
+              ))}
+            </div>
+            {s.ui.theme === "workshop" && <div style={{ marginTop: 14 }}><LookFields /></div>}
+          </section>
+          <UpdateSettings u={upd} auto={s.update?.check !== false} setAuto={(b) => set({ update: { check: b } })} say={say} />
+          </>
+        )}
+        {tab === "modes" && <ModeSettings say={say} />}
+        {tab === "ai" && (
+          <>
+          <section>
+            <h2>{tx("Assistant")}</h2>
+            <div className="card box list-rows">
+              <div className="line">
+                <div>{tx("Model provider")}</div>
+                <div className="seg">
+                  {[["none", tx("Off")], ["anthropic", "Claude"], ["openai", "OpenAI"], ["local", tx("Local server")]].map(([k, l]) => (
+                    <button key={k} className={(s.llm.provider || "none") === k ? "on" : ""} onClick={() => set({ llm: { provider: k } })}>{l}</button>
+                  ))}
+                </div>
                 <span />
               </div>
-            ))}
-            <div className="line">
-              <div className="rowx"><span className={`dot ${d.whisper_model.ok ? "ok" : "bad"}`} />{tx("Whisper model")}</div>
-              <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{d.whisper_model.ok ? d.whisper_model.path : d.whisper_model.fix}</small>
-              <span />
+              {s.llm.provider === "local" && (
+                <div className="line">
+                  <div>{tx("Address")}<small>Ollama, LM Studio</small></div>
+                  <input className="input" defaultValue={s.llm.base_url} onBlur={(e) => set({ llm: { base_url: e.target.value } })} />
+                  <span />
+                </div>
+              )}
+              {s.llm.provider && s.llm.provider !== "none" && (
+                <div className="line">
+                  <div>Model<small>{tx("Default if empty")}</small></div>
+                  <input className="input" defaultValue={s.llm.model} placeholder={s.llm.provider === "anthropic" ? "claude-opus-5-5" : s.llm.provider === "local" ? "llama3.1" : ""} onBlur={(e) => set({ llm: { model: e.target.value } })} />
+                  <span />
+                </div>
+              )}
+              {(s.llm.provider === "anthropic" || s.llm.provider === "openai") && (
+                <div className="line">
+                  <div>{tx("API key")}<small>{s.keys[s.llm.provider] ? tx("Saved") : tx("None")}</small></div>
+                  <input className="input" type="password" placeholder={tx("New key")} value={keys[s.llm.provider] || ""} onChange={(e) => setKeys({ ...keys, [s.llm.provider]: e.target.value })} />
+                  <button className="btn sm" disabled={!keys[s.llm.provider]} onClick={() => set({ keys: { [s.llm.provider]: keys[s.llm.provider] } }).then(() => setKeys({}))}>{tx("Save")}</button>
+                </div>
+              )}
             </div>
-            <div className="line">
-              <div className="rowx"><span className={`dot ${d.face_model.ok ? "ok" : "bad"}`} />{tx("Face model")}</div>
-              <small style={{ color: "var(--text-3)", fontSize: 12 }}>{d.face_model.ok ? tx("The 9:16 frame follows the speaker's face") : d.face_model.fix}</small>
-              <span />
+          </section>
+          <section>
+            <h2>{tx("Agent connection")}</h2>
+            <p className="sec" style={{ marginBottom: 12 }}>{tx("Claude Code and other MCP clients use Linnea with the same tools. Every change an agent makes shows up in the open project at once.")}</p>
+            <div className="code">{`claude mcp add linnea -- "${exe}" mcp`}</div>
+            <div className="rowx" style={{ marginTop: 8 }}>
+              <button className="btn sm" onClick={() => navigator.clipboard.writeText(`claude mcp add linnea -- "${exe}" mcp`).then(() => say(tx("Command copied")))}>{tx("Copy command")}</button>
+              <span className="muted" style={{ fontSize: 12 }}>{tx("The same tools in a terminal: linnea tools")}</span>
             </div>
-            <div className="line">
-              <div>{tx("Folders")}</div>
-              <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{tx("Tools:")} {d.tools_folder}<br />{tx("Models:")} {d.models_folder}<br />{tx("Fonts:")} {d.fonts_folder}</small>
-              <div className="stack" style={{ gap: 8 }}><button className="btn sm" onClick={() => doctor.reload()}>{tx("Check again")}</button><ToolsDownload done={() => doctor.reload()} say={say} /></div>
+            <p className="sec" style={{ margin: "14px 0 8px" }}>{tx("Linnea is not tied to Claude: any AI that speaks MCP works with it, for example Codex, Gemini CLI, Cursor, VS Code, Windsurf or a local model in LM Studio. Give it this server:")}</p>
+            <div className="code">{`{"mcpServers": {"linnea": {"command": "${exe.replace(/\\/g, "/")}", "args": ["mcp"]}}}`}</div>
+          </section>
+          <section>
+            <h2>{tx("Keys and services")}</h2>
+            <p className="sec" style={{ marginBottom: 12 }}>{tx("Enter keys only for the services you use. Local options (whisper.cpp, Piper, person matte, a local model server) need no key and send nothing.")}</p>
+            <KeysEditor s={s} set={set} say={say} />
+            <div className="rowx" style={{ marginTop: 8 }}>
+              <ToolsDownloadOne what={["matte"]} label={tx("Person matte model (RVM, 15 MB)")} say={say} />
+              <ToolsDownloadOne what={["matte:birefnet-portrait"]} label="BiRefNet portrait (973 MB)" say={say} />
+              <ToolsDownloadOne what={["piper", "voice:tr", "voice:en"]} label={tx("Piper + TR/EN voices (local dubbing)")} say={say} />
             </div>
-          </div>
-        </section>
-        <section>
-          <h2>{tx("Transcription")}</h2>
-          <div className="card box list-rows">
-            <div className="line">
-              <div>{tx("Engine")}</div>
-              <div className="seg">
-                {[["whisper.cpp", tx("Local")], ["openai", "OpenAI"], ["groq", "Groq"], ["elevenlabs", "ElevenLabs"]].map(([k, l]) => (
-                  <button key={k} className={s.transcribe.backend === k ? "on" : ""} onClick={() => set({ transcribe: { backend: k } })}>{l}</button>
-                ))}
-              </div>
-              <span />
-            </div>
-            <div className="line">
-              <div>{tx("Language")}<small>auto, tr, en…</small></div>
-              <input className="input" style={{ maxWidth: 160 }} defaultValue={s.transcribe.lang} onBlur={(e) => e.target.value !== s.transcribe.lang && set({ transcribe: { lang: e.target.value } })} />
-              <span />
-            </div>
-            {s.transcribe.backend !== "whisper.cpp" && (
+          </section>
+          </>
+        )}
+        {tab === "tools" && (
+          <>
+          <section>
+            <h2>{tx("Tools")}</h2>
+            <div className="card box list-rows">
+              {d.tools.map((t: Json) => (
+                <div className="line" key={t.tool}>
+                  <div className="rowx"><span className={`dot ${t.ok ? "ok" : "bad"}`} />{names[t.tool]}</div>
+                  <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{t.ok ? t.path : t.fix}</small>
+                  <span />
+                </div>
+              ))}
               <div className="line">
-                <div>{tx("API key")}<small>{s.keys[s.transcribe.backend] ? tx("Saved") : tx("None")}</small></div>
-                <input className="input" type="password" placeholder={tx("New key")} value={keys[s.transcribe.backend] || ""} onChange={(e) => setKeys({ ...keys, [s.transcribe.backend]: e.target.value })} />
-                <button className="btn sm" disabled={!keys[s.transcribe.backend]} onClick={() => set({ keys: { [s.transcribe.backend]: keys[s.transcribe.backend] } }).then(() => setKeys({}))}>{tx("Save")}</button>
-              </div>
-            )}
-            {s.transcribe.backend !== "whisper.cpp" && <div className="line" style={{ gridTemplateColumns: "1fr" }}><small style={{ color: "var(--text-3)", fontSize: 12 }}>{tx("With this option the audio is sent to the service you chose. The local engine sends nothing.")}</small></div>}
-          </div>
-        </section>
-        <section>
-          <h2>{tx("Assistant")}</h2>
-          <div className="card box list-rows">
-            <div className="line">
-              <div>{tx("Model provider")}</div>
-              <div className="seg">
-                {[["none", tx("Off")], ["anthropic", "Claude"], ["openai", "OpenAI"], ["local", tx("Local server")]].map(([k, l]) => (
-                  <button key={k} className={(s.llm.provider || "none") === k ? "on" : ""} onClick={() => set({ llm: { provider: k } })}>{l}</button>
-                ))}
-              </div>
-              <span />
-            </div>
-            {s.llm.provider === "local" && (
-              <div className="line">
-                <div>{tx("Address")}<small>Ollama, LM Studio</small></div>
-                <input className="input" defaultValue={s.llm.base_url} onBlur={(e) => set({ llm: { base_url: e.target.value } })} />
+                <div className="rowx"><span className={`dot ${d.whisper_model.ok ? "ok" : "bad"}`} />{tx("Whisper model")}</div>
+                <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{d.whisper_model.ok ? d.whisper_model.path : d.whisper_model.fix}</small>
                 <span />
               </div>
-            )}
-            {s.llm.provider && s.llm.provider !== "none" && (
               <div className="line">
-                <div>Model<small>{tx("Default if empty")}</small></div>
-                <input className="input" defaultValue={s.llm.model} placeholder={s.llm.provider === "anthropic" ? "claude-opus-5-5" : s.llm.provider === "local" ? "llama3.1" : ""} onBlur={(e) => set({ llm: { model: e.target.value } })} />
+                <div className="rowx"><span className={`dot ${d.face_model.ok ? "ok" : "bad"}`} />{tx("Face model")}</div>
+                <small style={{ color: "var(--text-3)", fontSize: 12 }}>{d.face_model.ok ? tx("The 9:16 frame follows the speaker's face") : d.face_model.fix}</small>
                 <span />
               </div>
-            )}
-            {(s.llm.provider === "anthropic" || s.llm.provider === "openai") && (
               <div className="line">
-                <div>{tx("API key")}<small>{s.keys[s.llm.provider] ? tx("Saved") : tx("None")}</small></div>
-                <input className="input" type="password" placeholder={tx("New key")} value={keys[s.llm.provider] || ""} onChange={(e) => setKeys({ ...keys, [s.llm.provider]: e.target.value })} />
-                <button className="btn sm" disabled={!keys[s.llm.provider]} onClick={() => set({ keys: { [s.llm.provider]: keys[s.llm.provider] } }).then(() => setKeys({}))}>{tx("Save")}</button>
-              </div>
-            )}
-          </div>
-        </section>
-        <section>
-          <h2>{tx("Keys and services")}</h2>
-          <p className="sec" style={{ marginBottom: 12 }}>{tx("Enter keys only for the services you use. Local options (whisper.cpp, Piper, person matte, a local model server) need no key and send nothing.")}</p>
-          <KeysEditor s={s} set={set} say={say} />
-          <div className="rowx" style={{ marginTop: 8 }}>
-            <ToolsDownloadOne what={["matte"]} label={tx("Person matte model (RVM, 15 MB)")} say={say} />
-            <ToolsDownloadOne what={["matte:birefnet-portrait"]} label="BiRefNet portrait (973 MB)" say={say} />
-            <ToolsDownloadOne what={["piper", "voice:tr", "voice:en"]} label={tx("Piper + TR/EN voices (local dubbing)")} say={say} />
-          </div>
-        </section>
-        <section>
-          <h2>{tx("Agent connection")}</h2>
-          <p className="sec" style={{ marginBottom: 12 }}>{tx("Claude Code and other MCP clients use Linnea with the same tools. Every change an agent makes shows up in the open project at once.")}</p>
-          <div className="code">{`claude mcp add linnea -- "${exe}" mcp`}</div>
-          <div className="rowx" style={{ marginTop: 8 }}>
-            <button className="btn sm" onClick={() => navigator.clipboard.writeText(`claude mcp add linnea -- "${exe}" mcp`).then(() => say(tx("Command copied")))}>{tx("Copy command")}</button>
-            <span className="muted" style={{ fontSize: 12 }}>{tx("The same tools in a terminal: linnea tools")}</span>
-          </div>
-        </section>
-        <section>
-          <h2>{tx("Language")}</h2>
-          <div className="seg">
-            {([["en", "English"], ["tr", "Türkçe"], ["pt", "Português"], ["de", "Deutsch"]] as const).map(([k, l]) => (
-              <button key={k} className={lang === k ? "on" : ""} onClick={() => tool("settings", { set: { ui: { lang: k } } }).then(() => setLang(k)).catch((e) => say(e.message))}>{l}</button>
-            ))}
-          </div>
-        </section>
-        <section>
-          <h2>{tx("Appearance")}</h2>
-          <div className="grid2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-            {themes.map(([id, label, a, b]) => (
-              <button key={id} className={`opt ${s.ui.theme === id ? "on" : ""}`} style={{ flexDirection: "column", gap: 8 }} onClick={() => set({ ui: { theme: id } })}>
-                <span className="theme-sw"><span style={{ background: a }} /><span style={{ background: b, display: "grid", placeItems: "center" }}><span style={{ width: 8, height: 8, background: "var(--accent)", borderRadius: 4 }} /></span></span>
-                <b>{label}</b>
-              </button>
-            ))}
-          </div>
-          {s.ui.theme === "workshop" && <div style={{ marginTop: 14 }}><LookFields /></div>}
-        </section>
-        <section>
-          <h2>{tx("Watched film folders")}</h2>
-          <p className="sec" style={{ marginBottom: 12 }}>{tx("List film projects from other places too, besides the films folder in the workspace. Container: every subfolder is a film.")}</p>
-          <div className="card box list-rows">
-            {(s.films?.roots || []).map((r: Json, i: number) => (
-              <div className="line" key={i}>
-                <div>{(r.type || "container") === "project" ? tx("Single film") : tx("Container")}</div>
-                <span className="num sec" style={{ fontSize: 12, wordBreak: "break-all" }}>{r.path || r}</span>
-                <button className="btn sm ghost" onClick={() => set({ films: { roots: s.films.roots.filter((_: Json, k: number) => k !== i) } })}>{tx("Remove")}</button>
-              </div>
-            ))}
-            <div className="line">
-              <div>{tx("Add")}</div>
-              <span />
-              <div className="rowx">
-                <button className="btn sm" onClick={async () => { const r = await tool("pick_file", { folder: true }); if (r.path) set({ films: { roots: [...(s.films?.roots || []), { path: r.path, type: "container" }] } }); }}>{tx("Container")}</button>
-                <button className="btn sm" onClick={async () => { const r = await tool("pick_file", { folder: true }); if (r.path) set({ films: { roots: [...(s.films?.roots || []), { path: r.path, type: "project" }] } }); }}>{tx("Single film")}</button>
+                <div>{tx("Folders")}</div>
+                <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{tx("Tools:")} {d.tools_folder}<br />{tx("Models:")} {d.models_folder}<br />{tx("Fonts:")} {d.fonts_folder}</small>
+                <div className="stack" style={{ gap: 8 }}><button className="btn sm" onClick={() => doctor.reload()}>{tx("Check again")}</button><ToolsDownload done={() => doctor.reload()} say={say} /></div>
               </div>
             </div>
-          </div>
-        </section>
-        <section>
-          <h2>{tx("Workspace")}</h2>
-          <div className="rowx">
-            <input className="input" readOnly value={s.workspace} />
-            <button className="btn" onClick={async () => { const r = await tool("pick_file", { folder: true }); if (r.path) set({ workspace: r.path }); }}><FolderOpen />{tx("Change")}</button>
-          </div>
-        </section>
-        <SecurityLog />
+          </section>
+          <section>
+            <h2>{tx("Transcription")}</h2>
+            <div className="card box list-rows">
+              <div className="line">
+                <div>{tx("Engine")}</div>
+                <div className="seg">
+                  {[["whisper.cpp", tx("Local")], ["openai", "OpenAI"], ["groq", "Groq"], ["elevenlabs", "ElevenLabs"]].map(([k, l]) => (
+                    <button key={k} className={s.transcribe.backend === k ? "on" : ""} onClick={() => set({ transcribe: { backend: k } })}>{l}</button>
+                  ))}
+                </div>
+                <span />
+              </div>
+              <div className="line">
+                <div>{tx("Language")}<small>auto, tr, en…</small></div>
+                <input className="input" style={{ maxWidth: 160 }} defaultValue={s.transcribe.lang} onBlur={(e) => e.target.value !== s.transcribe.lang && set({ transcribe: { lang: e.target.value } })} />
+                <span />
+              </div>
+              {s.transcribe.backend !== "whisper.cpp" && (
+                <div className="line">
+                  <div>{tx("API key")}<small>{s.keys[s.transcribe.backend] ? tx("Saved") : tx("None")}</small></div>
+                  <input className="input" type="password" placeholder={tx("New key")} value={keys[s.transcribe.backend] || ""} onChange={(e) => setKeys({ ...keys, [s.transcribe.backend]: e.target.value })} />
+                  <button className="btn sm" disabled={!keys[s.transcribe.backend]} onClick={() => set({ keys: { [s.transcribe.backend]: keys[s.transcribe.backend] } }).then(() => setKeys({}))}>{tx("Save")}</button>
+                </div>
+              )}
+              {s.transcribe.backend !== "whisper.cpp" && <div className="line" style={{ gridTemplateColumns: "1fr" }}><small style={{ color: "var(--text-3)", fontSize: 12 }}>{tx("With this option the audio is sent to the service you chose. The local engine sends nothing.")}</small></div>}
+            </div>
+          </section>
+          </>
+        )}
+        {tab === "folders" && (
+          <>
+          <section>
+            <h2>{tx("Workspace")}</h2>
+            <div className="rowx">
+              <input className="input" readOnly value={s.workspace} />
+              <button className="btn" onClick={async () => { const r = await tool("pick_file", { folder: true }); if (r.path) set({ workspace: r.path }); }}><FolderOpen />{tx("Change")}</button>
+            </div>
+          </section>
+          <section>
+            <h2>{tx("Watched film folders")}</h2>
+            <p className="sec" style={{ marginBottom: 12 }}>{tx("List film projects from other places too, besides the films folder in the workspace. Container: every subfolder is a film.")}</p>
+            <div className="card box list-rows">
+              {(s.films?.roots || []).map((r: Json, i: number) => (
+                <div className="line" key={i}>
+                  <div>{(r.type || "container") === "project" ? tx("Single film") : tx("Container")}</div>
+                  <span className="num sec" style={{ fontSize: 12, wordBreak: "break-all" }}>{r.path || r}</span>
+                  <button className="btn sm ghost" onClick={() => set({ films: { roots: s.films.roots.filter((_: Json, k: number) => k !== i) } })}>{tx("Remove")}</button>
+                </div>
+              ))}
+              <div className="line">
+                <div>{tx("Add")}</div>
+                <span />
+                <div className="rowx">
+                  <button className="btn sm" onClick={async () => { const r = await tool("pick_file", { folder: true }); if (r.path) set({ films: { roots: [...(s.films?.roots || []), { path: r.path, type: "container" }] } }); }}>{tx("Container")}</button>
+                  <button className="btn sm" onClick={async () => { const r = await tool("pick_file", { folder: true }); if (r.path) set({ films: { roots: [...(s.films?.roots || []), { path: r.path, type: "project" }] } }); }}>{tx("Single film")}</button>
+                </div>
+              </div>
+            </div>
+          </section>
+          </>
+        )}
+        {tab === "security" && <SecurityLog />}
       </div>
     </div>
   );

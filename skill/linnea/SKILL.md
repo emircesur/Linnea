@@ -276,6 +276,19 @@ model rates one frame a second for expressions, laughter, gestures, graphics); `
 a whoosh. `speakers` (podcasts, interviews) + `crop.mode: "speaker"` follows whoever talks and splits the
 frame top/bottom when two react together.
 
+## Modes (how much Linnea checks and how much it sends back)
+
+The user picks a mode in Settings > Modes: `turbo` (Super fast), `fast`, `linnea` (the default), `xhigh`
+and `max`. Your connection starts in that mode. `mode` with no arguments shows it, what it trades away and
+the hand changes.
+- Change it only when the user asks ("go faster", "be thorough"): `mode preset=fast`, or one knob such as
+  `mode checks={"on": false}` or `mode tools=films`. It lasts for this connection only; the saved mode is the
+  user's, in Settings. `mode reset=true` drops your changes and goes back to it.
+- In the faster modes results are shorter (repeated `fix` hints and long element lists are left out) and some
+  tools may be hidden; a hidden tool's error names `mode tools=all`.
+- `checks.off` in a `hub_live` result means nothing was checked. Turn the check on (or ask for one
+  `hub_live` in `linnea`) before you call a film done.
+
 ## Rules
 
 - Every time in a reel is an ORIGINAL-recording second from `words`, except `"end"`, `"outro+N"`,

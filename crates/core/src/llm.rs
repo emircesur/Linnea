@@ -24,7 +24,10 @@ impl From<String> for ToolOut {
     }
 }
 
-const TOOL_TEXT_MAX: usize = 24000;
+/// The most of one tool result the model reads: the mode's `assistant.result_chars` (24000 in Linnea).
+fn tool_text_max(cfg: &Config) -> usize {
+    crate::modes::profile(cfg).result_chars()
+}
 fn b64(bytes: &[u8]) -> String {
     use base64::Engine;
     base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -49,7 +52,12 @@ fn model(cfg: &Config) -> String {
 
 fn claude(cfg: &Config, system: &str, messages: &Value, tools: &[ToolSpec]) -> Result<Value> {
     let key = cfg.key("anthropic").ok_or_else(|| anyhow!("no Anthropic API key. Add keys.anthropic in settings, or set ANTHROPIC_API_KEY."))?;
-    let mut body = json!({"model": model(cfg), "max_tokens": 16000, "system": system, "messages": messages, "fallbacks": "default"});
+    let mode = crate::modes::profile(cfg);
+    let mut body = json!({"model": model(cfg), "max_tokens": mode.max_tokens(), "system": system, "messages": messages, "fallbacks": "default"});
+    // the mode's thinking effort; Linnea's own mode sends none, so the model keeps its default
+    if !mode.effort().is_empty() {
+        body["output_config"] = json!({"effort": mode.effort()});
+    }
     if !tools.is_empty() {
         body["tools"] = json!(tools.iter().map(|t| json!({"name": t.name, "description": t.description, "input_schema": t.schema})).collect::<Vec<_>>());
         // a tool loop resends the tool list, the system prompt and the growing history every step: cache them
@@ -60,6 +68,11 @@ fn claude(cfg: &Config, system: &str, messages: &Value, tools: &[ToolSpec]) -> R
     let mut tries = 0u64;
     let (status, v) = loop {
         let r = net::post_json("https://api.anthropic.com/v1/messages", &headers, &body, 1200)?;
+        // a model that takes no effort setting (an older one named in Settings): ask again without it
+        if r.0 == 400 && body.get("output_config").is_some() && r.1.to_string().contains("effort") {
+            body.as_object_mut().map(|o| o.remove("output_config"));
+            continue;
+        }
         if matches!(r.0, 429 | 500 | 502 | 503 | 529) && tries < 2 {
             tries += 1;
             std::thread::sleep(std::time::Duration::from_secs(5 * tries));
@@ -114,6 +127,7 @@ pub fn complete(cfg: &Config, system: &str, user: &str) -> Result<String> {
 
 /// A tool loop: the model calls tools until it is done. `exec` runs one tool and returns its output.
 pub fn agent(cfg: &Config, system: &str, user: &str, tools: &[ToolSpec], exec: &mut dyn FnMut(&str, &Value) -> ToolOut, max_steps: usize) -> Result<String> {
+    let text_max = tool_text_max(cfg);
     match provider(cfg).as_str() {
         "none" => bail!("no language model is set up. Settings > Assistant: pick Claude, OpenAI, or a local server."),
         "anthropic" => {
@@ -136,7 +150,7 @@ pub fn agent(cfg: &Config, system: &str, user: &str, tools: &[ToolSpec], exec: &
                             .filter(|b| jsd(b, "type", "") == "tool_use")
                             .map(|b| {
                                 let out = exec(jsd(b, "name", ""), &b["input"]);
-                                let text: String = out.text.chars().take(TOOL_TEXT_MAX).collect();
+                                let text: String = out.text.chars().take(text_max).collect();
                                 let content = if out.images.is_empty() {
                                     json!(text)
                                 } else {
@@ -186,7 +200,7 @@ pub fn agent(cfg: &Config, system: &str, user: &str, tools: &[ToolSpec], exec: &
                         Ok(a) => exec(name, &a),
                         Err(e) => e.into(),
                     };
-                    messages.push(json!({"role": "tool", "tool_call_id": c["id"], "content": out.text.chars().take(TOOL_TEXT_MAX).collect::<String>()}));
+                    messages.push(json!({"role": "tool", "tool_call_id": c["id"], "content": out.text.chars().take(text_max).collect::<String>()}));
                     seen.extend(out.images.iter().map(|i| json!({"type": "image_url", "image_url": {"url": format!("data:image/jpeg;base64,{}", b64(i))}})));
                 }
                 // chat-completions tool messages are text only: the pictures follow as a user turn (OpenAI
