@@ -5,9 +5,10 @@
 // name (or else the first that starts with, or has, the words).
 import { lang } from "./i18n";
 import { PT } from "./i18n-pt";
+import { DE } from "./i18n-de";
 import { TR } from "./i18n-tr";
 
-const T: Record<string, string> = lang === "pt" ? PT : lang === "tr" ? TR : {};
+const T: Record<string, string> = lang === "pt" ? PT : lang === "tr" ? TR : lang === "de" ? DE : {};
 const exact = new Map<string, string>();
 const patterns: [RegExp, string][] = [];
 for (const [en, said] of Object.entries(T)) {

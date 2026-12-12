@@ -2,7 +2,7 @@
 //! Template fonts live in library/fonts; when one is missing a Windows system face stands in.
 use crate::util::*;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex};
 
 pub struct FaceInfo {
     /// Name ID 1: the family name GDI and libass select by.
@@ -43,11 +43,10 @@ const SYSTEM: &[&str] = &[
 ];
 const TEMPLATE_PREFIXES: &[&str] = &["montserrat", "inter", "geist", "unbounded", "oswald", "playfair", "caveat", "jetbrains", "firasans", "fira"];
 
-fn registry() -> &'static Vec<FaceInfo> {
-    static REG: OnceLock<Vec<FaceInfo>> = OnceLock::new();
-    REG.get_or_init(|| {
+fn scan() -> Vec<FaceInfo> {
+    {
         let mut v = vec![];
-        let mut dirs = vec![fonts_dir()];
+        let mut dirs = vec![fonts_dir(), crate::userfonts::user_fonts_dir()];
         if let Some(d) = dirs::data_local_dir() {
             dirs.push(d.join("Microsoft").join("Windows").join("Fonts"));
         }
@@ -76,7 +75,20 @@ fn registry() -> &'static Vec<FaceInfo> {
             }
         }
         v
-    })
+    }
+}
+
+static REG: Mutex<Option<&'static Vec<FaceInfo>>> = Mutex::new(None);
+
+fn registry() -> &'static Vec<FaceInfo> {
+    let mut g = REG.lock().unwrap_or_else(|e| e.into_inner());
+    *g.get_or_insert_with(|| Box::leak(Box::new(scan())))
+}
+
+/// Read the font folders again on the next lookup (a font was added). The old list stays alive: lookups made
+/// before may still point into it, and it is small.
+pub fn forget() {
+    *REG.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 fn fallback(family: &str) -> Option<&'static str> {

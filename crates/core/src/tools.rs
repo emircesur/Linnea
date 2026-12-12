@@ -680,8 +680,8 @@ fn step_text(name: &str, a: &Value, tr: bool) -> String {
 }
 
 /// The interface language, for what the assistants write to the person.
-fn person_language(cfg: &Config) -> &'static str {
-    match cfg.str("ui.lang").as_str() { "tr" => "Turkish", "pt" => "Brazilian Portuguese", _ => "English" }
+pub(crate) fn person_language(cfg: &Config) -> &'static str {
+    match cfg.str("ui.lang").as_str() { "tr" => "Turkish", "pt" => "Brazilian Portuguese", "de" => "German", _ => "English" }
 }
 
 fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
@@ -861,7 +861,7 @@ const T: &[Tool] = &[
 /// Every tool: the film tools (hub_*, VideoHub's surface) and the footage editor's.
 pub fn all() -> &'static [&'static Tool] {
     static A: std::sync::OnceLock<Vec<&'static Tool>> = std::sync::OnceLock::new();
-    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(crate::looks::TOOLS.iter()).chain(T.iter()).collect())
+    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(crate::looks::TOOLS.iter()).chain(crate::userfonts::TOOLS.iter()).chain(crate::voiceover::TOOLS.iter()).chain(crate::track::TOOLS.iter()).chain(T.iter()).collect())
 }
 
 fn summarize(name: &str, a: &Value, v: &Value) -> String {

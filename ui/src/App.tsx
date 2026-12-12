@@ -56,7 +56,7 @@ export function App() {
   // the language chosen in the installer or in Settings wins over what this window remembered
   useEffect(() => {
     const l = settings.data?.ui?.lang;
-    if (l === "en" || l === "tr" || l === "pt") setLang(l);
+    if (l === "en" || l === "tr" || l === "pt" || l === "de") setLang(l);
   }, [settings.data?.ui?.lang]);
   useEffect(() => {
     document.title = BRAND;
@@ -534,7 +534,7 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
         <section>
           <h2>{tx("Language")}</h2>
           <div className="seg">
-            {([["en", "English"], ["tr", "Türkçe"], ["pt", "Português"]] as const).map(([k, l]) => (
+            {([["en", "English"], ["tr", "Türkçe"], ["pt", "Português"], ["de", "Deutsch"]] as const).map(([k, l]) => (
               <button key={k} className={lang === k ? "on" : ""} onClick={() => tool("settings", { set: { ui: { lang: k } } }).then(() => setLang(k)).catch((e) => say(e.message))}>{l}</button>
             ))}
           </div>
