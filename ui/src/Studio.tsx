@@ -1,7 +1,8 @@
 // The edits made without code: sound layers, 2D layers over a film, and the Thumbnail Studio.
 import { tx } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, Headphones, Image as ImageIcon, Pencil, Play, Plus, Square, Trash2, Type, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, Download, Eye, EyeOff, FolderOpen, Headphones, Image as ImageIcon, MousePointer2, Pencil, Play, Plus, Square, Trash2, Type, Volume2, VolumeX, X } from "lucide-react";
+import { ARROW_DIRS, boxOf, drawThumb, effectKind, FONT_CHOICES, isMark, jpegUnder, MARKS, sizeOf, TYPE_COLOR } from "./thumb-draw";
 import { CardActions, deleteItem, renameItem } from "./Manage";
 import { fileUrl, Json, tool, useLoad } from "./api";
 
@@ -268,137 +269,170 @@ export function LayerOverlay({ items, t, sel, setSel, update, W }: { items: Item
 
 // ---------- Thumbnail Studio ----------
 
-const TYPE_COLOR: Record<string, string> = { background: "#2a2f3a", character: "#4f7cac", face: "#4f7cac", object: "#7a6a4f", effect: "#c0392b", text: "#e9b84a", prop: "#6b8f71" };
-const fillSlots = (s: string, v: Json) => String(s || "").replace(/\{\{(\w+)\}\}/g, (_, k) => v?.[k] ?? "");
-
-function drawThumb(g: CanvasRenderingContext2D, doc: Json, W: number, H: number, bg: HTMLImageElement | null, sketch: boolean) {
-  g.clearRect(0, 0, W, H);
-  if (bg) {
-    const s = Math.max(W / bg.width, H / bg.height);
-    g.drawImage(bg, (W - bg.width * s) / 2, (H - bg.height * s) / 2, bg.width * s, bg.height * s);
-  } else {
-    g.fillStyle = "#16181d";
-    g.fillRect(0, 0, W, H);
-  }
-  const pal: string[] = doc.style?.palette || [];
-  for (const l of doc.layers || []) {
-    const [x, y, w, h] = [(l.x ?? 0) * W, (l.y ?? 0) * H, (l.w ?? 1) * W, (l.h ?? 1) * H];
-    if (l.type === "text") {
-      const text = fillSlots(l.text || l.content || doc.values?.TITLE || l.desc, doc.values);
-      let px = h * 0.62;
-      g.font = `900 ${px}px "Segoe UI", system-ui, sans-serif`;
-      const tw = g.measureText(text).width;
-      if (tw > w) px *= w / tw;
-      g.font = `900 ${px}px "Segoe UI", system-ui, sans-serif`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.lineJoin = "round";
-      g.lineWidth = px * 0.16;
-      g.strokeStyle = l.stroke || "#000";
-      g.strokeText(text, x + w / 2, y + h / 2);
-      g.fillStyle = l.color || pal[2] || "#fff";
-      g.fillText(text, x + w / 2, y + h / 2);
-    } else if (sketch && l.type !== "background") {
-      g.fillStyle = (TYPE_COLOR[l.type] || "#555") + "55";
-      g.strokeStyle = l.color || TYPE_COLOR[l.type] || "#888";
-      g.lineWidth = Math.max(2, W / 400);
-      g.beginPath();
-      if (l.shape === "circle") g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-      else g.rect(x, y, w, h);
-      g.fill();
-      g.stroke();
-      g.fillStyle = "#fff";
-      g.font = `600 ${Math.max(14, W / 70)}px "Segoe UI", sans-serif`;
-      g.textAlign = "left";
-      g.textBaseline = "top";
-      g.fillText(l.name || l.type, x + 8, y + 6);
-    }
-  }
-}
+const FORMATS: [string, string][] = [["16:9", "16:9 YouTube"], ["9:16", "9:16 Shorts"]];
+const YT_MAX = 2 * 1024 * 1024;
+const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(2)} MB` : `${Math.round(n / 1024)} KB`);
 
 export function ThumbStudio({ say }: { say: (s: string) => void }) {
   const all = useLoad(() => tool("hub_thumbs"), []);
   const [id, setId] = useState("");
   const [tpl, setTpl] = useState("");
   const [title, setTitle] = useState("");
+  const [format, setFormat] = useState("16:9");
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
   const create = async () => {
-    const r = await tool("hub_thumb_new", { title: title || tx("Thumbnail"), template: tpl || undefined });
-    all.reload();
-    setId(r.id);
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await tool("hub_thumb_new", { title: title.trim() || tx("Thumbnail"), template: tpl || undefined, ...(tpl ? {} : { format }) });
+      all.reload();
+      setTitle("");
+      setId(r.id);
+    } catch (e: any) {
+      say(e.message);
+    }
+    setBusy(false);
   };
   if (id) return <ThumbEditor id={id} back={() => { setId(""); all.reload(); }} say={say} />;
   const tpls: Json[] = all.data?.templates || [];
+  const chosen = tpls.find((x) => x.id === tpl);
+  const words = q.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const thumbs: Json[] = [...(all.data?.thumbnails || [])]
+    .filter((th) => words.every((w) => `${th.title} ${th.template || ""}`.toLocaleLowerCase().includes(w)))
+    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
   return (
     <div className="page">
       <div className="wrap">
         <div className="page-head"><h1>{tx("Thumbnail studio")}</h1></div>
         <p className="sec" style={{ marginBottom: 16, maxWidth: 760 }}>{tx("Build a layout from a template, rough in the layers and give the brief to Claude. Claude makes the images and adds them with")} <span className="num">hub_thumb_variant</span> {tx("and they show up here at once. Pick one and add the title last yourself.")}</p>
-        <div className="card" style={{ padding: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 12, alignItems: "end" }}>
-          <div className="field"><label>{tx("Title")}</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tx("Video title")} /></div>
+        <div className="card" style={{ padding: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "1fr 1fr auto auto", gap: 12, alignItems: "end" }}>
+          <div className="field"><label>{tx("Title")}</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder={tx("Video title")} /></div>
           <div className="field"><label>{tx("Template")}</label><select className="select" value={tpl} onChange={(e) => setTpl(e.target.value)}><option value="">{tx("Blank")}</option>{tpls.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.format}</option>)}</select></div>
-          <button className="btn primary" onClick={create}><Plus />{tx("Create")}</button>
+          <div className="field"><label>{tx("Format")}</label><div className="seg">{FORMATS.map(([k]) => <button key={k} disabled={!!chosen} className={(chosen?.format || format) === k ? "on" : ""} onClick={() => setFormat(k)}>{k}</button>)}</div></div>
+          <button className="btn primary" disabled={busy} onClick={create}><Plus />{tx("Create")}</button>
         </div>
-        {tpl && <p className="sec" style={{ marginTop: -12, marginBottom: 24, fontSize: 12 }}>{tpls.find((x) => x.id === tpl)?.desc}</p>}
+        {chosen && (
+          <div className="rowx" style={{ marginTop: -12, marginBottom: 24, gap: 6, flexWrap: "wrap" }}>
+            <span className="sec" style={{ fontSize: 12 }}>{chosen.desc}</span>
+            {(chosen.tags || []).map((t: string) => <span key={t} className="tag">{t}</span>)}
+            {Object.keys(chosen.slots || {}).length > 0 && <span className="muted" style={{ fontSize: 12 }}>{tx("Fill in: {0}", Object.values(chosen.slots).map((s: any) => s.label).join(", "))}</span>}
+          </div>
+        )}
+        {(all.data?.thumbnails || []).length > 3 && <div className="rowx" style={{ marginBottom: 16 }}><input className="input" style={{ maxWidth: 320 }} placeholder={tx("Search thumbnails")} value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+        {!!all.data && !(all.data.thumbnails || []).length && <div className="empty">{tx("No thumbnails yet. Pick a template above, or ask Claude to start one.")}</div>}
         <div className="proj-grid">
-          {(all.data?.thumbnails || []).map((th: Json) => (
-            <button key={th.id} className="card proj" onClick={() => setId(th.id)}>
-              <CardActions actions={[{ icon: Pencil, label: tx("Rename"), run: () => renameItem("thumb", th.id, th.title || th.id, {}, say, all.reload) }, { icon: Trash2, label: tx("Delete"), danger: true, run: () => deleteItem("thumb", th.id, th.title || th.id, {}, say, all.reload) }]} />
-              <div className="thumb" style={{ aspectRatio: "16/9" }}>{(th.final || th.variants?.[0]) && <img src={fileUrl(th.final || th.variants[0])} alt="" />}</div>
-              <div className="meta"><b>{th.title}</b><span>{[th.format, th.variants?.length ? tx("{0} variants", th.variants.length) : tx("No variants"), th.final ? tx("Final ready") : ""].filter(Boolean).join(" · ")}</span></div>
-            </button>
-          ))}
+          {thumbs.map((th: Json) => {
+            const pic = th.final || th.variants?.[0];
+            return (
+              <button key={th.id} className="card proj" onClick={() => setId(th.id)}>
+                <CardActions actions={[{ icon: Pencil, label: tx("Rename"), run: () => renameItem("thumb", th.id, th.title || th.id, {}, say, all.reload) }, { icon: Trash2, label: tx("Delete"), danger: true, run: () => deleteItem("thumb", th.id, th.title || th.id, {}, say, all.reload) }]} />
+                <div className="thumb" style={{ aspectRatio: "16/10", display: "grid", placeItems: "center", background: "var(--sunken)" }}>
+                  {pic && <img src={fileUrl(pic, th.updated || th.final_bytes)} alt="" style={{ objectFit: "contain", width: "100%", height: "100%" }} />}
+                  {th.final && <span className="tc">{tx("Final")}</span>}
+                </div>
+                <div className="meta"><b>{th.title}</b><span>{[th.format, th.variants?.length ? tx("{0} variants", th.variants.length) : tx("No variants"), th.final ? tx("Final ready") : ""].filter(Boolean).join(" · ")}</span></div>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
   );
 }
 
+const isTyping = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+};
+
 function ThumbEditor({ id, back, say }: { id: string; back: () => void; say: (s: string) => void }) {
   const [data, setData] = useState<Json | null>(null);
   const [pick, setPick] = useState("");
   const [sel, setSel] = useState(-1);
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const [bg, setBg] = useState<HTMLImageElement | null>(null);
   const saveT = useRef<any>(0);
-  const load = () => tool("hub_thumb", { id }).then(setData);
+  // edits not on disk yet: the poll below must not put the old document back while they are on their way
+  const dirty = useRef(false);
+  const load = () => tool("hub_thumb", { id }).then((r) => setData((prev: Json | null) => (dirty.current && prev?.doc ? { ...r, doc: prev.doc } : r))).catch(() => {});
   useEffect(() => {
     load();
     const iv = setInterval(load, 3000); // variants an agent adds show up by themselves
     return () => clearInterval(iv);
   }, [id]);
   const doc = data?.doc;
-  const [W, H] = doc?.format === "9:16" ? [1080, 1920] : [1280, 720];
+  const [W, H] = sizeOf(doc?.format);
   useEffect(() => {
     if (!pick) return setBg(null);
     const im = new Image();
     im.onload = () => setBg(im);
+    im.onerror = () => { setPick(""); say(tx("The picture could not be opened")); };
     im.src = fileUrl(pick);
   }, [pick]);
+  // a variant taken away (here or by hand) is no longer the picked one
+  useEffect(() => { if (pick && data && !(data.variants || []).includes(pick)) setPick(""); }, [data?.variants?.join("|")]);
   useEffect(() => {
     const g = cv.current?.getContext("2d");
     if (g && doc) drawThumb(g, doc, W, H, bg, !bg);
   }, [doc, bg, W, H]);
-  const save = (next: Json) => {
-    setData({ ...data, doc: next });
-    clearTimeout(saveT.current);
-    saveT.current = setTimeout(() => {
-      const c = document.createElement("canvas");
-      c.width = W;
-      c.height = H;
-      drawThumb(c.getContext("2d")!, next, W, H, null, true);
-      tool("hub_thumb", { id, set: { values: next.values, layers: next.layers, format: next.format }, layout: c.toDataURL("image/png") });
-    }, 500);
+  const flush = (next: Json) => {
+    const c = document.createElement("canvas");
+    c.width = W2(next);
+    c.height = H2(next);
+    drawThumb(c.getContext("2d")!, next, c.width, c.height, null, true);
+    return tool("hub_thumb", { id, set: { values: next.values, layers: next.layers, format: next.format }, layout: c.toDataURL("image/png") })
+      .catch((e) => say(e.message))
+      .finally(() => { if (saveT.current === 0) dirty.current = false; });
   };
+  const save = (next: Json) => {
+    dirty.current = true;
+    setData((d: Json | null) => ({ ...d, doc: next }));
+    clearTimeout(saveT.current);
+    saveT.current = setTimeout(() => { saveT.current = 0; flush(next); }, 500);
+  };
+  const layers: Json[] = doc?.layers || [];
+  const setLayer = (i: number, patch: Json) => save({ ...doc, layers: layers.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
+  const addLayer = (l: Json) => { save({ ...doc, layers: [...layers, l] }); setSel(layers.length); };
+  const removeLayer = (i: number) => { save({ ...doc, layers: layers.filter((_, k) => k !== i) }); setSel(-1); };
+  const duplicateLayer = (i: number) => {
+    const l = layers[i];
+    const [x, y] = boxOf(l);
+    addLayer({ ...l, id: undefined, name: `${l.name || l.type} 2`, x: r2(Math.min(0.95, x + 0.03)), y: r2(Math.min(0.95, y + 0.03)) });
+  };
+  // keys: Delete removes the selected layer, arrows nudge it (Shift: ten times more), Ctrl+D copies it, Esc lets go
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (sel < 0 || !layers[sel] || isTyping(e)) return;
+      const step = e.shiftKey ? 0.05 : 0.005;
+      const mv: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (mv[e.key] && layers[sel].type !== "background") {
+        e.preventDefault();
+        const [x, y] = boxOf(layers[sel]);
+        setLayer(sel, { x: r3(x + mv[e.key][0]), y: r3(y + mv[e.key][1]) });
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        removeLayer(sel);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        duplicateLayer(sel);
+      } else if (e.key === "Escape") setSel(-1);
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  });
   const drag = (e: React.PointerEvent, i: number, mode: "move" | "size") => {
     e.stopPropagation();
+    e.preventDefault();
     setSel(i);
     const r = cv.current!.getBoundingClientRect();
     const [x0, y0] = [e.clientX, e.clientY];
-    const o = { ...doc.layers[i] };
+    const [ox, oy, ow, oh] = boxOf(doc.layers[i]);
     const mv = (ev: PointerEvent) => {
       const dx = (ev.clientX - x0) / r.width, dy = (ev.clientY - y0) / r.height;
-      const l = mode === "move" ? { x: r2((o.x ?? 0) + dx), y: r2((o.y ?? 0) + dy) } : { w: Math.max(0.03, r2((o.w ?? 1) + dx)), h: Math.max(0.03, r2((o.h ?? 1) + dy)) };
+      const l = mode === "move" ? { x: r3(ox + dx), y: r3(oy + dy) } : { w: Math.max(0.03, r3(ow + dx)), h: Math.max(0.03, r3(oh + dy)) };
       save({ ...doc, layers: doc.layers.map((x: Json, k: number) => (k === i ? { ...x, ...l } : x)) });
     };
     const up = () => {
@@ -410,81 +444,198 @@ function ThumbEditor({ id, back, say }: { id: string; back: () => void; say: (s:
   };
   const exportFinal = async () => {
     if (!bg) return say(tx("Choose a variant first"));
-    const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    drawThumb(c.getContext("2d")!, doc, W, H, bg, false);
-    await tool("hub_thumb", { id, final: c.toDataURL("image/png"), set: { status: "final" } });
-    load();
-    say(tx("final.png saved"));
+    setBusy(true);
+    try {
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      drawThumb(c.getContext("2d")!, doc, W, H, bg, false);
+      // PNG for the best copy, and a JPEG small enough for YouTube (2 MB at most)
+      const jpg = jpegUnder(c, YT_MAX);
+      await tool("hub_thumb", { id, final: c.toDataURL("image/png"), final_jpg: jpg.url, set: { status: "final", final_from: pick.split("/").pop() } });
+      await load();
+      say(jpg.bytes <= YT_MAX ? tx("final.png and final.jpg saved ({0})", kb(jpg.bytes)) : tx("final.jpg is {0}, more than YouTube's 2 MB", kb(jpg.bytes)));
+    } catch (e: any) {
+      say(e.message);
+    }
+    setBusy(false);
+  };
+  const removeVariant = async (v: string) => {
+    try {
+      if (pick === v) setPick("");
+      await tool("hub_thumb", { id, remove_variant: v.split("/").pop() });
+      load();
+      say(tx("Variant removed (kept in variants/removed)"));
+    } catch (e: any) {
+      say(e.message);
+    }
   };
   if (!doc) return <div className="page"><span className="muted">{tx("Loading")}</span></div>;
-  const L = doc.layers?.[sel];
+  const L = layers[sel];
+  const tall = H > W;
+  const openNotes: Json[] = (data.notes || []).filter((n: Json) => n.status === "open");
+  const brief = tx("Make variants for \"{0}\" (id {1}) in the Linnea thumbnail studio: read the brief with hub_thumb_brief id={2}, look at layout_png, make the images and add each with hub_thumb_variant. No text in the images.", doc.title, id, id);
   return (
     <div className="ed" style={{ gridTemplateColumns: "300px minmax(0, 1fr) 320px", gridTemplateRows: "48px minmax(0, 1fr)" }}>
       <div className="ed-top">
         <button className="btn ghost" onClick={back}>{tx("Thumbnails")}</button>
         <span className="title">{doc.title}</span>
-        <span className="muted" style={{ fontSize: 12 }}>{doc.name || tx("Blank template")} · {doc.format}</span>
+        <span className="muted" style={{ fontSize: 12 }}>{doc.name || tx("Blank template")}</span>
+        <div className="seg" title={tx("Format")}>{FORMATS.map(([k, l]) => <button key={k} className={(doc.format || "16:9") === k ? "on" : ""} onClick={() => k !== doc.format && save({ ...doc, format: k })}>{l}</button>)}</div>
         <span className="grow" />
-        <button className="btn" onClick={() => navigator.clipboard.writeText(tx("Make variants for \"{0}\" (id {1}) in the Linnea thumbnail studio: read the brief with hub_thumb_brief id={2}, look at layout_png, make the images and add each with hub_thumb_variant. No text in the images.", doc.title, id, id)).then(() => say(tx("Message for Claude copied")))}><Copy />{tx("Send the brief to Claude")}</button>
-        <button className="btn primary" disabled={!bg} onClick={exportFinal}><Download />{tx("Save final")}</button>
+        <button className="btn" onClick={() => navigator.clipboard.writeText(openNotes.length ? `${brief} ${tx("Also read the {0} open notes on the variants (open_variant_notes) and answer them with hub_thumb_note.", openNotes.length)}` : brief).then(() => say(tx("Message for Claude copied")))}><Copy />{tx("Send the brief to Claude")}</button>
+        <button className="btn primary" disabled={!bg || busy} onClick={exportFinal} title={bg ? undefined : tx("Choose a variant first")}><Download />{busy ? tx("Saving") : tx("Save final")}</button>
       </div>
       <div className="ed-left" style={{ overflow: "auto", padding: 16, gap: 12 }}>
-        <h2>{tx("Slots")}</h2>
+        {Object.keys(doc.slots || {}).length > 0 && <h2>{tx("Slots")}</h2>}
         {Object.entries(doc.slots || {}).map(([k, s]: [string, any]) => (
-          <div className="field" key={k}><label>{s.label}</label><input className="input" defaultValue={doc.values?.[k]} onBlur={(e) => save({ ...doc, values: { ...doc.values, [k]: e.target.value } })} /></div>
+          <div className="field" key={k}><label>{s.label}</label><input className="input" defaultValue={doc.values?.[k]} onBlur={(e) => e.target.value !== (doc.values?.[k] ?? "") && save({ ...doc, values: { ...doc.values, [k]: e.target.value } })} /></div>
         ))}
-        <div className="rowx"><h2 className="grow">{tx("Layers")}</h2><button className="btn sm" onClick={() => save({ ...doc, layers: [...(doc.layers || []), { type: "text", name: tx("Title"), text: "{{TITLE}}", x: 0.06, y: 0.72, w: 0.88, h: 0.2 }] })}><Type />{tx("Text")}</button><button className="btn sm" onClick={() => save({ ...doc, layers: [...(doc.layers || []), { type: "object", name: tx("Object"), desc: "", x: 0.35, y: 0.3, w: 0.3, h: 0.35 }] })}><Square />{tx("Object")}</button></div>
+        <h2>{tx("Layers")}</h2>
+        <div className="rowx" style={{ flexWrap: "wrap", gap: 4, marginTop: -4 }}>
+          <button className="btn sm" title={tx("A title, drawn by Linnea on top of the picture")} onClick={() => addLayer({ type: "text", name: tx("Title"), content: "{{TITLE}}", font: "youtube-bold", size: 0.14, fill: "#ffffff", stroke: "#000000", strokeW: 0.05, shadow: true, x: 0.06, y: 0.7, w: 0.88, h: 0.22, depth: 0 })}><Type />{tx("Text")}</button>
+          <button className="btn sm" title={tx("Something the picture must show, described for Claude")} onClick={() => addLayer({ type: "object", name: tx("Object"), desc: "", x: 0.35, y: 0.3, w: 0.3, h: 0.35, depth: 40 })}><Square />{tx("Object")}</button>
+          <button className="btn sm" title={tx("An arrow, circle, cross, tick or badge, drawn by Linnea on top")} onClick={() => addLayer({ type: "effect", kind: "arrow", name: tx("Arrow"), stroke: "#ef2b2b", dir: "right", x: 0.4, y: 0.42, w: 0.2, h: 0.14, depth: 2 })}><MousePointer2 />{tx("Mark")}</button>
+        </div>
         <div className="list-rows">
-          {(doc.layers || []).map((l: Json, i: number) => (
+          {layers.map((l: Json, i: number) => (
             <div key={i} className="rowx" style={{ padding: "6px 0", cursor: "pointer", color: i === sel ? "var(--text)" : "var(--text-2)" }} onClick={() => setSel(i)}>
-              <span className="tag" style={{ background: (TYPE_COLOR[l.type] || "#555") + "44" }}>{l.type}</span>
-              <span className="grow" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span>
+              <span className="tag" style={{ background: (TYPE_COLOR[l.type] || "#555555") + "44" }}>{isMark(l) ? effectKind(l) : l.type}</span>
+              <span className="grow" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: l.hidden ? 0.45 : 1 }}>{l.name}</span>
+              <button className="btn icon sm ghost" title={l.hidden ? tx("Show") : tx("Hide")} onClick={(e) => { e.stopPropagation(); setLayer(i, { hidden: !l.hidden || undefined }); }}>{l.hidden ? <EyeOff /> : <Eye />}</button>
             </div>
           ))}
         </div>
-        {L && (
-          <div className="stack" style={{ gap: 8 }}>
-            <div className="field"><label>{tx("Name")}</label><input className="input" key={`n${sel}`} defaultValue={L.name} onBlur={(e) => save({ ...doc, layers: doc.layers.map((x: Json, k: number) => (k === sel ? { ...x, name: e.target.value } : x)) })} /></div>
-            <div className="field"><label>{L.type === "text" ? tx("Text") : tx("Description (for Claude)")}</label><textarea className="input" style={{ fontFamily: "var(--font)", fontSize: 13 }} rows={3} key={`d${sel}`} defaultValue={L.type === "text" ? L.text : L.desc} onBlur={(e) => save({ ...doc, layers: doc.layers.map((x: Json, k: number) => (k === sel ? { ...x, [L.type === "text" ? "text" : "desc"]: e.target.value } : x)) })} /></div>
-            <button className="btn sm ghost" onClick={() => { save({ ...doc, layers: doc.layers.filter((_: Json, k: number) => k !== sel) }); setSel(-1); }}><Trash2 />{tx("Delete")}</button>
-          </div>
-        )}
+        {L && <LayerFields key={sel} L={L} doc={doc} set={(p) => setLayer(sel, p)} remove={() => removeLayer(sel)} copy={() => duplicateLayer(sel)} />}
+        <p className="muted" style={{ fontSize: 11, lineHeight: "16px", margin: 0 }}>{tx("Arrows move the selected layer (Shift: farther), Delete removes it, Ctrl+D copies it.")}</p>
       </div>
       <div className="stage">
-        <div style={{ position: "relative", maxWidth: "100%", maxHeight: "100%", aspectRatio: `${W}/${H}`, height: doc.format === "9:16" ? "100%" : undefined, width: doc.format === "9:16" ? undefined : "100%" }}>
+        <div style={{ position: "relative", maxWidth: "100%", maxHeight: "100%", aspectRatio: `${W}/${H}`, height: tall ? "100%" : undefined, width: tall ? undefined : "100%" }}>
           <canvas ref={cv} width={W} height={H} style={{ width: "100%", height: "100%", borderRadius: 10, boxShadow: "0 0 0 1px var(--line-2)" }} onPointerDown={() => setSel(-1)} />
-          {(doc.layers || []).map((l: Json, i: number) => l.type !== "background" && (
-            <div key={i} onPointerDown={(e) => drag(e, i, "move")} style={{ position: "absolute", left: `${(l.x ?? 0) * 100}%`, top: `${(l.y ?? 0) * 100}%`, width: `${(l.w ?? 1) * 100}%`, height: `${(l.h ?? 1) * 100}%`, outline: i === sel ? "2px solid var(--accent)" : "1px dashed rgba(255,255,255,.35)", cursor: "move" }}>
-              {i === sel && <div onPointerDown={(e) => drag(e, i, "size")} style={{ position: "absolute", right: -6, bottom: -6, width: 12, height: 12, background: "var(--accent)", borderRadius: 3, cursor: "nwse-resize" }} />}
-            </div>
-          ))}
+          {layers.map((l: Json, i: number) => {
+            if (l.type === "background" || l.hidden) return null;
+            const [x, y, w, h] = boxOf(l);
+            return (
+              <div key={i} onPointerDown={(e) => drag(e, i, "move")} title={l.name} style={{ position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`, outline: i === sel ? "2px solid var(--accent)" : bg ? "none" : "1px dashed rgba(255,255,255,.35)", cursor: "move", touchAction: "none" }}>
+                {i === sel && <div onPointerDown={(e) => drag(e, i, "size")} style={{ position: "absolute", right: -6, bottom: -6, width: 12, height: 12, background: "var(--accent)", borderRadius: 3, cursor: "nwse-resize" }} />}
+              </div>
+            );
+          })}
         </div>
         <span className="muted" style={{ fontSize: 12 }}>{bg ? tx("Selected variant + title layers (a preview of the final)") : tx("Layout sketch: Claude sees this as layout.png")}</span>
       </div>
       <div className="ed-right">
         <h2>{tx("Variants")}</h2>
         {!data.variants?.length && <p className="sec" style={{ fontSize: 12 }}>{tx("No variants yet. Send the brief to Claude; what it makes lands here by itself. You can also add a picture you have.")}</p>}
-        <button className="btn sm" onClick={async () => { const r = await tool("pick_file"); if (r.path) { await tool("hub_thumb_variant", { id, file: r.path }); load(); } }}><Plus />{tx("Add image")}</button>
+        <button className="btn sm" onClick={async () => { const r = await tool("pick_file"); if (r.path) { try { await tool("hub_thumb_variant", { id, file: r.path }); load(); } catch (e: any) { say(e.message); } } }}><Plus />{tx("Add image")}</button>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {(data.variants || []).map((v: string) => (
-            <button key={v} className="card" style={{ padding: 0, overflow: "hidden", outline: pick === v ? "2px solid var(--accent)" : undefined, cursor: "pointer" }} onClick={() => setPick(pick === v ? "" : v)}>
-              <img src={fileUrl(v)} alt="" style={{ width: "100%", display: "block", aspectRatio: `${W}/${H}`, objectFit: "cover" }} />
-            </button>
-          ))}
+          {(data.variants || []).map((v: string) => {
+            const open = openNotes.filter((n) => n.variant === v).length;
+            return (
+              <div key={v} style={{ position: "relative" }}>
+                <button className="card" title={v.split("/").pop()} style={{ padding: 0, overflow: "hidden", width: "100%", outline: pick === v ? "2px solid var(--accent)" : undefined, cursor: "pointer" }} onClick={() => setPick(pick === v ? "" : v)}>
+                  <img src={fileUrl(v)} alt="" style={{ width: "100%", display: "block", aspectRatio: `${W}/${H}`, objectFit: "cover" }} />
+                </button>
+                {open > 0 && <span className="tag" style={{ position: "absolute", left: 4, bottom: 4, background: "var(--accent)", color: "#000" }}>{open}</span>}
+                <button className="btn icon sm" title={tx("Remove this variant")} style={{ position: "absolute", right: 4, top: 4, opacity: 0.85 }} onClick={() => removeVariant(v)}><X /></button>
+              </div>
+            );
+          })}
         </div>
         {pick && (
           <div className="stack" style={{ gap: 8 }}>
             <textarea className="input" style={{ fontFamily: "var(--font)", fontSize: 13 }} rows={2} placeholder={tx("What should change in this variant")} value={note} onChange={(e) => setNote(e.target.value)} />
-            <button className="btn sm" disabled={!note} onClick={async () => { await tool("hub_thumb_note", { id, variant: pick, text: note }); setNote(""); load(); }}>{tx("Leave a note")}</button>
+            <button className="btn sm" disabled={!note.trim()} onClick={async () => { await tool("hub_thumb_note", { id, variant: pick, text: note.trim() }); setNote(""); load(); }}>{tx("Leave a note")}</button>
           </div>
         )}
-        {(data.notes || []).filter((n: Json) => n.status === "open").map((n: Json) => (
-          <div key={n.id} className="sec" style={{ fontSize: 12 }}>{n.variant?.split("/").pop()}: {n.text}</div>
+        {(data.notes || []).filter((n: Json) => n.status === "open" || n.reply).map((n: Json) => (
+          <div key={n.id} className="stack" style={{ gap: 4, fontSize: 12, padding: "6px 0", borderTop: "1px solid var(--line)" }}>
+            <div className="rowx" style={{ gap: 6 }}>
+              <span className="tag">{String(n.variant || "").split("/").pop() || "—"}</span>
+              <span className={n.status === "open" ? "grow" : "grow muted"} style={{ textDecoration: n.status === "open" ? undefined : "line-through" }}>{n.text}</span>
+              {n.status === "open" && <button className="btn icon sm ghost" title={tx("Mark as fixed")} onClick={async () => { await tool("hub_thumb_note", { id, note: n.id, status: "fixed" }); load(); }}><Check /></button>}
+            </div>
+            {n.reply && <span className="sec">↳ {n.reply}</span>}
+          </div>
         ))}
-        {data.final && <><h2>{tx("Final")}</h2><img src={fileUrl(data.final, Date.now())} alt="" style={{ width: "100%", borderRadius: 8 }} /><button className="btn sm ghost" onClick={() => tool("reveal", { path: data.final })}>{tx("Show in folder")}</button></>}
+        {data.final && (
+          <>
+            <h2>{tx("Final")}</h2>
+            <img src={fileUrl(data.final, data.final_bytes)} alt="" style={{ width: "100%", borderRadius: 8 }} />
+            <div className="sec num" style={{ fontSize: 11 }}>
+              PNG {data.final_bytes ? kb(data.final_bytes) : ""}
+              {data.final_jpg && <> · JPG {kb(data.final_jpg_bytes || 0)} {data.final_jpg_fits_youtube ? <span>· {tx("fits YouTube")}</span> : <span className="err">· {tx("over 2 MB")}</span>}</>}
+            </div>
+            <div className="rowx" style={{ gap: 4 }}>
+              <button className="btn sm ghost" onClick={() => tool("reveal", { path: data.final_jpg || data.final })}><FolderOpen />{tx("Show in folder")}</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 }
+
+const W2 = (d: Json) => sizeOf(d?.format)[0];
+const H2 = (d: Json) => sizeOf(d?.format)[1];
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+/** The fields of one layer: words for Claude, or the look of a title, or a mark's kind and colour. */
+function LayerFields({ L, doc, set, remove, copy }: { L: Json; doc: Json; set: (p: Json) => void; remove: () => void; copy: () => void }) {
+  const text = L.type === "text";
+  const mark = isMark(L);
+  const color = (k: string, label: string, dflt: string) => (
+    <div className="field"><label>{label}</label><input type="color" className="input" style={{ padding: 2, height: 30 }} value={/^#[0-9a-f]{6}$/i.test(L[k] || "") ? L[k] : dflt} onChange={(e) => set({ [k]: e.target.value })} /></div>
+  );
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="field"><label>{tx("Name")}</label><input className="input" defaultValue={L.name} onBlur={(e) => e.target.value !== L.name && set({ name: e.target.value })} /></div>
+      {!mark && (
+        <div className="field"><label>{text ? tx("Text") : tx("Description (for Claude)")}</label><textarea className="input" style={{ fontFamily: "var(--font)", fontSize: 13 }} rows={3} defaultValue={text ? L.content ?? L.text ?? "" : L.desc} placeholder={text ? tx("{{TITLE}} uses the slot; Enter starts a new line") : undefined} onBlur={(e) => set(text ? { content: e.target.value, text: undefined } : { desc: e.target.value })} /></div>
+      )}
+      {text && (
+        <>
+          <div className="field"><label>{tx("Font")}</label><select className="select" value={L.font || "youtube-bold"} onChange={(e) => set({ font: e.target.value })}>{(FONT_CHOICES.some(([v]) => v === L.font) || !L.font ? FONT_CHOICES : [...FONT_CHOICES, [L.font, L.font] as [string, string]]).map(([v, l]) => <option key={v} value={v}>{tx(l)}</option>)}</select></div>
+          <div className="g2">
+            <div className="field"><label>{tx("Size, % of the height")}</label><input className="input num" type="number" min={2} max={60} step={0.5} value={r2((L.size ?? 0.14) * 100)} onChange={(e) => +e.target.value > 0 && set({ size: r3(+e.target.value / 100) })} /></div>
+            <div className="field"><label>{tx("Outline, % of the size")}</label><input className="input num" type="number" min={0} max={20} step={0.5} value={r2((L.strokeW ?? (L.strokeWidth != null ? L.strokeWidth / 2 : 0.08)) * 100)} onChange={(e) => set({ strokeW: Math.max(0, r3(+e.target.value / 100)), strokeWidth: undefined })} /></div>
+          </div>
+          <div className="g2">{color("fill", tx("Text"), L.color && /^#/.test(L.color) ? L.color : "#ffffff")}{color("stroke", tx("Outline"), "#000000")}</div>
+          <div className="rowx" style={{ gap: 4, flexWrap: "wrap" }}>
+            <div className="seg">{(["left", "center", "right"] as const).map((a) => <button key={a} className={(L.align || "center") === a ? "on" : ""} onClick={() => set({ align: a })}>{a === "left" ? tx("Left") : a === "center" ? tx("Centre") : tx("Right")}</button>)}</div>
+            <button className={`chip ${L.uppercase ? "on" : ""}`} onClick={() => set({ uppercase: !L.uppercase })}>AA</button>
+            <button className={`chip ${L.shadow ? "on" : ""}`} onClick={() => set({ shadow: !L.shadow })}>{tx("Shadow")}</button>
+            <button className={`chip ${L.bg ? "on" : ""}`} onClick={() => set({ bg: L.bg ? null : "#111111" })}>{tx("Box")}</button>
+          </div>
+          {L.bg && color("bg", tx("Box colour"), "#111111")}
+          <div className="g2">
+            <div className="field"><label>{tx("Highlighted words")}</label><input className="input" defaultValue={Array.isArray(L.highlightWords) ? L.highlightWords.join(", ") : L.highlightWords || ""} onBlur={(e) => set({ highlightWords: e.target.value.split(/[,]+/).map((s) => s.trim()).filter(Boolean) })} /></div>
+            {color("highlight", tx("Highlight"), "#ffd400")}
+          </div>
+        </>
+      )}
+      {mark && (
+        <>
+          <div className="field"><label>{tx("Mark")}</label><div className="seg" style={{ flexWrap: "wrap" }}>{MARKS.map((k) => <button key={k} className={effectKind(L) === k ? "on" : ""} onClick={() => set({ kind: k, shape: undefined })}>{tx(MARK_NAMES[k])}</button>)}</div></div>
+          <div className="g2">
+            {color("stroke", tx("Colour"), L.color && /^#/.test(L.color) ? L.color : "#ef2b2b")}
+            <div className="field"><label>{tx("Turn, °")}</label><input className="input num" type="number" step={5} value={L.rot ?? 0} onChange={(e) => set({ rot: +e.target.value || undefined })} /></div>
+          </div>
+          {effectKind(L) === "arrow" && <div className="field"><label>{tx("Points")}</label><select className="select" value={L.dir || "right"} onChange={(e) => set({ dir: e.target.value })}>{ARROW_DIRS.map((d) => <option key={d} value={d}>{tx(DIR_NAMES[d])}</option>)}</select></div>}
+          {effectKind(L) === "badge" && <div className="field"><label>{tx("Badge text")}</label><input className="input" defaultValue={L.content ?? L.text ?? ""} onBlur={(e) => set({ content: e.target.value })} /></div>}
+        </>
+      )}
+      {!text && !mark && L.type !== "background" && (
+        <div className="field"><label>{tx("Depth: 0 front, 100 back")}</label><input type="range" min={0} max={100} value={L.depth ?? 50} onChange={(e) => set({ depth: +e.target.value })} /></div>
+      )}
+      <div className="rowx" style={{ gap: 4 }}>
+        <button className="btn sm ghost" onClick={copy}><Copy />{tx("Duplicate")}</button>
+        <button className="btn sm ghost" onClick={remove}><Trash2 />{tx("Delete")}</button>
+      </div>
+      <span className="muted" style={{ fontSize: 11 }}>{doc.format} · {L.type}</span>
+    </div>
+  );
+}
+
+const MARK_NAMES: Record<string, string> = { arrow: "Arrow", circle: "Circle", "x-mark": "Cross", check: "Tick", badge: "Badge" };
+const DIR_NAMES: Record<string, string> = { right: "Right", left: "Left", up: "Up", down: "Down", "up-right": "Up and right", "down-right": "Down and right", "down-left": "Down and left", "up-left": "Up and left" };

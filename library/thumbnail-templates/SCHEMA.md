@@ -83,10 +83,12 @@ When the user picks the template, a form opens for filling in these slots, and t
 - `object`: Object. Extra fields: `shape` (`"rect"`|`"ellipse"`|`"triangle"`), `material`, `importance`.
 - `background`: Background (only one, depth 100). Extra fields: `kind` (`"scene"`|`"gradient"`|`"solid"`|`"blur"`), `desc`.
 - `text`: Title text. Extra fields: `content`, `font` (a font name: `"Impact"`|`"Arial Black"`|`"Segoe UI"`|`"Bahnschrift"`|`"Georgia"`|`"Cambria"`|`"Consolas"`, or a text preset id: `"youtube-bold"` (YouTube bold)|`"documentary-serif"` (documentary serif)|`"clean-minimal"` (clean minimal)|`"neon"`|`"label-box"` (label box)), `size` (ratio of the canvas height; shrinks automatically if it does not fit the text box), `fill`, `stroke`, `strokeW`, `shadow`, `align` (`left`|`center`|`right`), `uppercase`, `bg` (box colour behind the text, or `null`), `highlightWords` (words painted in the highlight colour), `highlight` (highlight colour, default `#ffd400`).
-- `effect`: Emphasis effect. Extra fields: `kind` (`"arrow"`|`"circle"`|`"x-mark"`|`"check"`|`"glow"`|`"split"`|`"light-rays"`|`"badge"`), `stroke`, `fill`.
+- `effect`: Emphasis effect. Extra fields: `kind` (`"arrow"`|`"circle"`|`"x-mark"`|`"check"`|`"glow"`|`"split"`|`"light-rays"`|`"badge"`; older templates write it as `shape`), `stroke` (its colour; `color` also works), `fill`, `rot` (degrees). An `arrow` also takes `dir` (`right`|`left`|`up`|`down`|`up-right`|`down-right`|`down-left`|`up-left`, default `right`); a `badge` takes `content` (the number or word in it; without it, the number in its `name`).
 - `zone`: Negative empty space. Extra fields: `purpose` (`"title"`|`"face"`|`"empty"`).
 
-Every layer may also have `name` (label shown in the editor), `desc` (what it shows), `id` and `color` (see section 6).
+Every layer may also have `name` (label shown in the editor), `desc` (what it shows), `id`, `color` (see section 6) and `hidden` (`true` leaves it out of the sketch, the brief's picture and the final).
+
+Text sizes: `size` is the starting font size as a share of the canvas height; the text is wrapped onto more lines and made smaller until it fits its box. `strokeW` is the visible outline as a share of the font size (`0` for none); older templates use `strokeWidth`, the pen width as a share of the font size. A text layer's colour is `fill` (`color` is used when `fill` is missing). `content` may hold `\n` for line breaks.
 
 ---
 

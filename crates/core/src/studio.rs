@@ -654,8 +654,16 @@ fn thumbs_root(c: &Ctx, a: &Value) -> Result<PathBuf> {
         None => c.cfg.workspace().join("thumbnails"),
     })
 }
+/// A thumbnail id is one folder name: nothing that climbs out of the thumbnails folder.
+fn safe_id(id: &str) -> bool {
+    !id.is_empty() && id != "." && id != ".." && !id.contains(['/', '\\', ':']) && !id.contains("..")
+}
+
 fn thumb_dir(c: &Ctx, a: &Value) -> Result<PathBuf> {
     let id = js(a, "id").ok_or_else(|| anyhow!("`id` is the thumbnail id (hub_thumbs)"))?;
+    if !safe_id(id) {
+        bail!("no thumbnail '{id}'");
+    }
     let d = thumbs_root(c, a)?.join(id);
     if !d.join("thumb.json").is_file() {
         bail!("no thumbnail '{id}'");
@@ -671,10 +679,37 @@ fn images_in(d: &Path) -> Vec<String> {
     v
 }
 
+/// YouTube refuses a custom thumbnail over 2 MB.
+pub const YOUTUBE_THUMB_MAX: u64 = 2 * 1024 * 1024;
+
 fn thumb_summary(d: &Path) -> Value {
     let t = read_json_or(&d.join("thumb.json"), json!({}));
-    json!({"id": d.file_name().unwrap_or_default().to_string_lossy(), "title": t["title"], "template": t["template"], "format": t["format"], "status": t["status"],
-           "variants": images_in(&d.join("variants")), "final": d.join("final.png").is_file().then(|| fwd(&d.join("final.png"))), "dir": fwd(d)})
+    let file = |name: &str| d.join(name).is_file().then(|| fwd(&d.join(name)));
+    let bytes = |name: &str| std::fs::metadata(d.join(name)).map(|m| m.len()).ok();
+    let mut out = json!({"id": d.file_name().unwrap_or_default().to_string_lossy(), "title": t["title"], "template": t["template"], "format": t["format"], "status": t["status"],
+           "variants": images_in(&d.join("variants")), "final": file("final.png"), "final_jpg": file("final.jpg"), "updated": t["updated"], "dir": fwd(d)});
+    if let Some(n) = bytes("final.png") {
+        out["final_bytes"] = json!(n);
+    }
+    if let Some(n) = bytes("final.jpg") {
+        out["final_jpg_bytes"] = json!(n);
+        out["final_jpg_fits_youtube"] = json!(n <= YOUTUBE_THUMB_MAX);
+    }
+    out
+}
+
+/// The number of the next variant file: one past the highest vNN there is, so a removed variant never
+/// makes the next one overwrite another.
+fn next_variant(names: &[String]) -> u32 {
+    names
+        .iter()
+        .filter_map(|p| {
+            let stem = Path::new(p).file_stem()?.to_string_lossy().to_string();
+            stem.strip_prefix('v')?.parse::<u32>().ok()
+        })
+        .max()
+        .unwrap_or(0)
+        + 1
 }
 
 fn t_thumbs(c: &Ctx, a: &Value) -> Result<Value> {
@@ -725,17 +760,64 @@ fn t_thumb(c: &Ctx, a: &Value) -> Result<Value> {
     let mut doc = read_json(&p)?;
     if let Some(set) = a.get("set").filter(|s| s.is_object()) {
         merge(&mut doc, set);
+        doc["updated"] = json!(now_ms());
         write_json(&p, &doc)?;
     }
-    for (key, file) in [("layout", "layout.png"), ("sketch", "sketch.png"), ("final", "final.png")] {
+    for (key, file) in [("layout", "layout.png"), ("sketch", "sketch.png"), ("final", "final.png"), ("final_jpg", "final.jpg")] {
         if let Some(s) = js(a, key) {
             std::fs::write(d.join(file), data_url_bytes(s)?)?;
         }
+    }
+    // a removed variant goes to variants/removed/, out of the list but not lost
+    if let Some(v) = js(a, "remove_variant").filter(|s| !s.is_empty()) {
+        let name = Path::new(v).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let src = d.join("variants").join(&name);
+        if name.is_empty() || !src.is_file() {
+            bail!("no variant '{v}'");
+        }
+        let bin = d.join("variants").join("removed");
+        std::fs::create_dir_all(&bin)?;
+        let mut dst = bin.join(&name);
+        let mut k = 2;
+        while dst.exists() {
+            dst = bin.join(format!("{k}-{name}"));
+            k += 1;
+        }
+        std::fs::rename(&src, &dst)?;
     }
     let mut out = thumb_summary(&d);
     out["doc"] = doc;
     out["notes"] = read_json_or(&d.join("notes.json"), json!([]));
     Ok(out)
+}
+
+/// A layer's box in 0..1, with the defaults of the template format (SCHEMA.md section 6).
+fn layer_box(l: &Value) -> (f64, f64, f64, f64) {
+    if matches!(jsd(l, "type", ""), "background" | "trace") {
+        return (0.0, 0.0, 1.0, 1.0);
+    }
+    (jfd(l, "x", 0.25), jfd(l, "y", 0.25), jfd(l, "w", 0.5), jfd(l, "h", 0.5))
+}
+
+/// Effects Linnea draws over the chosen image itself; the image is made without them.
+const OVERLAY_EFFECTS: &[&str] = &["arrow", "circle", "x-mark", "check", "badge"];
+
+/// An effect's kind: `kind` in the schema, `shape` in some templates.
+fn effect_kind(l: &Value) -> &str {
+    js(l, "kind").or_else(|| js(l, "shape")).unwrap_or("")
+}
+
+fn drawn_in_linnea(l: &Value) -> bool {
+    match jsd(l, "type", "") {
+        "text" => true,
+        "effect" => OVERLAY_EFFECTS.contains(&effect_kind(l)),
+        _ => false,
+    }
+}
+
+/// The words a text layer shows: `content` in the templates, `text` from the editor.
+fn text_of(l: &Value) -> &str {
+    js(l, "content").or_else(|| js(l, "text")).filter(|s| !s.is_empty()).unwrap_or_else(|| jsd(l, "desc", ""))
 }
 
 fn fill(s: &str, values: &Value) -> String {
@@ -750,22 +832,33 @@ fn t_brief(c: &Ctx, a: &Value) -> Result<Value> {
     let d = thumb_dir(c, a)?;
     let doc = read_json(&d.join("thumb.json"))?;
     let vals = &doc["values"];
-    let pos = |l: &Value| match (jf(l, "x"), jf(l, "y"), jf(l, "w"), jf(l, "h")) {
-        (Some(x), Some(y), Some(w), Some(h)) => {
-            let col = if x + w / 2.0 < 0.38 { "left" } else if x + w / 2.0 > 0.62 { "right" } else { "centre" };
-            let row = if y + h / 2.0 < 0.38 { "top" } else if y + h / 2.0 > 0.62 { "bottom" } else { "middle" };
-            format!(" at the {row} {col}, about {:.0}% of the width", w * 100.0)
+    let pos = |l: &Value| {
+        if jsd(l, "type", "") == "background" {
+            return " (the whole frame)".to_string();
         }
-        _ => String::new(),
+        let (x, y, w, h) = layer_box(l);
+        let col = if x + w / 2.0 < 0.38 { "left" } else if x + w / 2.0 > 0.62 { "right" } else { "centre" };
+        let row = if y + h / 2.0 < 0.38 { "top" } else if y + h / 2.0 > 0.62 { "bottom" } else { "middle" };
+        format!(" at the {row} {col}, about {:.0}% of the width and {:.0}% of the height", w * 100.0, h * 100.0)
     };
-    let layers: Vec<String> = ja(&doc, "layers").iter().map(|l| format!("- {} ({}): {}{}", jsd(l, "name", ""), jsd(l, "type", ""), fill(jsd(l, "desc", ""), vals), pos(l))).collect();
-    let texts: Vec<String> = ja(&doc, "layers").iter().filter(|l| jsd(l, "type", "") == "text").map(|l| fill(jsd(l, "text", jsd(l, "desc", "")), vals)).collect();
+    let all = ja(&doc, "layers");
+    // what the image itself must show: text and the marks Linnea draws on top stay out of it
+    let pictured: Vec<&Value> = all.iter().filter(|l| !drawn_in_linnea(l)).collect();
+    let layers: Vec<String> = pictured
+        .iter()
+        .map(|l| {
+            let what = if jsd(l, "type", "") == "zone" { format!("keep this area clean ({})", jsd(l, "purpose", "empty")) } else { fill(jsd(l, "desc", ""), vals) };
+            format!("- {} ({}): {}{}", jsd(l, "name", ""), jsd(l, "type", ""), what, pos(l))
+        })
+        .collect();
+    let texts: Vec<String> = all.iter().filter(|l| jsd(l, "type", "") == "text").map(|l| fill(text_of(l), vals)).filter(|s| !s.trim().is_empty()).collect();
+    let overlays: Vec<String> = all.iter().filter(|l| drawn_in_linnea(l)).map(|l| format!("- {} ({}){}", jsd(l, "name", jsd(l, "kind", "")), if jsd(l, "type", "") == "text" { "title text" } else { effect_kind(l) }, pos(l))).collect();
     let cam = &doc["camera"];
     let light = &doc["light"];
     let prompt = format!(
         "{} thumbnail, {} format. {}. Camera: {} shot, {} angle, {}mm. Light: {} key, {}{}. Style: {}, palette {}. {}",
         jsd(&doc, "name", "A video"), jsd(&doc, "format", "16:9"),
-        ja(&doc, "layers").iter().filter(|l| jsd(l, "type", "") != "text").map(|l| fill(jsd(l, "desc", ""), vals)).collect::<Vec<_>>().join("; "),
+        pictured.iter().filter(|l| jsd(l, "type", "") != "zone").map(|l| fill(jsd(l, "desc", ""), vals)).filter(|s| !s.trim().is_empty()).collect::<Vec<_>>().join("; "),
         jsd(cam, "shot", "medium"), jsd(cam, "angle", "eye"), jfd(cam, "lens", 35.0), jsd(light, "key", "neutral"), jsd(light, "time", "day"), if jb(light, "rim") == Some(true) { ", rim light" } else { "" },
         jsd(&doc["style"], "preset", "photo"), ja(&doc["style"], "palette").iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" "),
         if jsd(&doc["text"], "policy", "overlay") == "overlay" { "Leave clean space for the title; NO text in the image (the title is added afterwards in code)." } else { "" }
@@ -775,6 +868,7 @@ fn t_brief(c: &Ctx, a: &Value) -> Result<Value> {
     Ok(json!({
         "goal": format!("Make variants of the thumbnail \"{}\". Save each image anywhere and register it with hub_thumb_variant; the user picks one and the title text is added in Linnea.", jsd(&doc, "title", "")),
         "format": doc["format"], "slots": vals, "camera": cam, "light": light, "style": doc["style"], "layers_in_words": layers, "title_text": texts,
+        "drawn_on_top_in_linnea": overlays,
         "prompt_draft": prompt, "references": refs, "layout_png": d.join("layout.png").is_file().then(|| fwd(&d.join("layout.png"))),
         "sketch_png": d.join("sketch.png").is_file().then(|| fwd(&d.join("sketch.png"))), "open_variant_notes": notes, "variants": images_in(&d.join("variants")),
     }))
@@ -787,7 +881,10 @@ fn t_variant(c: &Ctx, a: &Value) -> Result<Value> {
         bail!("no such image: {}", src.display());
     }
     let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "png".into());
-    let n = images_in(&d.join("variants")).len() + 1;
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp") {
+        bail!("a variant is a PNG, JPG or WebP picture (got .{ext})");
+    }
+    let n = next_variant(&images_in(&d.join("variants")));
     let dst = d.join("variants").join(format!("v{n:02}.{ext}"));
     std::fs::create_dir_all(d.join("variants"))?;
     std::fs::copy(&src, &dst)?;
@@ -824,11 +921,50 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_2d", desc: "2D layers over the film (tweaks.json items2d): titles, labels, pictures, boxes, counters, arrows, lower thirds and library puppets, each with a time range, keyframes and an optional parent. The linnea2d.js hook draws them in the preview and in renders; install=true adds the hook to the page. `items` replaces the list; add_image copies a picture into vh2d/.", params: &[FR, ("items", "array", "The layers"), ("install", "boolean", "Add the hook to the page"), ("add_image", "string", "Picture to copy into vh2d/"), ("edits", "object", "The user's edits of elements the film draws through KE (or of plain text): {id: {dx, dy, scale, rot, opacity, hidden, t0, t1, text, color, size, keys}}"), ("markers", "array", "Replace the timeline markers: [{id, t (s), name, color: blue|green|yellow|orange|red|purple}]; the user sets them with M to point at moments")], long: false, app_only: false, run: t_2d },
     Tool { name: "hub_thumbs", desc: "The thumbnails of a film (or the shared area) and the Thumbnail Studio templates.", params: &[FO], long: false, app_only: false, run: t_thumbs },
     Tool { name: "hub_thumb_new", desc: "Start a thumbnail from a template (or blank), filling its slots.", params: &[FO, ("title!", "string", "Title"), ("template", "string", "Template id"), ("slots", "object", "Slot values"), ("format", "string", "16:9 | 9:16")], long: false, app_only: false, run: t_thumb_new },
-    Tool { name: "hub_thumb", desc: "One thumbnail: its layout document, variants, final and notes. `set` merges into thumb.json; layout / sketch / final take PNG data URLs.", params: &[FO, ("id!", "string", "Thumbnail id"), ("set", "object", "Merge into thumb.json"), ("layout", "string", "PNG data URL"), ("sketch", "string", "PNG data URL"), ("final", "string", "PNG data URL")], long: false, app_only: false, run: t_thumb },
-    Tool { name: "hub_thumb_brief", desc: "The thumbnail brief in one answer: goal, format, slots, camera, light, style, the layers in words with their positions, an English prompt draft, references, the layout picture and open variant notes. Make the images, then register each with hub_thumb_variant.", params: &[FO, ("id!", "string", "Thumbnail id")], long: false, app_only: false, run: t_brief },
+    Tool { name: "hub_thumb", desc: "One thumbnail: its layout document, variants, final and notes. `set` merges into thumb.json (a `layers` list replaces the old one); layout / sketch / final take PNG data URLs, final_jpg a JPEG one (YouTube takes at most 2 MB; final_jpg_fits_youtube says if it does). remove_variant moves a variant to variants/removed/.", params: &[FO, ("id!", "string", "Thumbnail id"), ("set", "object", "Merge into thumb.json"), ("layout", "string", "PNG data URL"), ("sketch", "string", "PNG data URL"), ("final", "string", "PNG data URL"), ("final_jpg", "string", "JPEG data URL"), ("remove_variant", "string", "Variant file to take out of the list")], long: false, app_only: false, run: t_thumb },
+    Tool { name: "hub_thumb_brief", desc: "The thumbnail brief in one answer: goal, format, slots, camera, light, style, the layers in words with their positions, the title text and marks Linnea draws on top afterwards (leave their places clean), an English prompt draft, references, the layout picture and open variant notes. Make the images, then register each with hub_thumb_variant.", params: &[FO, ("id!", "string", "Thumbnail id")], long: false, app_only: false, run: t_brief },
     Tool { name: "hub_thumb_variant", desc: "Register an image made by the agent or another tool as a variant. It is copied into variants/ and shows up in the open editor at once.", params: &[FO, ("id!", "string", "Thumbnail id"), ("file!", "string", "Image path")], long: false, app_only: false, run: t_variant },
     Tool { name: "hub_thumb_note", desc: "A note on a variant (the user's change list), or with `note` an update of one (status, reply).", params: &[FO, ("id!", "string", "Thumbnail id"), ("variant", "string", "Variant file"), ("text", "string", "Note"), ("note", "string", "Note id to update"), ("status", "string", "open | fixed"), ("reply", "string", "Reply")], long: false, app_only: false, run: t_thumb_note },
 ];
+
+#[cfg(test)]
+mod thumb_tests {
+    use super::*;
+
+    #[test]
+    fn ids_stay_in_the_thumbnails_folder() {
+        assert!(safe_id("my-thumb-2"));
+        for bad in ["", ".", "..", "../x", "a/b", "a\\b", "C:x", "x..y"] {
+            assert!(!safe_id(bad), "{bad} must be refused");
+        }
+    }
+
+    #[test]
+    fn a_new_variant_never_takes_an_old_name() {
+        assert_eq!(next_variant(&[]), 1);
+        let v = vec!["/t/variants/v02.png".to_string(), "/t/variants/v05.jpg".to_string(), "/t/variants/photo.png".to_string()];
+        assert_eq!(next_variant(&v), 6);
+    }
+
+    #[test]
+    fn boxes_follow_the_schema_defaults() {
+        assert_eq!(layer_box(&json!({"type": "background", "x": 0.3})), (0.0, 0.0, 1.0, 1.0));
+        assert_eq!(layer_box(&json!({"type": "subject"})), (0.25, 0.25, 0.5, 0.5));
+        assert_eq!(layer_box(&json!({"type": "object", "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4})), (0.1, 0.2, 0.3, 0.4));
+    }
+
+    #[test]
+    fn titles_and_marks_stay_out_of_the_picture() {
+        assert!(drawn_in_linnea(&json!({"type": "text"})));
+        assert!(drawn_in_linnea(&json!({"type": "effect", "kind": "arrow"})));
+        assert!(drawn_in_linnea(&json!({"type": "effect", "shape": "badge"})));
+        assert!(!drawn_in_linnea(&json!({"type": "effect", "kind": "glow"})));
+        assert!(!drawn_in_linnea(&json!({"type": "subject"})));
+        assert_eq!(text_of(&json!({"content": "{{TITLE}}", "desc": "x"})), "{{TITLE}}");
+        assert_eq!(text_of(&json!({"text": "Hi"})), "Hi");
+        assert_eq!(fill(text_of(&json!({"content": "{{A}} vs {{B}}"})), &json!({"A": "cats", "B": "dogs"})), "cats vs dogs");
+    }
+}
 
 #[cfg(test)]
 mod mix_tests {
