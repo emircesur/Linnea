@@ -126,10 +126,20 @@ export async function dropOnFrame(e: React.DragEvent, px: number, py: number, L:
     const css = cssFont(font.family);
     // the layers as they are now: others may have changed while the font was being added
     const items = L.now();
+    // on screen now: not hidden, inside its time, and so is every group it is in
+    const shown = (it: Item, depth = 0): boolean => {
+      if (it.hidden || t < (it.t0 ?? 0) || t >= (it.t1 ?? Infinity)) return false;
+      const par = it.parent ? items.find((p) => p.id === it.parent) : undefined;
+      return !par || depth > 8 || shown(par, depth + 1);
+    };
     const hit = [...items].reverse().find((it) => {
-      if (!["text", "marker", "counter", "lower"].includes(it.kind) || t < (it.t0 ?? 0) || t > (it.t1 ?? Infinity)) return false;
+      if (!["text", "marker", "counter", "lower"].includes(it.kind) || !shown(it)) return false;
       const s = evalItem(items, it, t);
-      return px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h;
+      // the pointer in the layer's own turned and scaled box
+      const a = -((s.rot || 0) * Math.PI) / 180, k = s.scale || 1;
+      const dx = px - (s.x + s.w / 2), dy = py - (s.y + s.h / 2);
+      const lx = (dx * Math.cos(a) - dy * Math.sin(a)) / k, ly = (dx * Math.sin(a) + dy * Math.cos(a)) / k;
+      return Math.abs(lx) <= s.w / 2 && Math.abs(ly) <= s.h / 2;
     });
     if (hit) {
       L.update(items.map((x) => (x.id === hit.id ? { ...x, font: css, weight: font.weight, italic: font.italic || undefined } : x)));

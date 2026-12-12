@@ -22,7 +22,8 @@ export function setLang(l: Lang) {
   try {
     localStorage.setItem("lang", l);
   } catch {
-    /* private storage: the page still follows the setting it was given */
+    // storage unavailable: a reload could not keep the choice (and would reload again), so stay as we are
+    return;
   }
   if (l !== lang) location.reload();
 }

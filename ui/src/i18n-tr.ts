@@ -892,6 +892,7 @@ export const TR: Record<string, string> = {
   "Moves with its parent: values are before the parent's motion.": "Üst katmanıyla birlikte hareket ediyor: değerler üst katmanın hareketinden öncesine göre.",
   "Look": "Görünüm",
   "Font": "Yazı tipi",
+  "PNG sequence": "PNG dizisi",
   "A soft edge, in pixels": "Yumuşak kenar, piksel olarak",
   "Chroma key": "Chroma key",
   "Ellipse": "Elips",

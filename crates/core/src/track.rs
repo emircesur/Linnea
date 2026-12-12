@@ -274,6 +274,9 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     let lay_id = js(a, "layer").ok_or_else(|| anyhow!("`layer` is the id of the layer that follows"))?;
     let v = items.iter().find(|x| jsd(x, "id", "") == vid_id && jsd(x, "kind", "") == "video").ok_or_else(|| anyhow!("no video layer {vid_id}"))?.clone();
     let li = items.iter().position(|x| jsd(x, "id", "") == lay_id).ok_or_else(|| anyhow!("no layer {lay_id}"))?;
+    if vid_id == lay_id {
+        bail!("`layer` must be another layer than the video it follows");
+    }
     let target = &items[li];
     if target.get("parent").map(|p| !p.is_null() && p != "").unwrap_or(false) {
         bail!("the layer that follows is in a group or follows another layer: take it out first (its place would be moved twice)");
@@ -281,7 +284,7 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     if ja(target, "path").len() >= 2 {
         bail!("the layer that follows moves on a motion path, which would win over the tracked place: take the path off first");
     }
-    if ja(&v, "keys").iter().any(|k| ["x", "y", "w", "h", "rot", "scale"].iter().any(|p| k.get(*p).is_some())) || jfd(&v, "rot", 0.0) != 0.0 || jfd(&v, "scale", 1.0) != 1.0 || v.get("parent").map(|p| !p.is_null()).unwrap_or(false) {
+    if ja(&v, "keys").iter().any(|k| ["x", "y", "w", "h", "rot", "scale"].iter().any(|p| k.get(*p).is_some())) || jfd(&v, "rot", 0.0) != 0.0 || jfd(&v, "scale", 1.0) != 1.0 || v.get("parent").map(|p| !p.is_null()).unwrap_or(false) || ja(&v, "path").len() >= 2 {
         bail!("the video layer moves, turns or scales: tracking needs it to stay in place (take its keys off for now)");
     }
     let src = jsd(&v, "src", "");
@@ -316,11 +319,23 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     }
     let speed = jfd(&v, "speed", 1.0).max(0.05);
     let vin = jfd(&v, "in", 0.0);
-    let vt0 = (t - v0) * speed + vin;
-    let span = (until - t) * speed;
+    // the source second the preview shows at t (a looped video starts over at its end), and how much of the
+    // source plays from there before a loop or its end
+    let sdur = m.duration;
+    let mut vt0 = (t - v0) * speed + vin;
+    if jb(&v, "loop") == Some(true) && sdur > vin + 0.05 {
+        vt0 = vin + (vt0 - vin).rem_euclid(sdur - vin);
+    }
+    if sdur > 0.0 && vt0 >= sdur - 0.01 {
+        bail!("the video has ended at {t:.2} s: nothing to follow there");
+    }
+    let span = if sdur > 0.0 { ((until - t) * speed).min(sdur - vt0) } else { (until - t) * speed };
     // the frames, grey and small (at most 480 wide), one per film frame
     let q = (480.0 / iw).min(1.0);
     let (ww, wh) = (((iw * q) as usize) & !1, ((ih * q) as usize) & !1);
+    if ww < 24 || wh < 24 {
+        bail!("the video is too thin to follow a spot in ({}×{})", m.width, m.height);
+    }
     let mut cmd = crate::proc::cmd(&ff);
     cmd.args(["-hide_banner", "-v", "error", "-ss", &format!("{vt0:.4}"), "-i"]).arg(&file).args([
         "-t",
@@ -350,6 +365,12 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     let mut lost = false;
     let mut n = 0usize;
     while out.read_exact(&mut frame).is_ok() {
+        if c.rep.cancelled() {
+            drop(out);
+            let _ = ch.kill();
+            let _ = ch.wait();
+            bail!("cancelled");
+        }
         n += 1;
         match tracker.as_mut() {
             None => {
@@ -403,9 +424,14 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
         let (dx, dy) = ((px - p0x) / q * sx, (py - p0y) / q * sy);
         let (x, y) = ((lx + dx).round(), (ly + dy).round());
         if let Some(k) = keys.iter_mut().find(|k| (k["t"].as_f64().unwrap_or(-1.0) - kt).abs() < 1e-4) {
+            // a key that also holds other values keeps their curve: the straight line is for x / y only
             k["x"] = json!(x);
             k["y"] = json!(y);
-            k["ease"] = json!("linear");
+            if !k["easeP"].is_object() {
+                k["easeP"] = json!({});
+            }
+            k["easeP"]["x"] = json!({"ease": "linear"});
+            k["easeP"]["y"] = json!({"ease": "linear"});
         } else {
             keys.push(json!({"t": kt, "x": x, "y": y, "ease": "linear"}));
         }
@@ -414,6 +440,7 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     keys.sort_by(|a, b| a["t"].as_f64().unwrap_or(0.0).partial_cmp(&b["t"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
     // write into the film as it is now (the person may have changed other layers meanwhile), unless what was
     // followed changed while the frames were read
+    c.rep.check()?;
     let mut tw = read_json_or(&tw_path, json!({}));
     let mut now: Vec<Value> = ja(&tw, "items2d").to_vec();
     let same = |id: &str, was: &Value| now.iter().find(|x| jsd(x, "id", "") == id).map(|x| x == was).unwrap_or(false);

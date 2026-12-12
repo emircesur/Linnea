@@ -1489,7 +1489,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         </div>
       </div>
 
-      {voiceOver && <VoiceOver film={id} t={t} clips={clips} run={run} say={say} close={() => setVoiceOver(false)} />}
+      {voiceOver && <VoiceOver film={id} t={t} clips={clips} run={async (label, name, args) => { const r = await run(label, name, args); if (r) setAudioV(Date.now()); return r; }} say={say} close={() => setVoiceOver(false)} />}
       {narrate && <RecordNarration film={id} t={t} play={(from) => { seek(from); setPlaying(true); }} onStop={() => setPlaying(false)} clips={clips} saveClips={saveClips} say={say} close={() => setNarrate(false)} />}
       <div className={`stage${cpt ? " ws-cpt" : ""}${H > W ? " ws-alto" : ""}`} onPointerMove={(ev) => { const el = document.getElementById("ws-xy"), fr = frame.current; if (!el || !fr) return; const r = fr.getBoundingClientRect(); const x = Math.round(((ev.clientX - r.left) / r.width) * W), y = Math.round(((ev.clientY - r.top) / r.height) * H); el.textContent = x >= 0 && y >= 0 && x <= W && y <= H ? `x ${x}  y ${y}` : ""; }} onPointerLeave={() => { const el = document.getElementById("ws-xy"); if (el) el.textContent = ""; }}>
         {!vert && !expanded && !watch && <div className="ws-currentTool-stage"><Tools current={mode === "note" ? "note" : currentTool} get={(f) => toolAct.current(f)} vars={toolVar} getVar={(f, k) => { setToolVar({ ...toolVar, [f]: k }); setTimeout(() => toolAct.current(f)); }} /></div>}
@@ -2120,7 +2120,7 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
   const dv = DELIVERIES.find((d) => d[0] === fmt) || DELIVERIES[0];
   const deliver = async () => {
     setOpen(false);
-    const r = await run(`${dv[1]}${lang ? ` (${lang})` : ""}`, "hub_render", { mode: "full", format: fmt, level, ...(dv[2] && alpha ? { transparent: true } : {}), ...(lang ? { lang } : {}) });
+    const r = await run(`${tx(dv[1])}${lang ? ` (${lang})` : ""}`, "hub_render", { mode: "full", format: fmt, level, ...(dv[2] && alpha ? { transparent: true } : {}), ...(lang ? { lang } : {}) });
     if (r?.file) { say(tx("Saved: {0}", String(r.file).split("/").pop())); tool("reveal", { path: r.file }).catch(() => {}); }
   };
   const go = (mode: string) => {
@@ -2153,7 +2153,7 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
           <div className="ws-outputs">
             <b>{tx("Delivery file")}</b>
             <div className="grid2">
-              <div className="field"><label>{tx("Format")}</label><select className="select" value={fmt} onChange={(e) => putFmt(e.target.value)}>{DELIVERIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+              <div className="field"><label>{tx("Format")}</label><select className="select" value={fmt} onChange={(e) => putFmt(e.target.value)}>{DELIVERIES.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select></div>
               <label style={{ alignSelf: "end", opacity: dv[2] ? 1 : 0.45 }}><input type="checkbox" disabled={!dv[2]} checked={dv[2] && alpha} onChange={(e) => setAlpha(e.target.checked)} /> {tx("Transparent background")}</label>
             </div>
             <span className="muted" style={{ fontSize: 12 }}>{tx(dv[3])}{dv[2] && alpha ? ` ${tx("The film's background is left out (window.LINNEA_ALPHA).")}` : ""}</span>

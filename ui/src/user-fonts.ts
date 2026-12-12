@@ -29,14 +29,18 @@ export function onPageFont(f: (target: Json) => void) { pageFont.add(f); return 
 export function familiesIn(rules: string[]): string[] {
   const out: string[] = [];
   for (const r of rules) {
-    const m = /font-family\s*:\s*(["']?)([^;"'}]+)\1/i.exec(r);
-    const fam = m?.[2]?.trim();
+    // "O'Brien", 'Name' or a bare name
+    const m = /font-family\s*:\s*(?:"([^"]*)"|'([^']*)'|([^;}]+))/i.exec(r);
+    const fam = (m?.[1] ?? m?.[2] ?? m?.[3])?.trim();
     if (fam && !out.includes(fam)) out.push(fam);
   }
   return out;
 }
 
+// counts the film pages shown: an import that finishes after another film was opened leaves its list alone
+let shown = 0;
 export function setFilmFamilies(rules: string[]) {
+  shown++;
   const fams = familiesIn(rules);
   if (fams.join("|") === state.film.join("|")) return;
   state.film = fams;
@@ -53,11 +57,9 @@ export function fontOptions(builtIn: [string, string][], current: string, librar
   const out: [string, string][] = [...builtIn];
   const has = (v: string) => out.some(([x]) => x === v);
   for (const f of state.film) if (!has(cssFont(f)) && !builtIn.some(([, l]) => l === f)) out.push([cssFont(f), f]);
-  const seen = new Set(state.film);
+  // every face of the library (a family's bold apart from its regular), named with its weight and style
   for (const f of state.library) {
-    if (seen.has(f.family)) continue;
-    seen.add(f.family);
-    out.push([`lib:${f.file}`, `${f.family} · ${libraryLabel}`]);
+    out.push([`lib:${f.file}`, `${f.family} ${f.weight || 400}${f.italic ? " italic" : ""} · ${libraryLabel}`]);
   }
   if (current && !has(current)) out.push([current, current.replace(/^"([^"]+)".*$/, "$1")]);
   return out;
@@ -79,19 +81,21 @@ function installHere(f: UserFont, url: string) {
 /** Add a dropped or picked font file to the library and to the page `target` names ({film} or {project, reel}). */
 export async function addFontFile(file: File, target: Json, pageUrl?: string): Promise<UserFont> {
   if (file.size > 40e6) throw new Error("too big for a font");
+  const at = shown;
   const r = await tool("font_add", { ...target, upload: { name: file.name, data: await readData(file) } });
-  return finish(r, target, pageUrl);
+  return finish(r, target, pageUrl, at);
 }
 
 /** Bring a font of the library (by its file name) into the page `target` names. */
 export async function addLibraryFont(fileName: string, target: Json, pageUrl?: string): Promise<UserFont> {
-  return finish(await tool("font_add", { ...target, file: fileName }), target, pageUrl);
+  const at = shown;
+  return finish(await tool("font_add", { ...target, file: fileName }), target, pageUrl, at);
 }
 
-async function finish(r: Json, target: Json, pageUrl?: string): Promise<UserFont> {
+async function finish(r: Json, target: Json, pageUrl: string | undefined, at: number): Promise<UserFont> {
   const f: UserFont = { family: r.family, weight: r.weight, italic: !!r.italic, file: r.file, css: r.css };
   if (pageUrl && r.page_file) await installHere(f, pageUrl.replace(/[^/]*$/, "") + r.page_file);
-  if (!state.film.includes(f.family)) { state.film = [...state.film, f.family]; }
+  if (at === shown && !state.film.includes(f.family)) { state.film = [...state.film, f.family]; }
   if (!state.library.some((x) => x.file === f.file)) state.library = [...state.library, f];
   emit();
   pageFont.forEach((fn) => { try { fn(target); } catch { /* a closed view */ } });

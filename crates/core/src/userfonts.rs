@@ -138,14 +138,21 @@ fn face_json(f: &Face) -> Value {
     json!({"family": f.family, "weight": f.weight, "italic": f.italic, "file": f.file, "css": format!("\"{}\"", css_str(&f.family))})
 }
 
+/// The way from a page (index.html, web/index.html…) back to the folder that holds `fonts/`.
+pub fn up_from(page: &str) -> String {
+    "../".repeat(page.replace('\\', "/").matches('/').count())
+}
+
 /// The block Linnea keeps in a page: one @font-face per font, and a line that starts loading them at once.
-pub fn block(faces: &[Face]) -> String {
+/// `up` leads from the page to the folder that holds `fonts/` ("" for a page at the top).
+pub fn block_at(faces: &[Face], up: &str) -> String {
     let mut s = String::from(START);
     s.push('\n');
     for f in faces {
         s.push_str(&format!(
-            "@font-face {{ font-family: \"{}\"; src: url(\"fonts/{}\") format(\"{}\"); font-weight: {}; font-style: {}; font-display: block; }}\n",
+            "@font-face {{ font-family: \"{}\"; src: url(\"{}fonts/{}\") format(\"{}\"); font-weight: {}; font-style: {}; font-display: block; }}\n",
             css_str(&f.family),
+            up.replace('"', ""),
             f.file.replace('"', ""),
             format_of(&f.file),
             f.weight,
@@ -156,6 +163,11 @@ pub fn block(faces: &[Face]) -> String {
     s.push_str("if (document.fonts) document.fonts.forEach(function (f) { f.load().catch(function () {}); });\n");
     s.push_str(END);
     s
+}
+
+/// The block for a page at the top of its folder.
+pub fn block(faces: &[Face]) -> String {
+    block_at(faces, "")
 }
 
 /// Put `blk` into the page: in place of the old block, or at the end of <head> (else the start of the page).
@@ -184,11 +196,29 @@ pub fn add_to_page(dir: &Path, page: &str, bytes: &[u8], face: &Face) -> Result<
     write_json(&fdir.join("fonts.json"), &json!(all.iter().map(face_json).collect::<Vec<_>>()))?;
     let p = dir.join(page);
     let html = std::fs::read_to_string(&p).map_err(|e| anyhow!("{}: {e}", fwd(&p)))?;
-    let next = put_block(&html, &block(&all));
+    let next = put_block(&html, &block_at(&all, &up_from(page)));
     if next != html {
         std::fs::write(&p, next)?;
     }
     Ok(face)
+}
+
+/// The family, weight and style a library font was added under (when they were given instead of the file's own).
+fn meta_path(file: &str) -> PathBuf {
+    user_fonts_dir().join(format!("{file}.json"))
+}
+fn with_meta(mut f: Face) -> Face {
+    let m = read_json_or(&meta_path(&f.file), json!({}));
+    if let Some(fam) = js(&m, "family").filter(|s| !s.is_empty()) {
+        f.family = fam.to_string();
+    }
+    if let Some(w) = m["weight"].as_u64() {
+        f.weight = w as u16;
+    }
+    if let Some(i) = jb(&m, "italic") {
+        f.italic = i;
+    }
+    f
 }
 
 /// The fonts in Linnea's own font folder.
@@ -202,7 +232,7 @@ pub fn library() -> Vec<Face> {
             }
             if let Ok(b) = std::fs::read(e.path()) {
                 if let Ok(f) = describe(&b, &name) {
-                    v.push(f);
+                    v.push(with_meta(f));
                 }
             }
         }
@@ -248,19 +278,27 @@ fn t_font_add(c: &Ctx, a: &Value) -> Result<Value> {
         bail!("{name} is too big for a font ({} MB)", bytes.len() >> 20);
     }
     let mut face = describe(&bytes, &name)?;
-    if let Some(fam) = js(a, "family").map(str::trim).filter(|s| !s.is_empty()) {
-        face.family = fam.to_string();
-    }
-    if let Some(w) = a["weight"].as_u64() {
-        face.weight = w.clamp(1, 1000) as u16;
-    }
     face.file = keep(&user_fonts_dir(), &name, &bytes)?;
+    // what the library already knows of this file (a family or weight given when it was added)
+    face = with_meta(face);
+    let fam = js(a, "family").map(str::trim).filter(|s| !s.is_empty());
+    let w = a["weight"].as_u64();
+    if fam.is_some() || w.is_some() {
+        if let Some(fam) = fam {
+            face.family = fam.to_string();
+        }
+        if let Some(w) = w {
+            face.weight = w.clamp(1, 1000) as u16;
+        }
+        write_json(&meta_path(&face.file), &json!({"family": face.family, "weight": face.weight, "italic": face.italic}))?;
+    }
     crate::fonts::forget();
     let mut out = face_json(&face);
     out["library"] = json!(fwd(&user_fonts_dir().join(&face.file)));
     if let Some((dir, page)) = target(c, a)? {
         let f = add_to_page(&dir, &page, &bytes, &face)?;
-        out["page_file"] = json!(format!("fonts/{}", f.file));
+        // from the page's own folder (a page in web/ reaches the film's fonts/ through ../)
+        out["page_file"] = json!(format!("{}fonts/{}", up_from(&page), f.file));
         out["note"] = json!(format!("In the film's code write ctx.font = `700 64px \"{}\"` (or the layer's font: \"{}\"); the page loads it before the first frame.", css_str(&face.family), css_str(&face.family)));
     } else {
         out["note"] = json!("Kept in the font library. Bring it into a film with font_add film=<id> file=<this file name>.");
@@ -355,5 +393,13 @@ mod tests {
         assert_eq!(keep(&d, "A.ttf", b"one").unwrap(), "A.ttf");
         assert_eq!(keep(&d, "A.ttf", b"two").unwrap(), "A-1.ttf");
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_page_in_a_folder_reaches_the_fonts() {
+        assert_eq!(up_from("index.html"), "");
+        assert_eq!(up_from("web/index.html"), "../");
+        let f = Face { family: "Brand".into(), weight: 700, italic: false, file: "b.woff2".into() };
+        assert!(block_at(&[f], "../").contains("url(\"../fonts/b.woff2\")"));
     }
 }

@@ -567,8 +567,9 @@
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
-    g.fillStyle = cam.bg || '#000';
-    g.fillRect(0, 0, W, H);
+    // a see-through render keeps what the camera leaves uncovered see-through
+    if (window.LINNEA_ALPHA) g.clearRect(0, 0, W, H);
+    else { g.fillStyle = cam.bg || '#000'; g.fillRect(0, 0, W, H); }
     g.translate(W / 2, H / 2);
     if (st.rot) g.rotate(-st.rot * Math.PI / 180);
     g.scale(z, z);
@@ -741,10 +742,23 @@ void main() {
   }
   const chromaKeyed = (k) => !!(k && typeof k === 'object' && !k.off && k.color);
   window.VH2D_keyed = chromaKeyed;
-  const rgbOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); const n = m ? parseInt(m[1], 16) : 0x00ff00; return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  // a key colour as #rrggbb, #rgb or any CSS colour (read through a canvas); green when it cannot be read
+  let rgbCtx = null;
+  const rgbOf = (hex) => {
+    let v = String(hex || '').trim();
+    const short = /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v);
+    if (short) v = '#' + short[1] + short[1] + short[2] + short[2] + short[3] + short[3];
+    let m = /^#?([0-9a-f]{6})$/i.exec(v);
+    if (!m && v) {
+      try { rgbCtx = rgbCtx || document.createElement('canvas').getContext('2d'); rgbCtx.fillStyle = '#00ff00'; rgbCtx.fillStyle = v; m = /^#([0-9a-f]{6})$/i.exec(rgbCtx.fillStyle); } catch (e) { m = null; }
+    }
+    const n = m ? parseInt(m[1], 16) : 0x00ff00;
+    return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+  };
   /** The element graded (and keyed): a canvas the size of the source (at most 4096 a side), or null to draw it as it is. */
   function grade(el, iw, ih, gr, key) {
-    gr = gr || {};
+    // a grade turned off (compare) stays off while the key works
+    gr = gr && !gr.off ? gr : {};
     if (!graded(gr) && !chromaKeyed(key)) return null;
     const G = glGrader();
     const L = gr.lut && (gr.lutMix ?? 1) > 0 ? lutOf(gr.lut) : null;

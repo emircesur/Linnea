@@ -136,6 +136,11 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
     let info = film::info(&c.cfg, &f);
     let lang = jsd(a, "lang", &c.cfg.str("language")).to_string();
     let lang = if lang.is_empty() { "en".to_string() } else { lang };
+    // the beats are needed before any line is paid for
+    let beats: Vec<f64> = if jb(a, "on_beats") == Some(true) { ja(&crate::studio::tweaks(&f)["beats"], "times").iter().filter_map(|x| x.as_f64()).collect() } else { vec![] };
+    if jb(a, "on_beats") == Some(true) && beats.is_empty() {
+        bail!("the film has no beats yet: find them first (hub_beats), or leave on_beats out");
+    }
     std::fs::create_dir_all(f.dir.join("vhaudio"))?;
     // speak each line (a line already spoken the same way is kept)
     let mut files = vec![];
@@ -155,10 +160,6 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
         files.push(rel);
     }
     let mut tw = crate::studio::tweaks(&f);
-    let beats: Vec<f64> = if jb(a, "on_beats") == Some(true) { ja(&tw["beats"], "times").iter().filter_map(|x| x.as_f64()).collect() } else { vec![] };
-    if jb(a, "on_beats") == Some(true) && beats.is_empty() {
-        bail!("the film has no beats yet: find them first (hub_beats), or leave on_beats out");
-    }
     let ats = place(&lines, &durs, jfd(a, "at", 0.3), jfd(a, "gap", 0.35).clamp(0.0, 10.0), &markers_of(&tw), &beats);
     // the clips: the earlier voice-over goes unless replace=false
     let mut clips: Vec<Value> = ja(&tw["audio"], "clips").to_vec();
@@ -188,7 +189,8 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
         c.rep.p(0.95, "mixing");
         crate::studio::apply_sound(&c.cfg, c, &f)?;
     }
-    let end = ats.last().copied().unwrap_or(0.0) + durs.last().copied().unwrap_or(0.0);
+    // the latest end of any line (a line placed by its own second may come after the last one)
+    let end = ats.iter().zip(&durs).map(|(a, d)| a + d).fold(0.0, f64::max);
     let dur = jfd(&info, "dur", 0.0);
     let mut out = json!({"clips": made, "provider": prov, "lang": lang, "spoken": spoken, "kept": lines.len() - spoken, "ends": (end * 100.0).round() / 100.0,
         "next": "hub_captions makes word-by-word captions from the voice; each line is a voice clip the user can move, trim or turn down"});

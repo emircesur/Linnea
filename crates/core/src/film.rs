@@ -561,8 +561,10 @@ pub fn delivery(id: &str) -> Result<&'static Delivery> {
 
 /// Whether this ffmpeg has an encoder (`ffmpeg -encoders`), asked once per run.
 fn has_encoder(ff: &Path, name: &str) -> bool {
-    static LIST: OnceLock<String> = OnceLock::new();
-    let l = LIST.get_or_init(|| proc::run(proc::cmd(ff).args(["-hide_banner", "-encoders"])).map(|o| o.stdout).unwrap_or_default());
+    // per ffmpeg program: a fuller build chosen in Settings is asked again
+    static LIST: OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, String>>> = OnceLock::new();
+    let mut m = LIST.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let l = m.entry(ff.to_path_buf()).or_insert_with(|| proc::run(proc::cmd(ff).args(["-hide_banner", "-encoders"])).map(|o| o.stdout).unwrap_or_default());
     l.lines().any(|x| x.split_whitespace().nth(1) == Some(name))
 }
 
@@ -918,6 +920,7 @@ fn finish_delivery(cfg: &Config, f: &Film, info: &Value, fmt: &Delivery, alpha: 
         out = free_name(&dir, &base, "");
         std::fs::create_dir_all(&out)?;
         for c in 0..nchunks {
+            rep.check()?;
             for e in std::fs::read_dir(cdir.join(cname(c)))?.flatten() {
                 crate::util::rename_retry(&e.path(), &out.join(e.file_name()))?;
             }
@@ -928,13 +931,13 @@ fn finish_delivery(cfg: &Config, f: &Film, info: &Value, fmt: &Delivery, alpha: 
             let mut args: Vec<String> = vec!["-i".into(), fwd(au), "-vn".into()];
             args.extend(fmt.audio.iter().map(|s| s.to_string()));
             args.push(fwd(&out.join("sound.wav")));
-            proc::ffmpeg(ff, &args, None, 0.0, &Rep::none(), "sound")?;
+            proc::ffmpeg(ff, &args, None, 0.0, &rep.sub(0.96, 0.99), "sound")?;
         }
     } else {
         let list: String = (0..nchunks).map(|c| format!("file '{}/{}'\n", cdir.file_name().unwrap().to_string_lossy(), cname(c))).collect();
         write_text(&rdir.join("list.txt"), &list)?;
         let video = rdir.join(format!("video_{}.{}", fmt.id, fmt.ext));
-        proc::ffmpeg(ff, &["-f".into(), "concat".into(), "-safe".into(), "0".into(), "-i".into(), "list.txt".into(), "-c".into(), "copy".into(), fwd(&video)], Some(rdir), 0.0, &Rep::none(), "joining chunks")?;
+        proc::ffmpeg(ff, &["-f".into(), "concat".into(), "-safe".into(), "0".into(), "-i".into(), "list.txt".into(), "-c".into(), "copy".into(), fwd(&video)], Some(rdir), 0.0, &rep.sub(0.92, 0.96), "joining chunks")?;
         out = free_name(&dir, &base, fmt.ext);
         rep.p(0.96, "sound");
         let mut args: Vec<String> = vec!["-i".into(), fwd(&video)];
@@ -949,17 +952,18 @@ fn finish_delivery(cfg: &Config, f: &Film, info: &Value, fmt: &Delivery, alpha: 
             args.extend(["-movflags".into(), "+faststart".into()]);
         }
         args.push(fwd(&out));
-        proc::ffmpeg(ff, &args, None, 0.0, &Rep::none(), "sound")?;
+        proc::ffmpeg(ff, &args, None, 0.0, &rep.sub(0.96, 0.99), "sound")?;
         let _ = std::fs::remove_file(&video);
         let _ = std::fs::remove_dir_all(cdir);
     }
+    rep.check()?;
     let log = f.dir.join(".videohub").join("exports.json");
     let mut all = read_json_or(&log, json!([])).as_array().cloned().unwrap_or_default();
     all.push(json!({"ts": now_ms(), "format": fmt.id, "transparent": alpha, "lang": lang, "width": info["width"], "height": info["height"], "fps": info["fps"], "file": fwd(&out)}));
     let _ = write_json(&log, &json!(all));
     let _ = cfg;
     rep.p(1.0, "done");
-    Ok(json!({"file": fwd(&out), "format": fmt.id, "transparent": alpha, "about": fmt.about, "frames": if fmt.ext.is_empty() { json!(std::fs::read_dir(&out).map(|r| r.count()).unwrap_or(0)) } else { Value::Null }}))
+    Ok(json!({"file": fwd(&out), "format": fmt.id, "transparent": alpha, "about": fmt.about, "frames": if fmt.ext.is_empty() { json!(std::fs::read_dir(&out).map(|r| r.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".png")).count()).unwrap_or(0)) } else { Value::Null }}))
 }
 
 // ---------- new films ----------

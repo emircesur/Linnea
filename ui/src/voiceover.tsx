@@ -24,7 +24,9 @@ export function VoiceOver({ film, t, clips, run, say, close }: {
   const [fromHere, setFromHere] = useState(false);
   const [onBeats, setOnBeats] = useState(false);
   const [busy, setBusy] = useState(false);
-  const lines = script.split(/\n\s*\n/).filter((x) => x.trim()).length || script.split("\n").filter((x) => x.trim()).length;
+  // as the voice-over reads it: paragraphs when there is a blank line, else one per line
+  const trimmed = script.replace(/\r\n/g, "\n").trim();
+  const lines = (trimmed.includes("\n\n") ? trimmed.split("\n\n") : trimmed.split("\n")).filter((x) => x.trim()).length;
   const speak = async () => {
     keep(`ws.vo.${film}`, script); keep("ws.vo.provider", provider); keep("ws.vo.voice", voice); keep("ws.vo.lang", lang);
     setBusy(true);

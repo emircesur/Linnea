@@ -890,6 +890,7 @@ export const PT: Record<string, string> = {
   "Moves with its parent: values are before the parent's motion.": "Mexe junto com o pai: os valores são antes do movimento do pai.",
   "Look": "Visual",
   "Font": "Fonte",
+  "PNG sequence": "Sequência PNG",
   "A soft edge, in pixels": "Uma borda suave, em pixels",
   "Chroma key": "Chroma key",
   "Ellipse": "Elipse",
