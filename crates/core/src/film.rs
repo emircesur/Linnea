@@ -839,6 +839,21 @@ fn t_workspace(c: &Ctx, _a: &Value) -> Result<Value> {
     Ok(json!({"workspace": fwd(&ws), "films": fwd(&films_dir(&c.cfg)), "outputs": fwd(&ws.join("outputs")), "note": "make every new film in the films folder, one folder per film (hub_new_film does it); never write into outputs"}))
 }
 
+/// The newest frame in a snaps folder, for a card's picture: a contact sheet (sheet-*.jpg, many small
+/// frames in a grid) or anything that is not a picture never stands in for the film.
+pub fn cover_of(snaps: &Path) -> Option<String> {
+    std::fs::read_dir(snaps)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let name = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+            p.is_file() && !name.starts_with("sheet") && (name.ends_with(".jpg") || name.ends_with(".jpeg") || name.ends_with(".png"))
+        })
+        .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
+        .map(|p| fwd(&p))
+}
+
 fn t_films(c: &Ctx, _a: &Value) -> Result<Value> {
     let list: Vec<Value> = scan(&c.cfg)
         .iter()
@@ -846,10 +861,7 @@ fn t_films(c: &Ctx, _a: &Value) -> Result<Value> {
             let n = notes(f);
             let vs = versions(f);
             let i = info(&c.cfg, f);
-            let cover = Some(()).and_then(|_| {
-                let d = vh(f, "snaps");
-                std::fs::read_dir(&d).ok().and_then(|rd| rd.flatten().map(|e| e.path()).max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())).map(|p| fwd(&p))
-            });
+            let cover = cover_of(&vh(f, "snaps"));
             json!({"id": f.id, "kind": i["kind"], "title": i["title"], "dir": i["dir"], "status": i["status"], "width": i["width"], "height": i["height"], "dur": i["dur"],
                    "open_notes": n.iter().filter(|x| matches!(jsd(x, "status", ""), "open" | "claude" | "still")).count(), "fixed_notes": n.iter().filter(|x| jsd(x, "status", "") == "fixed").count(),
                    "versions": vs.len(), "latest": vs.last().map(|v| v["file"].clone()), "cover": cover, "rev": rev(f)})

@@ -66,6 +66,7 @@ import { LangsPanel, ViewLang } from "./Langs";
 import { Shortcuts, Storyboard } from "./Storyboard";
 import { ExportMenu, ExportsPanel, PageBar, PostPanel } from "./Designs";
 import { STILL } from "./Layers";
+import { LookPicker } from "./look-picker";
 import { Share2, Images } from "lucide-react";
 import { Maximize2, Minimize2 } from "lucide-react";
 
@@ -82,14 +83,22 @@ export function Films({ act, open, say }: { act: Activity; open: (id: string) =>
   const [title, setTitle] = useState("");
   const [fmt, setFmt] = useState(0);
   const [len, setLen] = useState(15);
+  const [fps, setFps] = useState(30);
+  const [look, setLook] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lenOk = len >= 0.5 && len <= 3 * 3600;
   const make = async (args: Json) => {
+    if (busy) return;
+    setBusy(true);
     try {
       const r = await tool("hub_new_film", args);
       open(r.film);
     } catch (e: any) {
       say(e.message);
     }
+    setBusy(false);
   };
+  const create = () => title.trim() && lenOk && make({ title: title.trim(), width: formats[fmt][1], height: formats[fmt][2], dur: len, fps, ...(look ? { look } : {}) });
   // designs live on their own page
   const all: Json[] = (films.data?.films || []).filter((f: Json) => f.kind !== "design");
   const stars = useStars("films");
@@ -104,11 +113,13 @@ export function Films({ act, open, say }: { act: Activity; open: (id: string) =>
           <h1>{tx("Films")}</h1>
           <span className="grow" />
         </div>
-        <div className="card" style={{ padding: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "1fr auto auto auto", gap: 12, alignItems: "end" }}>
-          <div className="field"><label>{tx("New film")}</label><input className="input" placeholder={tx("Title")} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && title && len >= 0.5 && make({ title, width: formats[fmt][1], height: formats[fmt][2], dur: len })} /></div>
+        <div className="card" style={{ padding: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "1fr auto auto auto auto auto", gap: 12, alignItems: "end" }}>
+          <div className="field"><label>{tx("New film")}</label><input className="input" placeholder={tx("Title")} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} /></div>
           <div className="field"><label>{tx("Format")}</label><div className="seg">{formats.map((f, i) => <button key={f[0]} className={fmt === i ? "on" : ""} onClick={() => setFmt(i)}>{f[0]}</button>)}</div></div>
-          <div className="field"><label>{tx("Length, s")}</label><input className="input num" style={{ width: 80 }} type="number" min={1} step={1} value={len} onChange={(e) => setLen(+e.target.value)} /></div>
-          <button className="btn primary" disabled={!title || !(len >= 0.5)} onClick={() => make({ title, width: formats[fmt][1], height: formats[fmt][2], dur: len })}><Plus />{tx("Create")}</button>
+          <div className="field"><label>{tx("Length, s")}</label><input className={`input num ${lenOk ? "" : "err"}`} style={{ width: 80 }} type="number" min={1} max={10800} step={1} value={len} onChange={(e) => setLen(+e.target.value)} title={lenOk ? undefined : tx("0.5 s to 3 hours")} /></div>
+          <div className="field"><label>{tx("Frames/s")}</label><select className="select" style={{ width: 80 }} value={fps} onChange={(e) => setFps(+e.target.value)}>{[24, 25, 30, 50, 60].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
+          <div className="field"><label>{tx("Look")}</label><LookPicker value={look} onChange={setLook} /></div>
+          <button className="btn primary" disabled={!title.trim() || !lenOk || busy} onClick={create}><Plus />{busy ? tx("Creating") : tx("Create")}</button>
         </div>
         <p className="sec" style={{ marginBottom: 16, maxWidth: 760 }}>{tx("Films are written as code: Claude draws every second in")} <span className="num">film.js</span> {tx("and Linnea plays it live without rendering. You leave notes on frames, Claude fixes them and the preview reloads by itself. You render when you are ready.")}</p>
         {!all.length && !!films.data && <div className="empty">{tx("No films yet. Ask Claude to \"make a film in Linnea\", or open a blank template here. Folder:")} <span className="num">{films.data?.folder}</span></div>}
@@ -2178,6 +2189,7 @@ function VersionPlayer({ v, onTime, close, note }: Json) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    idx.current = 0; // another version, or the same one again: its changed ranges start from the first
     if (ranges.length) el.currentTime = ranges[0][0];
     el.play().catch(() => {});
     const tick = () => {
