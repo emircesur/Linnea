@@ -87,7 +87,8 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
   instead of literals. The user then clicks the element in Linnea and moves, resizes, turns, re-types,
   recolours, hides, retimes or keyframes it; edits live in tweaks.json `edits` (`hub_2d` returns and takes
   them) and never touch film.js. Keep those edits when you rewrite the code: same ids, same pivots.
-  Plain fillText still works (id `txt:<text>`) but moves only the letters, not the box behind them.
+  Plain fillText still works (id `txt:<first 48 characters>`) but moves only the letters, not the box behind
+  them; two texts that start alike share one id, and rewording the text loses its edits and translations.
 - Puppets (the library of reusable drawings; check it before drawing anything from scratch):
   - `.ppet` = one drawing, `.rppet` = a rich puppet with named animation states (pencil: idle -> write).
     A file is JSON: {label, desc, tags, size: [w, h], params: {key: {type: color|number|text|bool, default,
@@ -117,8 +118,12 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
     `confetti` (burst, rain; size the layer to the area), `timer` (countdown ring), `sparkle`, `pencil`, `bubble`.
   - Puppets a film keeps only in its own puppets/ folder are saved to the library by `hub_live` (the result
     lists them under `puppets_saved_to_library`); `puppet_harvest film=… all=true` also sends the ones you changed.
-- Languages (one film, many versions): draw every on-screen text through KE.text / el() with a stable id (or
-  plain fillText), then the user (or you) can translate it without touching film.js.
+- Languages (one film, many versions): draw every on-screen text through KE.text / el() with a stable id (not
+  plain fillText: its id is the text itself, so rewording it detaches the translations), then the user (or you)
+  can translate it without touching film.js. Set `<html lang>` in index.html to the language the film's own
+  texts are written in (`en` by default): the page switches it (and `dir`, right to left for Arabic, Hebrew,
+  Persian, Urdu...) to the language being shown, so Chinese and Japanese get their own letter shapes, and the
+  motion kit's counter reads "2,4 Mio." in German as 2.4.
   `hub_lang_scan film=… action=texts` lists every text (element id, original, when it shows);
   `hub_lang film=… action=set lang=de name=Deutsch texts={id: "…"}` stores the translations (merged; keep
   each about as long as the original); `audio=audio/mix.de.wav` gives that language its own sound;

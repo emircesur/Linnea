@@ -31,13 +31,32 @@
   let langs = {};
   let lang = '';
   try { lang = new URLSearchParams(location.search).get('lang') || ''; } catch (e) { /* file:// without a query */ }
+  // The film's own language is its page's <html lang>. The page takes the language being shown (and its
+  // direction), so canvas text gets that language's letter shapes (Chinese and Japanese differ) and Arabic or
+  // Hebrew text reads right to left. Translated texts carry textLang, so code that reads numbers back out of a
+  // text (the motion kit's counter) knows which separators it was written with.
+  const FILM_LANG = (document.documentElement.getAttribute('lang') || '').trim() || 'en';
+  const RTL_LANGS = ['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'ks', 'ps', 'sd', 'ug', 'ur', 'yi'];
+  const isRtl = code => RTL_LANGS.includes(String(code).split('-')[0].toLowerCase());
+  // textAlign start / end as left / right for this context: start is the right side in a right-to-left page
+  function sideOf(g) {
+    const a = g.textAlign;
+    if (a !== 'start' && a !== 'end') return a;
+    const d = g.direction;
+    const rtl = d === 'rtl' || (d !== 'ltr' && !!(g.canvas && g.canvas.isConnected) && document.documentElement.dir === 'rtl');
+    return (a === 'start') !== rtl ? 'left' : 'right';
+  }
   function relang() {
     edits = Object.assign({}, userEdits);
     const tr = (lang && langs[lang] && langs[lang].texts) || {};
     for (const id of Object.keys(tr)) {
-      if (typeof tr[id] === 'string' && tr[id] !== '') edits[id] = Object.assign({}, userEdits[id] || {}, { text: tr[id] });
+      if (typeof tr[id] === 'string' && tr[id] !== '') edits[id] = Object.assign({}, userEdits[id] || {}, { text: tr[id], textLang: lang });
     }
     window.VH_LANG = lang || null;
+    window.VH_FILM_LANG = FILM_LANG;
+    const code = lang || FILM_LANG, root = document.documentElement;
+    root.lang = code;
+    root.dir = isRtl(code) ? 'rtl' : 'ltr';
   }
   let kinds = {};   // puppet name -> 'ppet' | 'rppet' (tweaks.json puppets, kept by puppet_link)
   let MOUTH = null; // {fps, v: [0..1]}: how open a talking puppet's mouth is (audio/mouth.json, from hub_lipsync)
@@ -1064,8 +1083,8 @@ void main() {
   function textBox(g, text, x, y, acc) {
     const w = g.measureText(String(text)).width;
     const size = +((g.font.match(/(\d+(?:\.\d+)?)px/) || [0, 16])[1]);
-    const al = g.textAlign, bl = g.textBaseline;
-    const x0 = al === 'center' ? x - w / 2 : (al === 'right' || al === 'end') ? x - w : x;
+    const al = sideOf(g), bl = g.textBaseline;
+    const x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x;
     const y0 = bl === 'middle' ? y - size * 0.6 : bl === 'top' || bl === 'hanging' ? y : bl === 'bottom' || bl === 'ideographic' ? y - size * 1.1 : y - size * 0.85;
     devBox(g, x0, y0, w, size * 1.2, acc);
   }
@@ -1236,8 +1255,8 @@ void main() {
     function splitAuto(g, orig, txt, x, y, sp, lt) {
       const by = sp.by === 'word' || sp.by === 'line' ? sp.by : 'char';
       const size = +((g.font.match(/(\d+(?:\.\d+)?)px/) || [0, 16])[1]);
-      const all = String(txt), lw = g.measureText(all).width, al = g.textAlign;
-      const x0 = al === 'center' ? x - lw / 2 : (al === 'right' || al === 'end') ? x - lw : x;
+      const all = String(txt), lw = g.measureText(all).width, al = sideOf(g);
+      const x0 = al === 'center' ? x - lw / 2 : al === 'right' ? x - lw : x;
       const pieces = by === 'line' ? [all] : by === 'word' ? all.split(/(\s+)/) : Array.from(all);
       const parts = []; let before = '';
       for (const pc of pieces) { if (pc && !/^\s+$/.test(pc)) parts.push([pc, x0 + g.measureText(before).width, g.measureText(pc).width]); before += pc; }
@@ -1303,7 +1322,7 @@ void main() {
           textBox(this, txt, x, y, acc);
           const km = this.getTransform(), fz = +((this.font.match(/(\d+(?:\.\d+)?)px/) || [0, 16])[1]);
           if (isFinite(acc.x0) && !BOXES.some(b => b.id === id)) BOXES.push({ id, label: String(text), x: acc.x0, y: acc.y0, w: acc.x1 - acc.x0, h: acc.y1 - acc.y0, kind: 'auto', px: qx, py: qy, text: txt, src: String(text), edited: !!userEdits[id], hidden: !!(e && e.hidden),
-            look: { font: this.font, k: Math.hypot(km.a, km.b), fill: typeof this.fillStyle === 'string' ? this.fillStyle : '#fff', stroke: '', sw: 0, align: this.textAlign === 'start' ? 'left' : this.textAlign === 'end' ? 'right' : this.textAlign, lh: fz * 1.2 } });
+            look: { font: this.font, k: Math.hypot(km.a, km.b), fill: typeof this.fillStyle === 'string' ? this.fillStyle : '#fff', stroke: '', sw: 0, align: sideOf(this), lh: fz * 1.2 } });
         }
         this.restore();
         return r;

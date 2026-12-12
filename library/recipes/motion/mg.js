@@ -196,16 +196,46 @@
 
     // ---- a number that counts to the number in its text ("87%", "$2.4M", "1,200 users"): the person can retype it ----
     // def: {label, text, x, y, t0, t1, at (start counting, default t0), dur (default 1.2 s), from (default 0), size, color, align}
+    // The number is read with the separators of the text's language: a translation's own (textLang, "2,4 Mio. $" in
+    // German is 2.4), else the film's (its <html lang>), so a translated counter counts to the same value.
+    const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const numCache = {};
+    function numberIn(s, loc) {
+      let nf;
+      try { nf = new Intl.NumberFormat(loc); } catch (e) { nf = new Intl.NumberFormat('en'); }
+      const key = nf.resolvedOptions().locale;
+      let sep = numCache[key];
+      if (!sep) {
+        const parts = nf.formatToParts(12345.6);
+        sep = numCache[key] = { group: (parts.find(q => q.type === 'group') || {}).value ?? ',', decimal: (parts.find(q => q.type === 'decimal') || {}).value ?? '.' };
+      }
+      // a space-like group (French, Swedish...) also matches the plain and no-break spaces people type
+      const spaced = /^\s$/.test(sep.group);
+      const gp = spaced ? '[ \\u00a0\\u202f]' : escRe(sep.group);
+      const m = s.match(new RegExp(`\\d(?:\\d|${gp}(?=\\d{3}))*(?:${escRe(sep.decimal)}\\d+)?`));
+      if (!m) return null;
+      const raw = m[0], gm = raw.match(new RegExp(gp)), dot = raw.indexOf(sep.decimal);
+      const dec = dot >= 0 ? raw.length - dot - sep.decimal.length : 0;
+      const target = parseFloat((dot >= 0 ? raw.slice(0, dot) : raw).replace(new RegExp(gp, 'g'), '') + (dot >= 0 ? '.' + raw.slice(dot + sep.decimal.length) : ''));
+      let fmt;
+      try { fmt = new Intl.NumberFormat(key, { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: !!gm }); } catch (e) { fmt = null; }
+      const write = v => {
+        if (!fmt) return v.toFixed(dec);
+        const out = fmt.format(v);
+        // the text's own group character (a typed space), not the one Intl prefers
+        return gm ? out.split(sep.group).join(gm[0]) : out;
+      };
+      return { index: m.index, length: raw.length, target, write };
+    }
     function counter(id, t, def) {
       const d = Object.assign({ size: 260, weight: 800, color: C.white, align: 'center', from: 0, dur: 1.2 }, def);
       el(id, t, d, (p, tt) => {
         const L = life(d, p, tt, D.move);
-        const s = String(p.text ?? ''), m = s.match(/\d[\d,]*(?:\.\d+)?/);
-        const target = m ? parseFloat(m[0].replace(/,/g, '')) : 0, dec = m && m[0].includes('.') ? m[0].split('.')[1].length : 0;
+        const s = String(p.text ?? '');
+        const n = numberIn(s, p.textLang || window.VH_FILM_LANG || document.documentElement.getAttribute('lang') || 'en');
         const kc = ease.outExpo(prog(tt, p.at ?? L.t0, (p.at ?? L.t0) + p.dur));
-        let v = lerp(p.from, target, kc).toFixed(dec);
-        if (m && m[0].includes(',')) v = Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-        const str = m ? s.slice(0, m.index) + v + s.slice(m.index + m[0].length) : s;
+        // at the end the text is exactly what was typed, whatever Intl would have written
+        const str = !n ? s : kc >= 1 ? s : s.slice(0, n.index) + n.write(lerp(p.from, n.target, kc)) + s.slice(n.index + n.length);
         const kin = ease.outExpo(L.k), kout = ease.inExpo(L.out);
         g.save();
         g.font = font(p.size, p.weight); g.textAlign = p.align; g.textBaseline = 'middle';

@@ -31,18 +31,36 @@ fn log(msg: &str) {
         let _ = writeln!(f, "{msg}");
     }
 }
-// The installer speaks the language the person picks first, and the app starts in it.
-static TURKISH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-fn turkish() -> bool {
-    TURKISH.load(std::sync::atomic::Ordering::Relaxed)
+// The installer speaks the language the person picks first (English, Turkish, Portuguese or German), and the
+// app starts in it.
+static LANG: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+fn set_lang(code: &str) {
+    LANG.store(
+        match code {
+            "tr" => 1,
+            "pt" => 2,
+            "de" => 3,
+            _ => 0,
+        },
+        std::sync::atomic::Ordering::Relaxed,
+    );
 }
-/// The English or the Turkish text.
-fn l<'a>(en: &'a str, tr: &'a str) -> &'a str {
-    if turkish() { tr } else { en }
+/// The text in the installer's language: English, Turkish, Portuguese or German.
+fn l<'a>(en: &'a str, tr: &'a str, pt: &'a str, de: &'a str) -> &'a str {
+    match LANG.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => tr,
+        2 => pt,
+        3 => de,
+        _ => en,
+    }
+}
+/// The same, for texts made with format!.
+fn pick(en: String, tr: String, pt: String, de: String) -> String {
+    l(&en, &tr, &pt, &de).to_string()
 }
 /// The product's name: Linnea, in Turkish Linnea Kesit.
 fn brand() -> &'static str {
-    l("Linnea", "Linnea Kesit")
+    l("Linnea", "Linnea Kesit", "Linnea", "Linnea")
 }
 
 /// A yes/no question. `key` names it: a silent install answers yes only to the install or removal itself.
@@ -79,8 +97,8 @@ fn read_config() -> serde_json::Value {
 }
 
 /// Pick the language: `--lang=en|tr|pt|de` or the settings for a silent run, a question otherwise. Saved as ui.lang.
-/// The installer's own messages are in English or Turkish; Portuguese and German are for the app
-/// (German is chosen with `--lang=de` or later in Settings: the dialog has room for three buttons).
+/// The dialog has room for three buttons: the third asks a second question, Português or Deutsch.
+const MORE: &str = "Português / Deutsch";
 fn choose_language() {
     let mut cfg = read_config();
     let saved = cfg["ui"]["lang"].as_str().map(|s| s.to_string());
@@ -92,13 +110,25 @@ fn choose_language() {
     } else {
         let r = MessageDialog::new()
             .set_title("Linnea")
-            .set_description("Choose the language of Linnea.\nLinnea Kesit'in dilini seçin.\nEscolha o idioma do Linnea.\n\nYou can change it later in Settings. / Daha sonra Ayarlar'dan değiştirebilirsiniz. / Você pode mudar depois nas Configurações.")
-            .set_buttons(MessageButtons::YesNoCancelCustom("English".into(), "Türkçe".into(), "Português".into()))
+            .set_description("Choose the language of Linnea.\nLinnea Kesit'in dilini seçin.\nEscolha o idioma do Linnea.\nWähle die Sprache von Linnea.\n\nYou can change it later in Settings. / Daha sonra Ayarlar'dan değiştirebilirsiniz. / Você pode mudar depois nas Configurações. / Du kannst sie später in den Einstellungen ändern.")
+            .set_buttons(MessageButtons::YesNoCancelCustom("English".into(), "Türkçe".into(), MORE.into()))
             .set_level(MessageLevel::Info)
             .show();
         match r {
             MessageDialogResult::Custom(s) if s == "Türkçe" => "tr".into(),
-            MessageDialogResult::Custom(s) if s == "Português" => "pt".into(),
+            MessageDialogResult::Custom(s) if s == MORE => {
+                let r = MessageDialog::new()
+                    .set_title("Linnea")
+                    .set_description("Escolha o idioma do Linnea.\nWähle die Sprache von Linnea.")
+                    .set_buttons(MessageButtons::OkCancelCustom("Português".into(), "Deutsch".into()))
+                    .set_level(MessageLevel::Info)
+                    .show();
+                match r {
+                    MessageDialogResult::Custom(s) if s == "Deutsch" => "de".into(),
+                    MessageDialogResult::Custom(_) => "pt".into(),
+                    _ => saved.unwrap_or_else(|| "en".into()),
+                }
+            }
             MessageDialogResult::Custom(_) => "en".into(),
             // the window was closed: keep the language from before
             _ => saved.unwrap_or_else(|| "en".into()),
@@ -110,7 +140,7 @@ fn choose_language() {
         "de" => "de",
         _ => "en",
     };
-    TURKISH.store(lang == "tr", std::sync::atomic::Ordering::Relaxed);
+    set_lang(lang);
     if !cfg["ui"].is_object() {
         cfg["ui"] = serde_json::json!({});
     }
@@ -232,7 +262,12 @@ fn take_update_lock() -> Result<Option<std::fs::File>, String> {
             }
         }
     }
-    Err(l("another Linnea installer is already running; let it finish, then try again", "başka bir Linnea kurulumu zaten çalışıyor; bitmesini bekleyip yeniden deneyin").into())
+    Err(l(
+        "another Linnea installer is already running; let it finish, then try again",
+        "başka bir Linnea kurulumu zaten çalışıyor; bitmesini bekleyip yeniden deneyin",
+        "outro instalador do Linnea já está rodando; espere ele terminar e tente de novo",
+        "ein anderes Linnea-Installationsprogramm läuft bereits; lass es fertig werden und versuche es dann erneut",
+    ).into())
 }
 /// The app that started an update closes its window: wait for it, and for any other Linnea window, (up to 20 s)
 /// before anything is replaced. What still runs after that is stopped.
@@ -255,11 +290,13 @@ fn wait_for_app() {
 /// (the note goes away by itself when the installer ends).
 fn show_updating_note() {
     std::thread::spawn(|| {
-        let text = if turkish() {
-            format!("{} güncelleniyor ({VERSION}).\n\nBu birkaç saniye sürer; bitince {} kendiliğinden açılır.", brand(), brand())
-        } else {
-            format!("{} is being updated to {VERSION}.\n\nThis takes a few seconds; {} opens by itself when it is done.", brand(), brand())
-        };
+        let b = brand();
+        let text = pick(
+            format!("{b} is being updated to {VERSION}.\n\nThis takes a few seconds; {b} opens by itself when it is done."),
+            format!("{b} güncelleniyor ({VERSION}).\n\nBu birkaç saniye sürer; bitince {b} kendiliğinden açılır."),
+            format!("{b} está sendo atualizado para {VERSION}.\n\nIsso leva alguns segundos; o {b} abre sozinho quando terminar."),
+            format!("{b} wird auf {VERSION} aktualisiert.\n\nDas dauert ein paar Sekunden; {b} öffnet sich danach von selbst."),
+        );
         MessageDialog::new().set_title(brand()).set_description(text).set_buttons(MessageButtons::Ok).set_level(MessageLevel::Info).show();
     });
 }
@@ -310,7 +347,7 @@ fn clear_program_dir(d: &Path) {
 }
 /// The program files, written one by one: a file that is still held is moved aside and written anew.
 fn unpack(dir: &Path) -> Result<(), String> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(PAYLOAD)).map_err(|e| format!("{}: {e}", l("the package could not be read", "paket okunamadı")))?;
+    let mut zip = zip::ZipArchive::new(Cursor::new(PAYLOAD)).map_err(|e| format!("{}: {e}", l("the package could not be read", "paket okunamadı", "o pacote não pôde ser lido", "das Paket konnte nicht gelesen werden")))?;
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
         let Some(rel) = f.enclosed_name() else { continue };
@@ -378,12 +415,14 @@ fn install() -> Result<(), String> {
     let dir = install_dir();
     let mb = PAYLOAD.len() / 1_000_000;
     let b = brand();
-    let text = if turkish() {
-        format!("{b} {VERSION} bu kullanıcı için kurulacak.\n\nKonum: {}\nBoyut: yaklaşık {} MB\n\nYönetici izni gerekmez. Devam edilsin mi?", dir.display(), mb * 2)
-    } else {
-        format!("{b} {VERSION} will be installed for this user.\n\nLocation: {}\nSize: about {} MB\n\nNo administrator rights are needed. Continue?", dir.display(), mb * 2)
-    };
-    if !ask("install", &format!("{b} {}", l("setup", "kurulumu")), &text) {
+    let (d, size) = (dir.display(), mb * 2);
+    let text = pick(
+        format!("{b} {VERSION} will be installed for this user.\n\nLocation: {d}\nSize: about {size} MB\n\nNo administrator rights are needed. Continue?"),
+        format!("{b} {VERSION} bu kullanıcı için kurulacak.\n\nKonum: {d}\nBoyut: yaklaşık {size} MB\n\nYönetici izni gerekmez. Devam edilsin mi?"),
+        format!("O {b} {VERSION} será instalado para este usuário.\n\nLocal: {d}\nTamanho: cerca de {size} MB\n\nNão é preciso ser administrador. Continuar?"),
+        format!("{b} {VERSION} wird für diesen Benutzer installiert.\n\nOrt: {d}\nGröße: etwa {size} MB\n\nAdministratorrechte sind nicht nötig. Fortfahren?"),
+    );
+    if !ask("install", &pick(format!("{b} setup"), format!("{b} kurulumu"), format!("Instalação do {b}"), format!("{b}-Installation")), &text) {
         return Ok(());
     }
     let mut lock = take_update_lock()?;
@@ -393,7 +432,7 @@ fn install() -> Result<(), String> {
     wait_for_app();
     stop_running();
     remove_old_install();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{} {}: {e}", dir.display(), l("could not be created", "oluşturulamadı")))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{} {}: {e}", dir.display(), l("could not be created", "oluşturulamadı", "não pôde ser criado", "konnte nicht erstellt werden")))?;
     // Replace the program files (the user's work lives in Videos\Linnea and AppData, and the window's browser
     // profile is kept). A file something still holds is moved aside; a failed round stops Linnea again and
     // tries once more, five times in all.
@@ -417,7 +456,7 @@ fn install() -> Result<(), String> {
         }
     }
     if !done {
-        return Err(format!("{}: {last}", l("the files could not be unpacked", "dosyalar açılamadı")));
+        return Err(format!("{}: {last}", l("the files could not be unpacked", "dosyalar açılamadı", "os arquivos não puderam ser extraídos", "die Dateien konnten nicht entpackt werden")));
     }
     for sub in ["bin", "library", "ui", "skill"] {
         sweep_old(&dir.join(sub));
@@ -453,7 +492,13 @@ fn install() -> Result<(), String> {
     reg("EstimatedSize", "REG_DWORD", &size_kb.to_string());
 
     let bin = dir.join("bin");
-    if ask("path", l("Terminal command", "Terminal komutu"), &if turkish() { format!("Terminalden `linnea` komutunu kullanabilmek için {b} bin klasörü kullanıcı PATH'ine eklensin mi?") } else { format!("Add the {b} bin folder to your user PATH so the `linnea` command works in a terminal?") }) {
+    let q = pick(
+        format!("Add the {b} bin folder to your user PATH so the `linnea` command works in a terminal?"),
+        format!("Terminalden `linnea` komutunu kullanabilmek için {b} bin klasörü kullanıcı PATH'ine eklensin mi?"),
+        format!("Adicionar a pasta bin do {b} ao PATH do usuário, para o comando `linnea` funcionar no terminal?"),
+        format!("Den bin-Ordner von {b} zum Benutzer-PATH hinzufügen, damit der Befehl `linnea` im Terminal funktioniert?"),
+    );
+    if ask("path", l("Terminal command", "Terminal komutu", "Comando de terminal", "Terminal-Befehl"), &q) {
         ps(&format!(
             "$p=[Environment]::GetEnvironmentVariable('Path','User'); $b='{}'; if (-not (($p -split ';') -contains $b)) {{ [Environment]::SetEnvironmentVariable('Path', ($(if ($p) {{ $p.TrimEnd(';') + ';' }} else {{ '' }}) + $b), 'User') }}",
             psq(&bin)
@@ -461,7 +506,13 @@ fn install() -> Result<(), String> {
     }
     let mut mcp = String::new();
     if let Some(claude) = find_claude() {
-        if ask("claude", "Claude Code", &if turkish() { format!("Claude Code bu bilgisayarda bulundu. {b}, Claude Code'a MCP sunucusu olarak bağlansın ve skill'i kurulsun mu?\n\nBöylece Claude filmleri ve reels'leri {b} araçlarıyla yapar.") } else { format!("Claude Code is on this computer. Connect {b} to Claude Code as an MCP server and install its skill?\n\nClaude then makes films and reels with the {b} tools.") }) {
+        let q = pick(
+            format!("Claude Code is on this computer. Connect {b} to Claude Code as an MCP server and install its skill?\n\nClaude then makes films and reels with the {b} tools."),
+            format!("Claude Code bu bilgisayarda bulundu. {b}, Claude Code'a MCP sunucusu olarak bağlansın ve skill'i kurulsun mu?\n\nBöylece Claude filmleri ve reels'leri {b} araçlarıyla yapar."),
+            format!("O Claude Code está neste computador. Conectar o {b} ao Claude Code como servidor MCP e instalar a skill dele?\n\nAssim o Claude faz filmes e reels com as ferramentas do {b}."),
+            format!("Claude Code ist auf diesem Computer. {b} als MCP-Server mit Claude Code verbinden und den Skill installieren?\n\nDann macht Claude Filme und Reels mit den Werkzeugen von {b}."),
+        );
+        if ask("claude", "Claude Code", &q) {
             let linnea = bin.join("linnea.exe");
             for name in ["linnea", "kesit"] {
                 let _ = quiet(Command::new(&claude).args(["mcp", "remove", name, "-s", "user"])).output();
@@ -473,7 +524,23 @@ fn install() -> Result<(), String> {
                 let _ = std::fs::create_dir_all(&sk);
                 let _ = std::fs::copy(dir.join("skill").join("linnea").join("SKILL.md"), sk.join("SKILL.md"));
             }
-            mcp = if ok { l("\nConnected to Claude Code (it shows in a new Claude Code session).", "\nClaude Code'a bağlandı (yeni bir Claude Code oturumunda görünür).").into() } else { l("\nThe Claude Code connection could not be made; use the command in Settings.", "\nClaude Code bağlantısı kurulamadı; Ayarlar ekranındaki komutu kullanın.").into() };
+            mcp = if ok {
+                l(
+                    "\nConnected to Claude Code (it shows in a new Claude Code session).",
+                    "\nClaude Code'a bağlandı (yeni bir Claude Code oturumunda görünür).",
+                    "\nConectado ao Claude Code (aparece numa nova sessão do Claude Code).",
+                    "\nMit Claude Code verbunden (sichtbar in einer neuen Claude-Code-Sitzung).",
+                )
+                .into()
+            } else {
+                l(
+                    "\nThe Claude Code connection could not be made; use the command in Settings.",
+                    "\nClaude Code bağlantısı kurulamadı; Ayarlar ekranındaki komutu kullanın.",
+                    "\nNão foi possível conectar ao Claude Code; use o comando nas Configurações.",
+                    "\nDie Verbindung zu Claude Code kam nicht zustande; nutze den Befehl in den Einstellungen.",
+                )
+                .into()
+            };
         }
     }
     let b = brand();
@@ -491,12 +558,13 @@ fn install() -> Result<(), String> {
     lock.take();
     if ask(
         "done",
-        &format!("{b} {}", l("is installed", "kuruldu")),
-        &if turkish() {
-            format!("{b} {VERSION} kuruldu.{mcp}\n\nİlk açılışta Ayarlar > Araçlar > \"Eksikleri indir\" ile ffmpeg, yt-dlp, whisper ve modelleri indirebilirsiniz (yaklaşık 2,5 GB).\n\n{b} şimdi açılsın mı?")
-        } else {
-            format!("{b} {VERSION} is installed.{mcp}\n\nOn first start, Settings > Tools > \"Download missing\" fetches ffmpeg, yt-dlp, whisper and the models (about 2.5 GB).\n\nOpen {b} now?")
-        },
+        &pick(format!("{b} is installed"), format!("{b} kuruldu"), format!("{b} instalado"), format!("{b} ist installiert")),
+        &pick(
+            format!("{b} {VERSION} is installed.{mcp}\n\nOn first start, Settings > Tools > \"Download missing\" fetches ffmpeg, yt-dlp, whisper and the models (about 2.5 GB).\n\nOpen {b} now?"),
+            format!("{b} {VERSION} kuruldu.{mcp}\n\nİlk açılışta Ayarlar > Araçlar > \"Eksikleri indir\" ile ffmpeg, yt-dlp, whisper ve modelleri indirebilirsiniz (yaklaşık 2,5 GB).\n\n{b} şimdi açılsın mı?"),
+            format!("O {b} {VERSION} foi instalado.{mcp}\n\nNa primeira vez, Configurações > Ferramentas > \"Baixar o que falta\" baixa o ffmpeg, o yt-dlp, o whisper e os modelos (cerca de 2,5 GB).\n\nAbrir o {b} agora?"),
+            format!("{b} {VERSION} ist installiert.{mcp}\n\nBeim ersten Start lädt Einstellungen > Werkzeuge > \"Fehlendes herunterladen\" ffmpeg, yt-dlp, whisper und die Modelle (etwa 2,5 GB).\n\n{b} jetzt öffnen?"),
+        ),
     ) {
         start_app(&app, &dir);
     }
@@ -524,14 +592,16 @@ fn walk_size(p: &Path) -> u64 {
 
 fn uninstall() -> Result<(), String> {
     let dir = install_dir();
-    TURKISH.store(read_config()["ui"]["lang"].as_str() == Some("tr"), std::sync::atomic::Ordering::Relaxed);
+    set_lang(read_config()["ui"]["lang"].as_str().unwrap_or("en"));
     let b = brand();
-    let text = if turkish() {
-        format!("{b} bu bilgisayardan kaldırılsın mı?\n\nProgram dosyaları silinir: {}\nFilmleriniz, projeleriniz ve ayarlarınız (Videolar\\Linnea, AppData\\Linnea) yerinde kalır.", dir.display())
-    } else {
-        format!("Remove {b} from this computer?\n\nThe program files are deleted: {}\nYour films, projects and settings (Videos\\Linnea, AppData\\Linnea) stay where they are.", dir.display())
-    };
-    if !ask("uninstall", &format!("{} {b}", l("Remove", "Kaldır:")), &text) {
+    let d = dir.display();
+    let text = pick(
+        format!("Remove {b} from this computer?\n\nThe program files are deleted: {d}\nYour films, projects and settings (Videos\\Linnea, AppData\\Linnea) stay where they are."),
+        format!("{b} bu bilgisayardan kaldırılsın mı?\n\nProgram dosyaları silinir: {d}\nFilmleriniz, projeleriniz ve ayarlarınız (Videolar\\Linnea, AppData\\Linnea) yerinde kalır."),
+        format!("Remover o {b} deste computador?\n\nOs arquivos do programa são apagados: {d}\nSeus filmes, projetos e configurações (Vídeos\\Linnea, AppData\\Linnea) ficam onde estão."),
+        format!("{b} von diesem Computer entfernen?\n\nDie Programmdateien werden gelöscht: {d}\nDeine Filme, Projekte und Einstellungen (Videos\\Linnea, AppData\\Linnea) bleiben, wo sie sind."),
+    );
+    if !ask("uninstall", &pick(format!("Remove {b}"), format!("Kaldır: {b}"), format!("Remover o {b}"), format!("{b} entfernen")), &text) {
         return Ok(());
     }
     stop_running();
@@ -548,7 +618,7 @@ fn uninstall() -> Result<(), String> {
     }
     // This exe lives in the folder it removes: let a short-lived shell finish the job after we exit.
     let _ = quiet(Command::new("cmd").args(["/C", &format!("ping 127.0.0.1 -n 3 > nul & rmdir /S /Q \"{}\"", dir.display())])).spawn();
-    tell(&format!("{b} {}", l("was removed.", "kaldırıldı.")), false);
+    tell(&pick(format!("{b} was removed."), format!("{b} kaldırıldı."), format!("O {b} foi removido."), format!("{b} wurde entfernt.")), false);
     Ok(())
 }
 
@@ -574,14 +644,14 @@ fn main() {
             // bring Linnea back as it is
             SILENT.store(false, std::sync::atomic::Ordering::Relaxed);
             let log_file = std::env::temp_dir().join("linnea-setup.log");
-            tell(&format!("{}\n{e}\n\n{}\n{}", l("The update could not finish:", "Güncelleme tamamlanamadı:"), l("Details:", "Ayrıntılar:"), log_file.display()), true);
+            tell(&format!("{}\n{e}\n\n{}\n{}", l("The update could not finish:", "Güncelleme tamamlanamadı:", "A atualização não pôde terminar:", "Die Aktualisierung konnte nicht abgeschlossen werden:"), l("Details:", "Ayrıntılar:", "Detalhes:", "Details:"), log_file.display()), true);
             let dir = install_dir();
             let app = dir.join("bin").join("linnea-app.exe");
             if app.is_file() {
                 start_app(&app, &dir);
             }
         } else {
-            tell(&format!("{}\n{e}", l("The installation could not finish:", "Kurulum tamamlanamadı:")), true);
+            tell(&format!("{}\n{e}", l("The installation could not finish:", "Kurulum tamamlanamadı:", "A instalação não pôde terminar:", "Die Installation konnte nicht abgeschlossen werden:")), true);
         }
         std::process::exit(1);
     }
