@@ -39,5 +39,6 @@ pub mod tools;
 pub mod update;
 pub mod userfonts;
 pub mod util;
+pub mod voiceover;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

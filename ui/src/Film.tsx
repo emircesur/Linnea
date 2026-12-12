@@ -10,6 +10,7 @@ import { Outlines } from "./outlines";
 import { BarLoose, useDock } from "./dock";
 import { TreeFilm } from "./film-tree";
 import { RecordNarration } from "./narrate";
+import { VoiceOver } from "./voiceover";
 import { isTemplate, HomeScreen, swapTemplate } from "./home";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Circle, Copy, FolderOpen, Image as ImageIcon, MousePointer2, Pause, Pen, Play, Plus, RefreshCw, Repeat, Square, Trash2, Undo2, X } from "lucide-react";
 import { Activity, dur, fetchJson, fileUrl, filmUrl, Json, runJob, tc, tool, useLoad } from "./api";
@@ -49,7 +50,7 @@ import { FilmSummary } from "./film-panel";
 import { PHASES, loadPhase, savePhase, type Phase } from "./workspaces";
 import { applyCommand, commandBetween, comboDe, EditorShortcuts, isFactory, FACTORY, saveAreaCurrent, saveAreas, saveShortcuts, saveCommands, loadAreaCurrent, loadAreas, loadShortcuts, loadCommands, changedOfFactory, nameArea, allAreas, usePanelActive, type Area } from "./workspaces";
 import { ListOrdered } from "lucide-react";
-import { Gauge, PanelBottom } from "lucide-react";
+import { Gauge, PanelBottom, AudioLines } from "lucide-react";
 import { EditorMotion } from "./motion-editor";
 import { SkinOnion, saveGuideLines, loadGuideLines, Rulers } from "./frame-handles";
 import type { GuideLines } from "./frame-handles";
@@ -321,6 +322,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   const dock = useDock();
   const edL = useRef<HTMLDivElement>(null), edR = useRef<HTMLDivElement>(null);
   const [narrate, setNarrate] = useState(false);   // recording the narration
+  const [voiceOver, setVoiceOver] = useState(false);   // a voice-over from a script
   const [meterOn, setMeterOn0] = useState(() => { try { return localStorage.getItem("ws.meter") === "1"; } catch { return false; } });
   const setMeterOn = (v: boolean) => { try { localStorage.setItem("ws.meter", v ? "1" : "0"); } catch { /* private window */ } setMeterOn0(v); };
   const [guides, setGuides] = useState<"" | "safe" | "thirds">(() => { try { return (localStorage.getItem("linnea.guides") as any) || ""; } catch { return ""; } });
@@ -1476,6 +1478,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         </div>
       </div>
 
+      {voiceOver && <VoiceOver film={id} t={t} clips={clips} run={run} say={say} close={() => setVoiceOver(false)} />}
       {narrate && <RecordNarration film={id} t={t} play={(from) => { seek(from); setPlaying(true); }} onStop={() => setPlaying(false)} clips={clips} saveClips={saveClips} say={say} close={() => setNarrate(false)} />}
       <div className={`stage${cpt ? " ws-cpt" : ""}${H > W ? " ws-alto" : ""}`} onPointerMove={(ev) => { const el = document.getElementById("ws-xy"), fr = frame.current; if (!el || !fr) return; const r = fr.getBoundingClientRect(); const x = Math.round(((ev.clientX - r.left) / r.width) * W), y = Math.round(((ev.clientY - r.top) / r.height) * H); el.textContent = x >= 0 && y >= 0 && x <= W && y <= H ? `x ${x}  y ${y}` : ""; }} onPointerLeave={() => { const el = document.getElementById("ws-xy"); if (el) el.textContent = ""; }}>
         {!vert && !expanded && !watch && <div className="ws-currentTool-stage"><Tools current={mode === "note" ? "note" : currentTool} get={(f) => toolAct.current(f)} vars={toolVar} getVar={(f, k) => { setToolVar({ ...toolVar, [f]: k }); setTimeout(() => toolAct.current(f)); }} /></div>}
@@ -1648,6 +1651,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
             <button className="btn sm ghost" title={beats ? tx("{0} BPM: bars snap to the beats. Click to listen again", beats.bpm) : tx("Find the beat of the film's music: the beats show on the ruler, bars snap to them, and layers can be cut on the beat (right-click)")} onClick={findBeats}><MusicIcon /><span className="ws-tlb">{beats ? `${Math.round(beats.bpm)} BPM` : tx("Beats")}</span></button>
             <button className="btn sm ghost" title={tx("Captions from the film's voice, one layer per phrase, word by word")} onClick={captions}><CaptionsIcon /><span className="ws-tlb">{tx("Captions")}</span></button>
             <button className={`btn sm ${narrate ? "" : "ghost"}`} title={tx("Record the narration from the playhead, with the microphone")} onClick={() => setNarrate(!narrate)}><Mic /><span className="ws-tlb">{tx("Narrate")}</span></button>
+            <button className={`btn sm ${voiceOver ? "" : "ghost"}`} title={tx("A voice-over from a script: each line spoken by a voice and placed on the timeline")} onClick={() => setVoiceOver(!voiceOver)}><AudioLines /><span className="ws-tlb">{tx("Voice-over")}</span></button>
             {!vert && info.audio && <button className={`btn icon sm ${meterOn ? "" : "ghost"}`} style={meterOn ? { color: "var(--accent)" } : undefined} title={tx("Sound meter (loudness, target {0} LUFS)", -14)} onClick={() => setMeterOn(!meterOn)}><Gauge /></button>}
           </>} />
         {(vert || meterOn) && info.audio && pane.tl && <Meter audio={audio} t={t} playing={playing} />}
