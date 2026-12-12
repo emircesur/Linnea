@@ -126,6 +126,19 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
   (shorten those) and the ones still untranslated. In code, `window.VH_LANG` (or `KE.lang`) is the language
   being drawn ('' or null for the original), for anything that is not plain text. The user renders each
   language from the app; `hub_render lang=de` (when allowed) writes `<name>_de_vN.mp4`.
+- Fonts: `font_add film=… file=<path to .ttf/.otf/.woff/.woff2>` copies a font into the film's `fonts/`, links it
+  from the page (loaded before READY) and keeps it in the user's library; `font_list` shows what is there. Use
+  the family name it returns in `font` / `ctx.font`.
+- Voice-over: `hub_voiceover film=… script="…"` speaks each paragraph (ElevenLabs, OpenAI or Piper) and puts it
+  on the timeline as its own clip; a line may start with `[12.5]` (a second) or `[Hook]` (a marker), `gap`
+  spaces them, `on_beats=true` snaps them. Running it again speaks only the lines that changed.
+- Masks, keys, tracking: a layer's `mask: {shape: rect|ellipse, x, y, w, h, feather, invert}` (x..h are 0..1 of
+  the layer's box, feather in px) and, on pictures and videos, `key: {color, similarity, smooth, spill}` (chroma key, 0..1).
+  `hub_track film=… video=<layer id> layer=<layer id> t=… until=…` follows the point under `layer` in the video
+  and writes its x/y keys.
+- Delivery files (when the user allowed renders): `hub_render format=hevc|av1|prores|prores4444|webm|png`
+  (whole film) writes to `exports/`; `transparent=true` (prores4444, webm, png) drops the page background and
+  sets `window.LINNEA_ALPHA`, so a film's own full-frame background should be skipped when it is true.
 - Thumbnail Studio: `hub_thumbs`, `hub_thumb_new` (from a template), `hub_thumb_brief` (layers in words,
   positions, a prompt draft, layout.png), make the images, `hub_thumb_variant` each one, read
   `hub_thumb` notes for changes. Never put the title text in the image; the user adds it in Linnea.

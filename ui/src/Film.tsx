@@ -965,9 +965,9 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
     { id: "loop", group: tx("Play"), label: loop ? tx("Stop looping") : tx("Loop"), run: () => setLoop(!loop) },
     { id: "in", group: tx("Play"), label: tx("Range starts here"), keys: "I", run: () => setRange((r) => [tRef.current, Math.max(tRef.current + 1 / FPS, r ? r[1] : DUR)]) },
     { id: "out", group: tx("Play"), label: tx("Range ends here"), keys: "O", run: () => setRange((r) => [Math.min(r ? r[0] : 0, tRef.current - 1 / FPS), tRef.current]) },
-    { id: "undo", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit", label: tx("Undo"), keys: "Ctrl+Z", run: undo, when: () => hist.current.past.length > 0 },
-    { id: "redo", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit", label: tx("Redo"), keys: "Ctrl+Y", run: redo, when: () => hist.current.future.length > 0 },
-    { id: "selall", group: lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit", label: tx("Select every layer on screen"), keys: "Ctrl+A", run: () => select(items2d.filter((x) => tRef.current >= x.t0 && tRef.current < x.t1 && !x.locked).map((x) => x.id)) },
+    { id: "undo", group: lang === "tr" ? "Düzen" : lang === "de" ? "Bearbeiten" : "Edit", label: tx("Undo"), keys: "Ctrl+Z", run: undo, when: () => hist.current.past.length > 0 },
+    { id: "redo", group: lang === "tr" ? "Düzen" : lang === "de" ? "Bearbeiten" : "Edit", label: tx("Redo"), keys: "Ctrl+Y", run: redo, when: () => hist.current.future.length > 0 },
+    { id: "selall", group: lang === "tr" ? "Düzen" : lang === "de" ? "Bearbeiten" : "Edit", label: tx("Select every layer on screen"), keys: "Ctrl+A", run: () => select(items2d.filter((x) => tRef.current >= x.t0 && tRef.current < x.t1 && !x.locked).map((x) => x.id)) },
     ...layerOps(chosen).filter((m): m is Exclude<MenuItem, "-"> => m !== "-" && !m.disabled).map((m, i) => ({ id: "op" + i, group: tx("Layer"), label: m.label, keys: m.keys, run: m.run, when: () => chosen.length > 0 || m.label === tx("Paste") })),
     ...["text", "subtitle", "caption", "typing", "lower", "counter", "marker", "rect", "ellipse", "arrow", "progress", "gradient", "scrim", "image", "phone"].map((k) => ({ id: "add" + k, group: tx("Add"), label: tx("Add: {0}", ({ text: tx("Title"), subtitle: tx("Subtitle"), caption: tx("Caption box"), typing: tx("Typewriter"), lower: tx("Lower third"), counter: tx("Counter"), marker: tx("Handwriting"), rect: tx("Box"), ellipse: tx("Circle"), arrow: tx("Arrow"), progress: tx("Progress bar"), gradient: tx("Gradient background"), scrim: tx("Shade for text"), image: tx("Picture…"), phone: tx("Phone") } as Json)[k]), run: () => { showLeft("add"); setTimeout(() => (document.querySelector(`[data-add="${k}"]`) as HTMLElement | null)?.click(), 30); } })),
     { id: "note", group: tx("Review"), label: tx("Leave a note on this frame"), keys: "N", run: () => { setPlaying(false); setMode("note"); } },
@@ -1379,7 +1379,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         <span className="title">{info.title}</span>
         <span className="muted num" style={{ fontSize: 12 }}>{still ? `${W}×${H} · ${PAGES > 1 ? tx("{0} pages", PAGES) : tx("1 page")}` : <>{W}×{H} · {FPS} {tx("fps ·")} {dur(DUR)}</>}</span>
         <span className="top-menus">
-          <MenuButton label={lang === "tr" ? "Düzen" : lang === "pt" ? "Edit" : "Edit"} items={editMenu} />
+          <MenuButton label={lang === "tr" ? "Düzen" : lang === "de" ? "Bearbeiten" : "Edit"} items={editMenu} />
           <MenuButton label={tx("View")} items={viewMenu} />
           <button className="btn sm ghost cmdk" onClick={() => setPalette(true)} title={tx("All commands (Ctrl+K)")}><CmdIcon />{tx("Commands")}<span className="kbd">Ctrl K</span></button>
         </span>

@@ -680,8 +680,8 @@ fn step_text(name: &str, a: &Value, tr: bool) -> String {
 }
 
 /// The interface language, for what the assistants write to the person.
-fn person_language(cfg: &Config) -> &'static str {
-    match cfg.str("ui.lang").as_str() { "tr" => "Turkish", "pt" => "Brazilian Portuguese", _ => "English" }
+pub(crate) fn person_language(cfg: &Config) -> &'static str {
+    match cfg.str("ui.lang").as_str() { "tr" => "Turkish", "pt" => "Brazilian Portuguese", "de" => "German", _ => "English" }
 }
 
 fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
