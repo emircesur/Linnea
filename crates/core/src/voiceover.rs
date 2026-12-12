@@ -54,20 +54,27 @@ pub fn parse(script: &str) -> Vec<Line> {
 /// Where each line starts: its own second or marker, else right after the line before it (plus `gap`), moved
 /// on to the next beat when `beats` is given.
 pub fn place(lines: &[Line], durs: &[f64], start: f64, gap: f64, markers: &[(String, f64)], beats: &[f64]) -> Vec<f64> {
+    place_on(lines, durs, start, gap, markers, beats).0
+}
+
+/// As `place`, and the lines (from 0) that found no beat left to start on.
+pub fn place_on(lines: &[Line], durs: &[f64], start: f64, gap: f64, markers: &[(String, f64)], beats: &[f64]) -> (Vec<f64>, Vec<usize>) {
     let mut cursor = start;
     let mut out = vec![];
-    for (l, d) in lines.iter().zip(durs) {
+    let mut off = vec![];
+    for (i, (l, d)) in lines.iter().zip(durs).enumerate() {
         let mut at = l.at.or_else(|| l.marker.as_ref().and_then(|m| markers.iter().find(|(n, _)| n.eq_ignore_ascii_case(m)).map(|x| x.1))).unwrap_or(cursor);
         if !beats.is_empty() {
-            if let Some(b) = beats.iter().copied().find(|b| *b >= at - 0.05) {
-                at = b;
+            match beats.iter().copied().find(|b| *b >= at - 0.05) {
+                Some(b) => at = b,
+                None => off.push(i),
             }
         }
         let at = (at.max(0.0) * 1000.0).round() / 1000.0;
         out.push(at);
         cursor = at + d + gap;
     }
-    out
+    (out, off)
 }
 
 fn provider(c: &Ctx, a: &Value) -> String {
@@ -141,6 +148,13 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
     if jb(a, "on_beats") == Some(true) && beats.is_empty() {
         bail!("the film has no beats yet: find them first (hub_beats), or leave on_beats out");
     }
+    // every [Marker] must be one of the film's markers before any line is paid for
+    let marks = markers_of(&crate::studio::tweaks(&f));
+    let missing: Vec<&str> = lines.iter().filter_map(|l| l.marker.as_deref()).filter(|m| !marks.iter().any(|(n, _)| n.eq_ignore_ascii_case(m))).collect();
+    if !missing.is_empty() {
+        let have: Vec<&str> = marks.iter().map(|(n, _)| n.as_str()).collect();
+        bail!("no marker named {} in the film (markers: {}): add it with M on the timeline, or start the line with a second like [12.5]", missing.join(", "), if have.is_empty() { "none".to_string() } else { have.join(", ") });
+    }
     std::fs::create_dir_all(f.dir.join("vhaudio"))?;
     // speak each line (a line already spoken the same way is kept)
     let mut files = vec![];
@@ -151,6 +165,8 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
         let rel = file_for(&prov, &voice, &lang, &l.text);
         let p = f.dir.join(&rel);
         if !p.is_file() || std::fs::metadata(&p).map(|m| m.len() == 0).unwrap_or(true) {
+            // a stop stops here: lines already spoken stay in the cache, nothing more is paid for
+            c.rep.check()?;
             let tmp = p.with_extension(format!("tmp.{}", p.extension().and_then(|e| e.to_str()).unwrap_or("mp3")));
             crate::ai::tts(c, &prov, &voice, &lang, &l.text, &tmp).map_err(|e| anyhow!("line {}: {e}", i + 1))?;
             crate::util::rename_retry(&tmp, &p)?;
@@ -160,7 +176,7 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
         files.push(rel);
     }
     let mut tw = crate::studio::tweaks(&f);
-    let ats = place(&lines, &durs, jfd(a, "at", 0.3), jfd(a, "gap", 0.35).clamp(0.0, 10.0), &markers_of(&tw), &beats);
+    let (ats, off_beat) = place_on(&lines, &durs, jfd(a, "at", 0.3), jfd(a, "gap", 0.35).clamp(0.0, 10.0), &markers_of(&tw), &beats);
     // the clips: the earlier voice-over goes unless replace=false
     let mut clips: Vec<Value> = ja(&tw["audio"], "clips").to_vec();
     if jb(a, "replace") != Some(false) {
@@ -168,9 +184,10 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
     }
     let gain = jfd(a, "gain", 0.0);
     let mut made = vec![];
+    let run = now_ms();
     for (i, l) in lines.iter().enumerate() {
         let short: String = l.text.split_whitespace().take(5).collect::<Vec<_>>().join(" ");
-        let mut clip = json!({"id": new_id("v"), "file": files[i], "name": format!("VO {}: {short}", i + 1), "at": ats[i], "dur": durs[i], "kind": "voice", "gain": gain, "vo": true, "text": l.text, "line": i});
+        let mut clip = json!({"id": new_id("v"), "file": files[i], "name": format!("VO {}: {short}", i + 1), "at": ats[i], "dur": durs[i], "kind": "voice", "gain": gain, "vo": true, "text": l.text, "line": i, "run": run});
         // the line's own place, so the script can be written back as it was
         if let Some(x) = l.at {
             clip["cue"] = json!(format!("[{x}]"));
@@ -184,6 +201,7 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
         tw["audio"] = json!({});
     }
     tw["audio"]["clips"] = json!(clips);
+    c.rep.check()?;
     write_json(&f.dir.join("tweaks.json"), &tw)?;
     if jb(a, "apply") != Some(false) {
         c.rep.p(0.95, "mixing");
@@ -194,6 +212,11 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
     let dur = jfd(&info, "dur", 0.0);
     let mut out = json!({"clips": made, "provider": prov, "lang": lang, "spoken": spoken, "kept": lines.len() - spoken, "ends": (end * 100.0).round() / 100.0,
         "next": "hub_captions makes word-by-word captions from the voice; each line is a voice clip the user can move, trim or turn down"});
+    if !off_beat.is_empty() {
+        let n: Vec<String> = off_beat.iter().map(|i| (i + 1).to_string()).collect();
+        out["off_beat"] = json!(off_beat.iter().map(|i| i + 1).collect::<Vec<_>>());
+        out["warning"] = json!(format!("line {} found no beat left to start on (the music's beats end earlier): it follows the line before it", n.join(", ")));
+    }
     if dur > 0.0 && end > dur + 0.05 {
         out["warning"] = json!(format!("the voice-over ends at {end:.1} s, after the film ({dur:.1} s): shorten the script or make the film longer"));
     }

@@ -56,15 +56,30 @@ export function useLayers(toolName: string, args: Json, push: (items: Item[]) =>
     push(next);
     clearTimeout(timer.current);
     pending.current = true;
-    timer.current = setTimeout(() => { pending.current = false; tool(toolName, { ...args, items: next }); }, 350);
+    timer.current = setTimeout(() => { save().catch(() => {}); }, 350);
   };
-  /** Save a change still waiting for its delay now, so a tool reading the file sees what the screen shows. */
+  // one save at a time; a change stays waiting until a save of it has worked
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const save = () => {
+    const run = saving.current.catch(() => {}).then(async () => {
+      if (!pending.current) return;
+      const items = cur.current;
+      pending.current = false;
+      try { await tool(toolName, { ...args, items }); } catch (e) { if (!pending.current) pending.current = true; throw e; }
+    });
+    saving.current = run;
+    return run;
+  };
+  /** Save a change still waiting (or being saved) now, so a tool reading the file sees what the screen shows. */
   const flush = async () => {
-    if (!pending.current) return;
     clearTimeout(timer.current);
-    pending.current = false;
-    await tool(toolName, { ...args, items: cur.current });
+    await saving.current.catch(() => {});
+    if (pending.current) await save();
   };
+  /** Which page these layers are of now: a slow import checks it is still the same page before it changes them. */
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const page = () => keyRef.current;
   /** The layers as they are now (also after an await, when `items` of an earlier render is old). */
   const now = () => cur.current;
   const addImage = async (path: string) => (await tool(toolName, { ...args, add_image: path })).src as string;
@@ -74,7 +89,7 @@ export function useLayers(toolName: string, args: Json, push: (items: Item[]) =>
     r.readAsDataURL(file);
   });
   const install = () => tool(toolName, { ...args, install: true }).then(() => load());
-  return { items, update, preview, installed, install, addImage, upload, url, reload: load, loaded, target: args, flush, now };
+  return { items, update, preview, installed, install, addImage, upload, url, reload: load, loaded, target: args, flush, now, page };
 }
 export type Layers = ReturnType<typeof useLayers>;
 
@@ -122,15 +137,19 @@ export async function dropOnFrame(e: React.DragEvent, px: number, py: number, L:
   if (isFontFile(f)) {
     // a font: into the library and this page; a text layer under the pointer takes it, else a new text in it
     let font;
+    const pg = L.page();
     try { font = await addFontFile(f, L.target, L.url ? filmUrl(L.url) : undefined); } catch (err) { console.warn("font", err); return; }
+    // another reel or film opened meanwhile: the font is in the library and that page, but these layers stay
+    if (L.page() !== pg) return;
     const css = cssFont(font.family);
     // the layers as they are now: others may have changed while the font was being added
     const items = L.now();
     // on screen now: not hidden, inside its time, and so is every group it is in
+    // (as the renderer: only a group hides what is in it)
     const shown = (it: Item, depth = 0): boolean => {
       if (it.hidden || t < (it.t0 ?? 0) || t >= (it.t1 ?? Infinity)) return false;
-      const par = it.parent ? items.find((p) => p.id === it.parent) : undefined;
-      return !par || depth > 8 || shown(par, depth + 1);
+      const par = it.parent ? items.find((p) => p.id === it.parent && p.kind === "group") : undefined;
+      return !par || depth >= 8 || shown(par, depth + 1);
     };
     const hit = [...items].reverse().find((it) => {
       if (!["text", "marker", "counter", "lower"].includes(it.kind) || !shown(it)) return false;
