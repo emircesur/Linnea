@@ -21,6 +21,7 @@ pub mod looks;
 pub mod manage;
 pub mod matte;
 pub mod mcp;
+pub mod modes;
 pub mod media;
 pub mod net;
 pub mod nle;

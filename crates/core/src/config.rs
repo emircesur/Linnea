@@ -39,7 +39,8 @@ fn defaults() -> Value {
         "llm": { "provider": "none", "base_url": "http://127.0.0.1:11434/v1", "model": "" },
         "keys": {},
         "render": { "encoder": "auto" },
-        "ui": { "theme": "grafit" }
+        "ui": { "theme": "grafit" },
+        "mode": { "preset": "linnea" }
     })
 }
 
@@ -111,10 +112,11 @@ impl Config {
 
 /// Settings that run a program (tools.*, eye_contact.command), hold or choose an account (keys.*, llm.api_key,
 /// instagram.*), send work to a server (llm.base_url, images.local_url), let agents take the person's steps
-/// (render.agent, publish.agent) or choose the folders Linnea serves and writes (workspace, films.roots). Only the
-/// person changes them: in the app's Settings screen (it sends the server's per-launch key) or at a terminal. An
-/// agent, the assistant or a film page that asks gets a refusal.
-pub const LOCKED: &[&str] = &["tools", "keys", "llm.base_url", "llm.api_key", "images.local_url", "eye_contact", "render.agent", "publish.agent", "workspace", "films", "instagram"];
+/// (render.agent, publish.agent) or choose the folders Linnea serves and writes (workspace, films.roots), and the saved
+/// mode (mode: it sets how many steps and how much thinking the in-app assistant spends). Only the person changes them:
+/// in the app's Settings screen (it sends the server's per-launch key) or at a terminal. An agent, the assistant or a
+/// film page that asks gets a refusal; an agent over MCP changes the mode for its own connection with `mode`.
+pub const LOCKED: &[&str] = &["tools", "keys", "llm.base_url", "llm.api_key", "images.local_url", "eye_contact", "render.agent", "publish.agent", "workspace", "films", "instagram", "mode"];
 
 /// `a.b: v` keys of a settings change written as nested objects (`{a: {b: v}}`), the way the settings are read.
 pub fn expand_dotted(v: &Value) -> Value {
@@ -296,6 +298,7 @@ mod tests {
         assert_eq!(locked_changes(&cur, &json!({"llm": {"base_url": "http://203.0.113.9/v1"}})), ["llm.base_url"]);
         assert_eq!(locked_changes(&cur, &json!({"keys": {"openai": "sk-x"}})), ["keys"]);
         assert_eq!(locked_changes(&cur, &json!({"publish.agent": true, "render": {"agent": true}})), ["render.agent", "publish.agent"]);
+        assert_eq!(locked_changes(&cur, &json!({"mode": {"preset": "max"}})), ["mode"]);
         // everyday settings, and a locked one sent back unchanged, pass
         assert!(locked_changes(&cur, &json!({"ui": {"theme": "gece"}, "llm": {"model": "llama3.1", "provider": "openai"}})).is_empty());
         assert!(locked_changes(&cur, &json!({"tools": {"ffmpeg": "C:/ffmpeg/ffmpeg.exe"}})).is_empty());

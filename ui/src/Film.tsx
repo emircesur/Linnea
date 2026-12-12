@@ -324,6 +324,18 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
   // the preview at 1/1, 1/2 or 1/4 of the pixels (kept on this computer, ws.preview)
   const [res, setRes] = useState<number>(() => { try { return +(localStorage.getItem("ws.preview") || 1) || 1; } catch { return 1; } });
   const resRef = useRef(res);
+  // with no size picked on this computer, the preview starts at the size of the mode (Settings > Modes)
+  useEffect(() => {
+    let picked = true;
+    try { picked = localStorage.getItem("ws.preview") !== null; } catch { /* private window */ }
+    if (picked) return;
+    tool("mode").then((m) => {
+      const v = +m?.settings?.preview || 1;
+      if (v === resRef.current) return;
+      setRes(v); resRef.current = v;
+      page.current?.res(v).then(() => draw(tRef.current), () => {});
+    }, () => {});
+  }, []);
   const [guideLines, setGuideLines0] = useState<GuideLines>(() => loadGuideLines(id));
   const setGuideLines = (g: GuideLines) => { setGuideLines0(g); saveGuideLines(id, g); };
   // the tab under the frame, the timeline or the motion editor

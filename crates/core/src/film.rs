@@ -341,7 +341,8 @@ pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<P
     Ok(out)
 }
 
-fn sheet(cfg: &Config, files: &[PathBuf], out: &Path) -> Result<()> {
+/// A contact sheet of frames, each `tile` px wide (480 in Linnea's mode).
+fn sheet(cfg: &Config, files: &[PathBuf], out: &Path, tile: u32) -> Result<()> {
     let ff = need_tool(cfg, "ffmpeg")?;
     let tmp = out.with_extension("d");
     let _ = std::fs::remove_dir_all(&tmp);
@@ -351,7 +352,7 @@ fn sheet(cfg: &Config, files: &[PathBuf], out: &Path) -> Result<()> {
     }
     let cols = (files.len() as f64).sqrt().ceil().max(1.0) as usize;
     let rows = files.len().div_ceil(cols);
-    let r = proc::run(proc::cmd(&ff).args(["-hide_banner", "-y", "-v", "error", "-i"]).arg(tmp.join("%03d.jpg")).args(["-vf", &format!("scale=480:-2,tile={cols}x{rows}:padding=6:color=0x111111"), "-frames:v", "1", "-q:v", "3"]).arg(out));
+    let r = proc::run(proc::cmd(&ff).args(["-hide_banner", "-y", "-v", "error", "-i"]).arg(tmp.join("%03d.jpg")).args(["-vf", &format!("scale={tile}:-2,tile={cols}x{rows}:padding=6:color=0x111111"), "-frames:v", "1", "-q:v", "3"]).arg(out));
     let _ = std::fs::remove_dir_all(&tmp);
     match r {
         Ok(o) if o.ok => Ok(()),
@@ -1115,7 +1116,17 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
     }
     let (w, h) = (jfd(&i, "width", 1920.0) as u32, jfd(&i, "height", 1080.0) as u32);
     let mut checks = json!({});
-    match Page::open(&c.cfg, &page_url(&c.cfg, &f, &i), w, h, false) {
+    // the mode sets how much of the film is checked; with the check off the page is not opened at all
+    let mode = crate::modes::profile(&c.cfg);
+    let opened = if mode.checks_on() { Page::open(&c.cfg, &page_url(&c.cfg, &f, &i), w, h, false) } else { Err(anyhow!("off")) };
+    if !mode.checks_on() {
+        checks["skipped"] = json!(["page", "render", "elements", "console"]);
+        checks["off"] = json!(format!("The check is off in the mode {} (Settings > Modes): nothing was loaded or checked, so errors and drawings outside el() are not reported. Turn it on with `mode checks={{on: true}}` when the person asks, or before saying the film is done.", mode.name()));
+    } else if mode.preset != "linnea" || !mode.changed.is_empty() {
+        checks["depth"] = json!({"mode": mode.name(), "probes": mode.probes(), "seconds": mode.check_seconds()});
+    }
+    match opened {
+        Err(_) if !mode.checks_on() => {}
         Ok(mut p) => {
             let ready = p.wait_ready(Duration::from_secs(30));
             checks["ready"] = json!(ready.is_ok());
@@ -1131,15 +1142,16 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
             if ready.is_ok() {
                 let dur = jfd(&i, "dur", 10.0);
                 let mut bad = vec![];
-                for t in [0.0, dur * 0.25, dur * 0.5, dur * 0.75, (dur - 1.0 / jfd(&i, "fps", 30.0)).max(0.0)] {
+                for t in crate::modes::probe_times(dur, jfd(&i, "fps", 30.0), mode.probes()) {
                     if let Err(e) = p.eval(&format!("(async () => {{ const r = window.renderOut({t:.4}); if (r && r.then) await r; return 1; }})()")) {
                         bad.push(format!("renderOut({t:.2}): {e}"));
                     }
                 }
                 checks["render_errors"] = json!(bad);
                 // Everything on screen has to be an element the person can select in Linnea's Layers: paint
-                // that no el() / KE call owns is listed with where it is, at nine seconds across the film.
-                let times: Vec<f64> = (0..9).map(|k| ((dur * (k as f64 + 0.5) / 9.0) * 100.0).round() / 100.0).collect();
+                // that no el() / KE call owns is listed with where it is, at nine seconds across the film (the mode's
+                // number of seconds).
+                let times: Vec<f64> = crate::modes::audit_times(dur, mode.check_seconds());
                 let audit = p.eval(&format!("(async () => window.KE_AUDIT ? await window.KE_AUDIT({}) : null)()", json!(times))).unwrap_or(Value::Null);
                 if !audit.is_null() {
                     checks["elements"] = audit["elements"].clone();
@@ -1165,7 +1177,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
         Err(e) => checks["problem"] = json!(format!("headless check not possible: {e}")),
     }
     // a fresh frame becomes the film's cover in the list
-    if checks["ready"] == json!(true) {
+    if checks["ready"] == json!(true) && mode.cover() {
         let d = jfd(&i, "dur", 10.0);
         let _ = frames(&c.cfg, &f, &[d * 0.3], 0.5);
     }
@@ -1192,7 +1204,9 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
     if checks["page"]["hook"] == json!(false) && checks["ready"] == json!(true) {
         next.push("the page does not load linnea2d.js, so nothing in it can be selected or edited in Linnea: add it with hub_2d install=true, draw every element through el() / KE, then hub_live again".into());
     }
-    if checks["ready"] != json!(true) || !ja(&checks, "render_errors").is_empty() || !ja(&checks, "console_errors").is_empty() {
+    if !mode.checks_on() {
+        next.push("the user is watching it in Linnea now (not checked: the check is off in this mode); stop here and wait for their notes (hub_notes)".into());
+    } else if checks["ready"] != json!(true) || !ja(&checks, "render_errors").is_empty() || !ja(&checks, "console_errors").is_empty() {
         next.push("fix the errors above, then call hub_live again".into());
     } else if !dom.is_empty() {
         next.push(format!("NOT DONE YET: {} HTML / SVG element(s) sit over the canvas (checks.not_editable_html). The person cannot move or edit them in Linnea. Draw them on the canvas inside el(), remove the HTML, then call hub_live again", dom.len()));
@@ -1234,21 +1248,23 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
             t += step;
         }
     }
+    let mode = crate::modes::profile(&c.cfg);
     if times.is_empty() {
         let d = jfd(&i, "dur", 10.0);
         times = if jsd(&i, "kind", "") == "design" {
             // a design: one picture per page, at the middle of its second
             (0..crate::design::pages(&f)).map(crate::design::page_time).collect()
         } else {
-            (0..9).map(|k| d * k as f64 / 8.0 * 0.999).collect()
+            // nine across the film in Linnea's mode; the mode's number of frames
+            crate::modes::frame_times(d, mode.frame_count())
         };
     }
     times.truncate(FRAMES_MAX);
-    let files = frames(&c.cfg, &f, &times, jfd(a, "scale", 1.0))?;
+    let files = frames(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()))?;
     let mut out = json!({"frames": times.iter().zip(&files).map(|(t, p)| json!({"t": t, "file": fwd(p)})).collect::<Vec<_>>(), "note": "open the files with Read to look at them"});
     if files.len() > 1 && files.len() <= SHEET_MAX {
         let s = vh(&f, &format!("snaps/sheet-{}.jpg", now_ms()));
-        if sheet(&c.cfg, &files, &s).is_ok() {
+        if sheet(&c.cfg, &files, &s, mode.sheet_tile()).is_ok() {
             out["sheet"] = json!(fwd(&s));
         }
     }

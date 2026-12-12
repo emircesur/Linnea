@@ -9,6 +9,9 @@
 A local video suite for Windows, macOS and Linux: films and social media pictures written as code by Claude,
 edited with drag and drop, rendered on your own machine, and long recordings cut into vertical clips.
 
+**Works with any AI that speaks MCP**, not only Claude: Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf,
+or a local model in LM Studio. The examples here use Claude Code; [connect yours](#connect-your-ai).
+
 [![Latest release](https://img.shields.io/github/v/release/emircesur/Linnea?style=for-the-badge&label=release&color=e9b84a)](https://github.com/emircesur/Linnea/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/emircesur/Linnea/total?style=for-the-badge&color=ef8a58)](https://github.com/emircesur/Linnea/releases)
 [![Stars](https://img.shields.io/github/stars/emircesur/Linnea?style=for-the-badge&color=7cc6e2)](https://github.com/emircesur/Linnea/stargazers)
@@ -21,10 +24,12 @@ edited with drag and drop, rendered on your own machine, and long recordings cut
 ![React](https://img.shields.io/badge/React-TypeScript-3178C6?style=flat-square&logo=react&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-server-6c6fd2?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-ready-d97757?style=flat-square&logo=anthropic&logoColor=white)
+![Any MCP client](https://img.shields.io/badge/any%20MCP%20client-works-555?style=flat-square)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/lvcyffer)
 
 **[Download](https://github.com/emircesur/Linnea/releases/latest)** ·
-**[What's new](#whats-new-in-050)** ·
+**[What's new](#whats-new-in-070)** ·
+**[Modes](docs/modes.md)** ·
 **[Looks](#looks-109-visual-languages)** ·
 **[Features](#what-it-does)** ·
 **[Install](#install)** ·
@@ -38,6 +43,51 @@ edited with drag and drop, rendered on your own machine, and long recordings cut
 </div>
 
 ---
+
+## What's new in 0.7.0
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### ⚡ Modes: from Super fast to Linnea max
+
+Five presets decide how much Linnea checks, how big the frames it shows are and how much it says to an AI agent
+and to the in-app assistant: **Super fast**, **Fast**, **Linnea** (the default, exactly as before), **Linnea xhigh**
+and **Linnea max**. On a sample film session Super fast costs an agent about **half the tokens** and Fast about
+**two thirds**; xhigh and max check up to 24 seconds of the film and let the assistant think harder.
+[The full comparison →](docs/modes.md)
+
+</td>
+<td width="50%" valign="top">
+
+### 🎛️ Every setting, explained
+
+Each preset is a starting point: the check (on or off, how many seconds, how many probes), frame size and count,
+how much answers say, reply length, the tools an agent sees, and the in-app assistant's effort, steps and memory can
+all be changed on their own. A **?** beside each one says what it gains and what it gives up.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🤖 Agents switch when you ask
+
+An agent over MCP starts in the mode you saved. Ask it to "switch to super fast" or "turn the check off" and it
+changes the mode for its own connection with the `mode` tool; what you saved stays as it is.
+
+</td>
+<td width="50%" valign="top">
+
+### 🗂️ A clearer Settings screen
+
+Settings are now in tabs: General, Modes, AI and agents, Tools, Folders and Security. The AI tab shows how to
+connect any MCP client, not only Claude Code.
+
+</td>
+</tr>
+</table>
 
 ## What's new in 0.6.0
 
@@ -363,7 +413,7 @@ Claude codes a picture the way it codes a film, and you finish it by hand in the
 
 ```mermaid
 flowchart LR
-    C["Claude Code"] -- "MCP: hub_new_film, design_new,<br/>hub_live, hub_frame, hub_notes…" --> K["Linnea<br/>(local tools)"]
+    C["Claude Code, Codex, Gemini CLI…<br/>(any MCP client)"] -- "MCP: hub_new_film, design_new,<br/>hub_live, hub_frame, hub_notes…" --> K["Linnea<br/>(local tools)"]
     K -- "film.js<br/>window.renderOut(t)" --> F["Live preview"]
     U["You"] -- "drag, resize, retype,<br/>retime, notes" --> F
     F -- "your edits<br/>tweaks.json" --> K
@@ -395,20 +445,32 @@ fetches ffmpeg, yt-dlp, whisper.cpp and its model (about 2.5 GB). On macOS and L
 with your package manager instead (for example `brew install ffmpeg yt-dlp whisper-cpp`); Linnea finds
 them on your `PATH`.
 
-### Connect Claude Code
+### Connect your AI
+
+Linnea is an MCP server (`linnea mcp`), so any AI client that speaks MCP can use it. Claude Code:
 
 ```bash
 claude mcp add linnea -- "%LOCALAPPDATA%\Programs\Linnea\bin\linnea.exe" mcp
 ```
 
-On macOS the command is inside the app: `/Applications/Linnea.app/Contents/MacOS/linnea`. On Linux,
-`install.sh` offers to connect it for you.
+Codex: `codex mcp add linnea -- "<path to linnea>" mcp`. Gemini CLI: `gemini mcp add linnea "<path to linnea>" mcp`.
+Cursor, VS Code, Windsurf, LM Studio and other clients take the usual JSON:
 
-Copy `skill/linnea` to `~/.claude/skills/linnea` so Claude knows the workflow. Then ask Claude Code to
+```json
+{ "mcpServers": { "linnea": { "command": "<path to linnea>", "args": ["mcp"] } } }
+```
+
+On Windows the path is `%LOCALAPPDATA%\Programs\Linnea\bin\linnea.exe`; on macOS the command is inside the app:
+`/Applications/Linnea.app/Contents/MacOS/linnea`. On Linux, `install.sh` offers to connect it to Claude Code for you.
+Settings → AI and agents shows the exact command for this computer.
+
+To spend fewer tokens or get more careful work, pick a mode in **Settings → Modes** ([comparison](docs/modes.md)).
+
+Copy `skill/linnea` to `~/.claude/skills/linnea` so Claude knows the workflow (other agents can read `skill/linnea/SKILL.md` as their instructions file). Then ask your agent to
 "make a film in Linnea" and watch it appear.
 
 For the built-in assistants (film assistant, puppet maker, translation), pick a model under
-**Settings → Assistant**: Claude, OpenAI, or a local server such as Ollama or LM Studio.
+**Settings → AI and agents**: Claude, OpenAI, or a local server such as Ollama or LM Studio.
 
 ---
 
