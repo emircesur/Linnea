@@ -139,6 +139,8 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
   if (!it) return null;
   const put = (f: (x: Item) => Item) => L.update(items.map((x) => (x.id === id ? f(x) : x)));
   const set = (p: Json) => put((x) => ({ ...x, ...p }));
+  // after an await: change this layer in the layers as they are now (others may have changed, or it may be gone)
+  const setNow = (p: Json) => L.update(L.now().map((x) => (x.id === id ? { ...x, ...p } : x)));
   const s = evalItem(items, it, t);
   const own = evalItem(items, { ...it, parent: undefined }, t);
   const on = t >= it.t0 && t < it.t1;
@@ -264,12 +266,12 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
               <SelectField label={tx("Font")} value={it.font || ""} options={[...fontOptions(FONTS, it.font || "", tx("your fonts")), ["add:", tx("Add a font…")]]} onChange={async (v) => {
                 if (v === "add:") { fontRef.current?.click(); return; }
                 if (!v.startsWith("lib:")) { set({ font: v || undefined }); return; }
-                try { const f = await addLibraryFont(v.slice(4), L.target, L.url ? filmUrl(L.url) : undefined); set({ font: cssFont(f.family), weight: f.weight, italic: f.italic || undefined }); } catch (e: any) { say?.(e.message); }
+                try { const f = await addLibraryFont(v.slice(4), L.target, L.url ? filmUrl(L.url) : undefined); setNow({ font: cssFont(f.family), weight: f.weight, italic: f.italic || undefined }); } catch (e: any) { say?.(e.message); }
               }} />
               <input ref={fontRef} type="file" accept={FONT_ACCEPT} hidden onChange={async (e) => {
                 const f = e.target.files?.[0]; e.target.value = "";
                 if (!f) return;
-                try { const font = await addFontFile(f, L.target, L.url ? filmUrl(L.url) : undefined); set({ font: cssFont(font.family), weight: font.weight, italic: font.italic || undefined }); say?.(tx("Font added: {0}", font.family)); } catch (err: any) { say?.(err.message); }
+                try { const font = await addFontFile(f, L.target, L.url ? filmUrl(L.url) : undefined); setNow({ font: cssFont(font.family), weight: font.weight, italic: font.italic || undefined }); say?.(tx("Font added: {0}", font.family)); } catch (err: any) { say?.(err.message); }
               }} />
               <div className="g2">
                 {it.kind !== "lower" && num("size", tx("Size"), 1, { min: 4 })}

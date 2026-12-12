@@ -38,8 +38,10 @@ export function useLayers(toolName: string, args: Json, push: (items: Item[]) =>
   const frame = useRef(0);
   const key = JSON.stringify(args);
   const [loaded, setLoaded] = useState(false);
-  const load = () => tool(toolName, args).then((r) => { setItems(r.items || []); setInstalled(r.installed !== false); setUrl(r.url || ""); setLoaded(true); }).catch(() => {});
+  // show=true also hands the loaded layers to the open page (after a tool changed them on disk)
+  const load = (show = false) => tool(toolName, args).then((r) => { const it = r.items || []; cur.current = it; setItems(it); if (show) push(it); setInstalled(r.installed !== false); setUrl(r.url || ""); setLoaded(true); }).catch(() => {});
   useEffect(() => { load(); }, [toolName, key]);
+  const pending = useRef(false);
   // live picture while dragging: no React state, no save, at most once per frame
   const preview = (next: Item[]) => {
     cancelAnimationFrame(frame.current);
@@ -49,19 +51,30 @@ export function useLayers(toolName: string, args: Json, push: (items: Item[]) =>
     next = stillNew(cur.current, next);
     if (!silent) before?.(cur.current);
     cancelAnimationFrame(frame.current);
+    cur.current = next;
     setItems(next);
     push(next);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => tool(toolName, { ...args, items: next }), 350);
+    pending.current = true;
+    timer.current = setTimeout(() => { pending.current = false; tool(toolName, { ...args, items: next }); }, 350);
   };
+  /** Save a change still waiting for its delay now, so a tool reading the file sees what the screen shows. */
+  const flush = async () => {
+    if (!pending.current) return;
+    clearTimeout(timer.current);
+    pending.current = false;
+    await tool(toolName, { ...args, items: cur.current });
+  };
+  /** The layers as they are now (also after an await, when `items` of an earlier render is old). */
+  const now = () => cur.current;
   const addImage = async (path: string) => (await tool(toolName, { ...args, add_image: path })).src as string;
   const upload = (file: File) => new Promise<string>((ok, no) => {
     const r = new FileReader();
     r.onload = () => tool(toolName, { ...args, upload: { name: file.name, data: r.result } }).then((x) => ok(x.src)).catch(no);
     r.readAsDataURL(file);
   });
-  const install = () => tool(toolName, { ...args, install: true }).then(load);
-  return { items, update, preview, installed, install, addImage, upload, url, reload: load, loaded, target: args };
+  const install = () => tool(toolName, { ...args, install: true }).then(() => load());
+  return { items, update, preview, installed, install, addImage, upload, url, reload: load, loaded, target: args, flush, now };
 }
 export type Layers = ReturnType<typeof useLayers>;
 
@@ -111,18 +124,20 @@ export async function dropOnFrame(e: React.DragEvent, px: number, py: number, L:
     let font;
     try { font = await addFontFile(f, L.target, L.url ? filmUrl(L.url) : undefined); } catch (err) { console.warn("font", err); return; }
     const css = cssFont(font.family);
-    const hit = [...L.items].reverse().find((it) => {
+    // the layers as they are now: others may have changed while the font was being added
+    const items = L.now();
+    const hit = [...items].reverse().find((it) => {
       if (!["text", "marker", "counter", "lower"].includes(it.kind) || t < (it.t0 ?? 0) || t > (it.t1 ?? Infinity)) return false;
-      const s = evalItem(L.items, it, t);
+      const s = evalItem(items, it, t);
       return px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h;
     });
     if (hit) {
-      L.update(L.items.map((x) => (x.id === hit.id ? { ...x, font: css, weight: font.weight, italic: font.italic || undefined } : x)));
+      L.update(items.map((x) => (x.id === hit.id ? { ...x, font: css, weight: font.weight, italic: font.italic || undefined } : x)));
       select?.(hit.id);
     } else {
       const it = { ...newItem("text", t, t + 3, W, H), text: font.family, font: css, weight: font.weight, italic: font.italic || undefined };
       const pl = { ...it, x: Math.round(px - it.w / 2), y: Math.round(py - it.h / 2) };
-      L.update([...L.items, pl]);
+      L.update([...items, pl]);
       select?.(pl.id);
     }
     return;

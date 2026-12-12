@@ -20,6 +20,11 @@ const state = { film: [] as string[], library: [] as UserFont[], listeners: new 
 const emit = () => state.listeners.forEach((f) => f());
 export function onFontsChange(f: () => void) { state.listeners.add(f); return () => { state.listeners.delete(f); }; }
 
+// a font was just written into a page ({film} or {project, reel}): a preview that does not reload by itself
+// (the reel's layer page) reloads on this
+const pageFont = new Set<(target: Json) => void>();
+export function onPageFont(f: (target: Json) => void) { pageFont.add(f); return () => { pageFont.delete(f); }; }
+
 /** Families in a list of @font-face rules. */
 export function familiesIn(rules: string[]): string[] {
   const out: string[] = [];
@@ -75,19 +80,20 @@ function installHere(f: UserFont, url: string) {
 export async function addFontFile(file: File, target: Json, pageUrl?: string): Promise<UserFont> {
   if (file.size > 40e6) throw new Error("too big for a font");
   const r = await tool("font_add", { ...target, upload: { name: file.name, data: await readData(file) } });
-  return finish(r, pageUrl);
+  return finish(r, target, pageUrl);
 }
 
 /** Bring a font of the library (by its file name) into the page `target` names. */
 export async function addLibraryFont(fileName: string, target: Json, pageUrl?: string): Promise<UserFont> {
-  return finish(await tool("font_add", { ...target, file: fileName }), pageUrl);
+  return finish(await tool("font_add", { ...target, file: fileName }), target, pageUrl);
 }
 
-async function finish(r: Json, pageUrl?: string): Promise<UserFont> {
+async function finish(r: Json, target: Json, pageUrl?: string): Promise<UserFont> {
   const f: UserFont = { family: r.family, weight: r.weight, italic: !!r.italic, file: r.file, css: r.css };
   if (pageUrl && r.page_file) await installHere(f, pageUrl.replace(/[^/]*$/, "") + r.page_file);
   if (!state.film.includes(f.family)) { state.film = [...state.film, f.family]; }
   if (!state.library.some((x) => x.file === f.file)) state.library = [...state.library, f];
   emit();
+  pageFont.forEach((fn) => { try { fn(target); } catch { /* a closed view */ } });
   return f;
 }

@@ -95,6 +95,24 @@ fn seconds_of(c: &Ctx, file: &Path) -> Result<f64> {
     Ok(m.duration)
 }
 
+/// The voice that will really speak: the one asked for, else the provider's default from Settings (so a line is
+/// spoken again when that setting changes, and kept while it does not).
+fn effective_voice(c: &Ctx, prov: &str, asked: &str) -> String {
+    let asked = asked.trim();
+    if !asked.is_empty() {
+        return asked.to_string();
+    }
+    match prov {
+        "elevenlabs" => {
+            let v = c.cfg.str("voices.elevenlabs");
+            if v.is_empty() { "JBFqnCBsd6RMkjVDRZzb".into() } else { v }
+        }
+        "openai" => "alloy".into(),
+        // Piper's default follows the language, which is part of the clip's name already
+        _ => String::new(),
+    }
+}
+
 fn markers_of(tw: &Value) -> Vec<(String, f64)> {
     ja(tw, "markers").iter().filter_map(|m| Some((js(m, "name").or_else(|| js(m, "label"))?.to_string(), m["t"].as_f64()?))).collect()
 }
@@ -114,7 +132,7 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
         bail!("a voice-over of at most 200 lines at once ({} given)", lines.len());
     }
     let prov = provider(c, a);
-    let voice = jsd(a, "voice", "").to_string();
+    let voice = effective_voice(c, &prov, jsd(a, "voice", ""));
     let info = film::info(&c.cfg, &f);
     let lang = jsd(a, "lang", &c.cfg.str("language")).to_string();
     let lang = if lang.is_empty() { "en".to_string() } else { lang };
@@ -151,7 +169,13 @@ fn t_voiceover(c: &Ctx, a: &Value) -> Result<Value> {
     let mut made = vec![];
     for (i, l) in lines.iter().enumerate() {
         let short: String = l.text.split_whitespace().take(5).collect::<Vec<_>>().join(" ");
-        let clip = json!({"id": new_id("v"), "file": files[i], "name": format!("VO {}: {short}", i + 1), "at": ats[i], "dur": durs[i], "kind": "voice", "gain": gain, "vo": true, "text": l.text});
+        let mut clip = json!({"id": new_id("v"), "file": files[i], "name": format!("VO {}: {short}", i + 1), "at": ats[i], "dur": durs[i], "kind": "voice", "gain": gain, "vo": true, "text": l.text, "line": i});
+        // the line's own place, so the script can be written back as it was
+        if let Some(x) = l.at {
+            clip["cue"] = json!(format!("[{x}]"));
+        } else if let Some(m) = &l.marker {
+            clip["cue"] = json!(format!("[{m}]"));
+        }
         made.push(clip.clone());
         clips.push(clip);
     }

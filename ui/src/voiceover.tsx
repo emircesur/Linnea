@@ -15,7 +15,8 @@ export function VoiceOver({ film, t, clips, run, say, close }: {
   run: (label: string, name: string, args: Json) => Promise<Json | null>;
 }) {
   // the script of the voice-over on the timeline, else the last one written here
-  const had = clips.filter((c) => c.vo && c.text).sort((a, b) => a.at - b.at).map((c) => c.text as string).join("\n\n");
+  // (in the script's order, each with the second or marker it was given)
+  const had = clips.filter((c) => c.vo && c.text).sort((a, b) => (a.line ?? a.at) - (b.line ?? b.at)).map((c) => (c.cue ? `${c.cue} ` : "") + (c.text as string)).join("\n\n");
   const [script, setScript] = useState(() => had || load(`ws.vo.${film}`, ""));
   const [provider, setProvider] = useState(() => load("ws.vo.provider", ""));
   const [voice, setVoice] = useState(() => load("ws.vo.voice", ""));

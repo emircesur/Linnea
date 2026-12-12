@@ -94,8 +94,11 @@ export function FollowSection({ L, it, film, t, say }: { L: Layers; it: Item; fi
   const follow = async () => {
     setBusy(tx("Tracking…"));
     try {
+      // the place on screen must be on disk before the tracker reads it
+      await L.flush();
       const r = await runJob("hub_track", { film, video: vid.id, layer: it.id, t, size }, (p) => setBusy(`${tx("Tracking…")} ${Math.round(p * 100)}%`));
-      L.reload();
+      // the new keys into the layer list and the open preview
+      await L.reload(true);
       say?.(r.lost ? tx("Followed for {0} s, then lost it at {1} s", r.seconds, r.until) : tx("Following for {0} s ({1} keys)", r.seconds, r.keys));
     } catch (e: any) { say?.(e.message); }
     setBusy("");

@@ -10,15 +10,37 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Value};
 use std::io::Read;
 
-/// Where the spot is on each frame (its centre, in the frames' pixels), starting at (cx, cy) on frame 0, and
-/// whether it was lost before the last frame. `half` is half the side of the square looked for.
-pub fn track(frames: &[Vec<u8>], w: usize, h: usize, cx: f64, cy: f64, half: usize, min_score: f64) -> (Vec<(f64, f64)>, bool) {
-    let half = half.clamp(4, 64).min(w / 2 - 1).min(h / 2 - 1).max(2);
-    let side = half * 2;
-    let reach = (half * 3 / 2).max(12) as i64;
-    let clampc = |x: f64, n: usize| x.clamp(half as f64, (n - half - 1) as f64);
-    let (mut x, mut y) = (clampc(cx, w), clampc(cy, h));
-    let patch = |f: &[u8], px: i64, py: i64| -> Vec<f32> {
+/// Follows one spot from frame to frame, a frame at a time (so a long clip is never held in memory).
+pub struct Tracker {
+    w: usize,
+    h: usize,
+    half: usize,
+    reach: i64,
+    min_score: f64,
+    tmpl: Vec<f32>,
+    x: f64,
+    y: f64,
+}
+
+impl Tracker {
+    /// Starts at (cx, cy) on the first frame. `half` is half the side of the square looked for.
+    pub fn new(first: &[u8], w: usize, h: usize, cx: f64, cy: f64, half: usize, min_score: f64) -> Tracker {
+        let half = half.clamp(4, 64).min(w / 2 - 1).min(h / 2 - 1).max(2);
+        let reach = (half * 3 / 2).max(12) as i64;
+        let clampc = |x: f64, n: usize| x.clamp(half as f64, (n - half - 1) as f64);
+        let (x, y) = (clampc(cx, w), clampc(cy, h));
+        let mut t = Tracker { w, h, half, reach, min_score, tmpl: vec![], x, y };
+        t.tmpl = t.patch(first, x as i64 - half as i64, y as i64 - half as i64);
+        t
+    }
+
+    /// Where the spot is now (on the frames given so far).
+    pub fn at(&self) -> (f64, f64) {
+        (self.x, self.y)
+    }
+
+    fn patch(&self, f: &[u8], px: i64, py: i64) -> Vec<f32> {
+        let (w, h, side) = (self.w, self.h, self.half * 2);
         let mut v = Vec::with_capacity(side * side);
         for j in 0..side as i64 {
             for i in 0..side as i64 {
@@ -27,8 +49,9 @@ pub fn track(frames: &[Vec<u8>], w: usize, h: usize, cx: f64, cy: f64, half: usi
             }
         }
         v
-    };
-    let norm = |v: &mut Vec<f32>| {
+    }
+
+    fn norm(v: &mut [f32]) {
         let m = v.iter().sum::<f32>() / v.len() as f32;
         let mut s = 0.0;
         for a in v.iter_mut() {
@@ -39,24 +62,24 @@ pub fn track(frames: &[Vec<u8>], w: usize, h: usize, cx: f64, cy: f64, half: usi
         for a in v.iter_mut() {
             *a /= s;
         }
-    };
-    let Some(first) = frames.first() else { return (vec![], false) };
-    let mut tmpl = patch(first, x as i64 - half as i64, y as i64 - half as i64);
-    let mut out = vec![(x, y)];
-    for f in &frames[1..] {
-        let mut tn = tmpl.clone();
-        norm(&mut tn);
-        let (bx, by) = (x.round() as i64, y.round() as i64);
+    }
+
+    /// The spot on the next frame, or None where it is lost.
+    pub fn next(&mut self, f: &[u8]) -> Option<(f64, f64)> {
+        let (w, h, half) = (self.w, self.h, self.half as i64);
+        let mut tn = self.tmpl.clone();
+        Self::norm(&mut tn);
+        let (bx, by) = (self.x.round() as i64, self.y.round() as i64);
         let mut scores = std::collections::HashMap::new();
         let mut best = (f64::MIN, bx, by);
-        for dy in -reach..=reach {
-            for dx in -reach..=reach {
+        for dy in -self.reach..=self.reach {
+            for dx in -self.reach..=self.reach {
                 let (px, py) = (bx + dx, by + dy);
-                if px < half as i64 || py < half as i64 || px >= (w - half) as i64 || py >= (h - half) as i64 {
+                if px < half || py < half || px >= w as i64 - half || py >= h as i64 - half {
                     continue;
                 }
-                let mut p = patch(f, px - half as i64, py - half as i64);
-                norm(&mut p);
+                let mut p = self.patch(f, px - half, py - half);
+                Self::norm(&mut p);
                 let s: f32 = p.iter().zip(&tn).map(|(a, b)| a * b).sum();
                 scores.insert((px, py), s as f64);
                 if (s as f64) > best.0 {
@@ -64,8 +87,8 @@ pub fn track(frames: &[Vec<u8>], w: usize, h: usize, cx: f64, cy: f64, half: usi
                 }
             }
         }
-        if best.0 < min_score {
-            return (out, true);
+        if best.0 < self.min_score {
+            return None;
         }
         // the peak between pixels: a parabola through the neighbours on each axis
         let sub = |a: Option<&f64>, c: f64, b: Option<&f64>| match (a, b) {
@@ -76,32 +99,168 @@ pub fn track(frames: &[Vec<u8>], w: usize, h: usize, cx: f64, cy: f64, half: usi
             _ => 0.0,
         };
         let c = best.0;
-        x = best.1 as f64 + sub(scores.get(&(best.1 - 1, best.2)), c, scores.get(&(best.1 + 1, best.2)));
-        y = best.2 as f64 + sub(scores.get(&(best.1, best.2 - 1)), c, scores.get(&(best.1, best.2 + 1)));
-        out.push((x, y));
+        self.x = best.1 as f64 + sub(scores.get(&(best.1 - 1, best.2)), c, scores.get(&(best.1 + 1, best.2)));
+        self.y = best.2 as f64 + sub(scores.get(&(best.1, best.2 - 1)), c, scores.get(&(best.1, best.2 + 1)));
         // the pattern follows slow changes (light, turning) without drifting off at once
-        let now = patch(f, best.1 - half as i64, best.2 - half as i64);
-        for (a, b) in tmpl.iter_mut().zip(now) {
+        let now = self.patch(f, best.1 - half, best.2 - half);
+        for (a, b) in self.tmpl.iter_mut().zip(now) {
             *a = *a * 0.8 + b * 0.2;
+        }
+        Some((self.x, self.y))
+    }
+}
+
+/// Where the spot is on each frame (its centre, in the frames' pixels), starting at (cx, cy) on frame 0, and
+/// whether it was lost before the last frame. `half` is half the side of the square looked for.
+pub fn track(frames: &[Vec<u8>], w: usize, h: usize, cx: f64, cy: f64, half: usize, min_score: f64) -> (Vec<(f64, f64)>, bool) {
+    let Some(first) = frames.first() else { return (vec![], false) };
+    let mut tr = Tracker::new(first, w, h, cx, cy, half, min_score);
+    let mut out = vec![tr.at()];
+    for f in &frames[1..] {
+        match tr.next(f) {
+            Some(p) => out.push(p),
+            None => return (out, true),
         }
     }
     (out, false)
 }
 
-/// A layer's keyed (or plain) x / y at second t, linear between keys.
-fn xy_at(it: &Value, t: f64) -> (f64, f64) {
-    let base = (jfd(it, "x", 0.0), jfd(it, "y", 0.0));
-    let at = |p: &str, d: f64| {
-        let mut ks: Vec<(f64, f64)> = ja(it, "keys").iter().filter_map(|k| Some((k["t"].as_f64()?, k[p].as_f64()?))).collect();
-        ks.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-        match (ks.first(), ks.last()) {
-            (None, _) | (_, None) => d,
-            (Some(f), _) if t <= f.0 => f.1,
-            (_, Some(l)) if t >= l.0 => l.1,
-            _ => ks.windows(2).find(|w| t >= w[0].0 && t <= w[1].0).map(|w| w[0].1 + (w[1].1 - w[0].1) * (t - w[0].0) / (w[1].0 - w[0].0).max(1e-6)).unwrap_or(d),
+// The eases of linnea2d.js, so a layer's place is read here exactly as the preview and renders draw it.
+fn ease(name: &str, k: f64) -> f64 {
+    use std::f64::consts::PI;
+    match name {
+        "linear" => k,
+        "out" => 1.0 - (1.0 - k).powi(3),
+        "in" => k * k * k,
+        "back" => {
+            let c = 1.7;
+            1.0 + (c + 1.0) * (k - 1.0).powi(3) + c * (k - 1.0).powi(2)
         }
+        "sine" => -((PI * k).cos() - 1.0) / 2.0,
+        "expo" => if k >= 1.0 { 1.0 } else { 1.0 - 2f64.powf(-10.0 * k) },
+        "elastic" => {
+            if k <= 0.0 { 0.0 } else if k >= 1.0 { 1.0 } else { 2f64.powf(-10.0 * k) * ((k * 10.0 - 0.75) * (2.0 * PI) / 3.0).sin() + 1.0 }
+        }
+        "bounce" => {
+            let (n, d) = (7.5625, 2.75);
+            if k < 1.0 / d {
+                n * k * k
+            } else if k < 2.0 / d {
+                let k = k - 1.5 / d;
+                n * k * k + 0.75
+            } else if k < 2.5 / d {
+                let k = k - 2.25 / d;
+                n * k * k + 0.9375
+            } else {
+                let k = k - 2.625 / d;
+                n * k * k + 0.984375
+            }
+        }
+        "hold" => if k >= 1.0 { 1.0 } else { 0.0 },
+        // inOut, and any name it does not know
+        _ => if k < 0.5 { 4.0 * k * k * k } else { 1.0 - (-2.0 * k + 2.0).powi(3) / 2.0 },
+    }
+}
+
+/// A cubic Bézier curve (as CSS cubic-bezier) at x.
+fn bezier(b: &[f64], x: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    if x >= 1.0 {
+        return 1.0;
+    }
+    let (x1, y1, x2, y2) = (b[0], b[1], b[2], b[3]);
+    let aa = |a: f64, c: f64| 1.0 - 3.0 * c + 3.0 * a;
+    let bb = |a: f64, c: f64| 3.0 * c - 6.0 * a;
+    let fx = |u: f64| ((aa(x1, x2) * u + bb(x1, x2)) * u + 3.0 * x1) * u;
+    let fy = |u: f64| ((aa(y1, y2) * u + bb(y1, y2)) * u + 3.0 * y1) * u;
+    let dx = |u: f64| (3.0 * aa(x1, x2) * u + 2.0 * bb(x1, x2)) * u + 3.0 * x1;
+    let mut u = x;
+    for _ in 0..8 {
+        let e = fx(u) - x;
+        if e.abs() < 1e-6 {
+            break;
+        }
+        let d = dx(u);
+        if d.abs() < 1e-6 {
+            break;
+        }
+        u -= e / d;
+    }
+    if !(0.0..=1.0).contains(&u) || (fx(u) - x).abs() > 1e-4 {
+        let (mut lo, mut hi) = (0.0, 1.0);
+        u = x;
+        for _ in 0..40 {
+            let v = fx(u);
+            if (v - x).abs() < 1e-6 {
+                break;
+            }
+            if v < x { lo = u } else { hi = u }
+            u = (lo + hi) / 2.0;
+        }
+    }
+    fy(u)
+}
+
+/// The curve into key `b` for value `p`: its own (easeP), its Bézier, or its ease (inOut by default).
+fn curve(b: &Value, p: &str, k: f64) -> f64 {
+    let e = b.get("easeP").and_then(|e| e.get(p)).filter(|e| e.is_object()).unwrap_or(b);
+    let bez: Vec<f64> = ja(e, "bez").iter().filter_map(|x| x.as_f64()).collect();
+    if bez.len() == 4 {
+        return bezier(&bez, k);
+    }
+    ease(jsd(e, "ease", "inOut"), k)
+}
+
+/// A layer's own place and size at second t (x, y, w, h), as linnea2d.js draws it before any parent: its keys with
+/// their curves, and a curved way between two keys (`curve`).
+fn state_at(it: &Value, t: f64) -> (f64, f64, f64, f64) {
+    let mut keys: Vec<&Value> = ja(it, "keys").iter().filter(|k| k["t"].as_f64().is_some()).collect();
+    keys.sort_by(|a, b| a["t"].as_f64().partial_cmp(&b["t"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
+    let kt = |k: &Value| k["t"].as_f64().unwrap_or(0.0);
+    let val = |p: &str, d: f64| -> f64 {
+        let ks: Vec<&&Value> = keys.iter().filter(|k| k[p].as_f64().is_some()).collect();
+        let (Some(first), Some(last)) = (ks.first(), ks.last()) else { return d };
+        if t <= kt(first) {
+            return first[p].as_f64().unwrap_or(d);
+        }
+        if t >= kt(last) {
+            return last[p].as_f64().unwrap_or(d);
+        }
+        for w in ks.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if t >= kt(a) && t <= kt(b) {
+                let k = curve(b, p, (t - kt(a)) / (kt(b) - kt(a)).max(1e-6));
+                let (va, vb) = (a[p].as_f64().unwrap_or(d), b[p].as_f64().unwrap_or(d));
+                return va + (vb - va) * k;
+            }
+        }
+        d
     };
-    (at("x", base.0), at("y", base.1))
+    let (mut x, mut y) = (val("x", jfd(it, "x", 0.0)), val("y", jfd(it, "y", 0.0)));
+    let (w, h) = (val("w", jfd(it, "w", 200.0)), val("h", jfd(it, "h", 100.0)));
+    // a key with `curve: [cx, cy]` bends the way into it
+    let both: Vec<&&Value> = keys.iter().filter(|k| k["x"].as_f64().is_some() && k["y"].as_f64().is_some()).collect();
+    for w2 in both.windows(2) {
+        let (a, b) = (w2[0], w2[1]);
+        let cv: Vec<f64> = ja(b, "curve").iter().filter_map(|x| x.as_f64()).collect();
+        if t > kt(a) && t < kt(b) && cv.len() == 2 {
+            let u = curve(b, "x", (t - kt(a)) / (kt(b) - kt(a)).max(1e-6));
+            let v = 1.0 - u;
+            x = v * v * a["x"].as_f64().unwrap_or(0.0) + 2.0 * v * u * cv[0] + u * u * b["x"].as_f64().unwrap_or(0.0);
+            y = v * v * a["y"].as_f64().unwrap_or(0.0) + 2.0 * v * u * cv[1] + u * u * b["y"].as_f64().unwrap_or(0.0);
+            break;
+        }
+    }
+    (x, y, w, h)
+}
+
+/// A layer's keyed (or plain) x / y at second t.
+#[cfg(test)]
+fn xy_at(it: &Value, t: f64) -> (f64, f64) {
+    let (x, y, _, _) = state_at(it, t);
+    (x, y)
 }
 
 fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
@@ -109,12 +268,19 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     let info = film::info(&c.cfg, &f);
     let fps = jfd(&info, "fps", 30.0).clamp(1.0, 120.0);
     let tw_path = f.dir.join("tweaks.json");
-    let mut tw = read_json_or(&tw_path, json!({}));
+    let tw = read_json_or(&tw_path, json!({}));
     let items = ja(&tw, "items2d").to_vec();
     let vid_id = js(a, "video").ok_or_else(|| anyhow!("`video` is the id of the video layer to look in"))?;
     let lay_id = js(a, "layer").ok_or_else(|| anyhow!("`layer` is the id of the layer that follows"))?;
     let v = items.iter().find(|x| jsd(x, "id", "") == vid_id && jsd(x, "kind", "") == "video").ok_or_else(|| anyhow!("no video layer {vid_id}"))?.clone();
     let li = items.iter().position(|x| jsd(x, "id", "") == lay_id).ok_or_else(|| anyhow!("no layer {lay_id}"))?;
+    let target = &items[li];
+    if target.get("parent").map(|p| !p.is_null() && p != "").unwrap_or(false) {
+        bail!("the layer that follows is in a group or follows another layer: take it out first (its place would be moved twice)");
+    }
+    if ja(target, "path").len() >= 2 {
+        bail!("the layer that follows moves on a motion path, which would win over the tracked place: take the path off first");
+    }
     if ja(&v, "keys").iter().any(|k| ["x", "y", "w", "h", "rot", "scale"].iter().any(|p| k.get(*p).is_some())) || jfd(&v, "rot", 0.0) != 0.0 || jfd(&v, "scale", 1.0) != 1.0 || v.get("parent").map(|p| !p.is_null()).unwrap_or(false) {
         bail!("the video layer moves, turns or scales: tracking needs it to stay in place (take its keys off for now)");
     }
@@ -165,19 +331,8 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
         "rawvideo",
         "-",
     ]);
-    let mut ch = cmd.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn()?;
-    let mut raw = vec![];
-    ch.stdout.take().unwrap().read_to_end(&mut raw)?;
-    ch.wait()?;
-    let n = raw.len() / (ww * wh);
-    if n < 2 {
-        bail!("could not read the video's frames from {vt0:.2} s");
-    }
-    let frames: Vec<Vec<u8>> = raw.chunks_exact(ww * wh).map(|c| c.to_vec()).collect();
-    c.rep.p(0.3, &format!("following over {n} frames"));
-    // the layer's centre now, in the small frames' pixels
-    let (lx, ly) = xy_at(it, t);
-    let (lw, lh) = (jfd(it, "w", 200.0), jfd(it, "h", 100.0));
+    // the layer's centre now (as it is drawn), in the small frames' pixels
+    let (lx, ly, lw, lh) = state_at(it, t);
     let (fcx, fcy) = (lx + lw / 2.0, ly + lh / 2.0);
     let to_v = |fx: f64, fy: f64| (((fx - bx - ox) / sx) * q, ((fy - by - oy) / sy) * q);
     let (cx, cy) = to_v(fcx, fcy);
@@ -185,14 +340,50 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
         bail!("the layer's centre is not over the video: put it on what it should follow");
     }
     let half = ((jfd(a, "size", 64.0) / 2.0 / sx) * q).round().max(4.0) as usize;
-    let (path, lost) = track(&frames, ww, wh, cx, cy, half, jfd(a, "min_score", 0.55));
+    // read and follow one frame at a time; the decoder stops as soon as the spot is lost
+    let mut ch = cmd.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn()?;
+    let mut out = ch.stdout.take().ok_or_else(|| anyhow!("ffmpeg gave no frames"))?;
+    let mut frame = vec![0u8; ww * wh];
+    let total = ((span / speed) * fps).ceil().max(1.0);
+    let mut path: Vec<(f64, f64)> = vec![];
+    let mut tracker: Option<Tracker> = None;
+    let mut lost = false;
+    let mut n = 0usize;
+    while out.read_exact(&mut frame).is_ok() {
+        n += 1;
+        match tracker.as_mut() {
+            None => {
+                let tr = Tracker::new(&frame, ww, wh, cx, cy, half, jfd(a, "min_score", 0.55));
+                path.push(tr.at());
+                tracker = Some(tr);
+            }
+            Some(tr) => match tr.next(&frame) {
+                Some(p) => path.push(p),
+                None => {
+                    lost = true;
+                    break;
+                }
+            },
+        }
+        if n % 30 == 0 {
+            c.rep.p(0.05 + 0.85 * (n as f64 / total).min(1.0), &format!("following: frame {n}"));
+        }
+    }
+    drop(out);
+    let _ = ch.kill();
+    let _ = ch.wait();
+    if n < 2 {
+        bail!("could not read the video's frames from {vt0:.2} s");
+    }
     // back to frame pixels: each frame's move from the first, added to the layer's place
     let (p0x, p0y) = path[0];
+    // only the stretch really followed takes new keys; keys after it stay
+    let tracked_end = t + (path.len() - 1) as f64 / fps;
     let mut keys: Vec<Value> = ja(it, "keys")
         .iter()
         .filter_map(|k| {
             let kt = k["t"].as_f64().unwrap_or(0.0);
-            if kt < t - 1e-6 || kt > until + 1e-6 {
+            if kt < t - 1e-6 || kt > tracked_end + 1e-6 {
                 return Some(k.clone());
             }
             let mut k = k.clone();
@@ -221,9 +412,17 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
         made += 1;
     }
     keys.sort_by(|a, b| a["t"].as_f64().unwrap_or(0.0).partial_cmp(&b["t"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
-    let mut items = items;
-    items[li]["keys"] = json!(keys);
-    tw["items2d"] = json!(items);
+    // write into the film as it is now (the person may have changed other layers meanwhile), unless what was
+    // followed changed while the frames were read
+    let mut tw = read_json_or(&tw_path, json!({}));
+    let mut now: Vec<Value> = ja(&tw, "items2d").to_vec();
+    let same = |id: &str, was: &Value| now.iter().find(|x| jsd(x, "id", "") == id).map(|x| x == was).unwrap_or(false);
+    if !same(vid_id, &v) || !same(lay_id, it) {
+        bail!("the video layer or the layer that follows changed while following: follow again");
+    }
+    let ni = now.iter().position(|x| jsd(x, "id", "") == lay_id).unwrap_or(li);
+    now[ni]["keys"] = json!(keys);
+    tw["items2d"] = json!(now);
     write_json(&tw_path, &tw)?;
     let secs = ((path.len() - 1) as f64 / fps * 100.0).round() / 100.0;
     c.rep.p(1.0, "done");
@@ -306,5 +505,17 @@ mod tests {
         let it = json!({"x": 5, "y": 6, "keys": [{"t": 1.0, "x": 10.0}, {"t": 3.0, "x": 30.0}]});
         assert_eq!(xy_at(&it, 2.0), (20.0, 6.0));
         assert_eq!(xy_at(&it, 0.0), (10.0, 6.0));
+    }
+
+    /// The place is read with the keys' curves, as the preview draws it: a held key keeps the value before it.
+    #[test]
+    fn place_follows_the_curves() {
+        let it = json!({"x": 0, "y": 0, "w": 50, "keys": [{"t": 0.0, "x": 100.0, "w": 40.0}, {"t": 2.0, "x": 300.0, "ease": "hold", "w": 80.0, "easeP": {"w": {"ease": "linear"}}}]});
+        let (x, _, w, h) = state_at(&it, 1.0);
+        assert_eq!(x, 100.0);
+        assert_eq!(w, 60.0);
+        assert_eq!(h, 100.0);
+        assert!((bezier(&[0.0, 0.0, 1.0, 1.0], 0.3) - 0.3).abs() < 1e-3);
+        assert_eq!(ease("inOut", 0.5), 0.5);
     }
 }
