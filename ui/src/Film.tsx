@@ -2098,6 +2098,16 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
   };
   const [enc, setEnc] = useState("auto");
   const [scale, setScale] = useState(1);
+  // a delivery file: HEVC, AV1, ProRes, or an overlay with transparency (ProRes 4444, WebM, PNG sequence)
+  const [fmt, setFmt] = useState<string>(() => { try { return localStorage.getItem("ws.delivery") || "prores4444"; } catch { return "prores4444"; } });
+  const [alpha, setAlpha] = useState(true);
+  const putFmt = (v: string) => { setFmt(v); try { localStorage.setItem("ws.delivery", v); } catch { /* private window */ } };
+  const dv = DELIVERIES.find((d) => d[0] === fmt) || DELIVERIES[0];
+  const deliver = async () => {
+    setOpen(false);
+    const r = await run(`${dv[1]}${lang ? ` (${lang})` : ""}`, "hub_render", { mode: "full", format: fmt, level, ...(dv[2] && alpha ? { transparent: true } : {}), ...(lang ? { lang } : {}) });
+    if (r?.file) { say(tx("Saved: {0}", String(r.file).split("/").pop())); tool("reveal", { path: r.file }).catch(() => {}); }
+  };
   const go = (mode: string) => {
     setOpen(false);
     const label = mode === "preview" ? tx("Preview render") : mode === "partial" ? tx("Changed chunks") : tx("Full render");
@@ -2124,6 +2134,15 @@ function RenderMenu({ film, disabled, latest, fixed, run, lang, dur = 0, W = 108
                 <span className="grow">{tx(name)}</span><span className="muted num">{Math.round(W * sc)}×{Math.round(H * sc)} · {tx(LEVEL_SHORT[nv])} · ~{Math.max(1, Math.round((dur * 9 * sc * sc * LEVEL_MB[nv]) / 8))} MB</span></label>
             ))}
             <button className="btn sm" disabled={!outputs.length} onClick={recordOutputs}>{tx("Render the chosen ones ({0}), one after the other", outputs.length)}</button>
+          </div>
+          <div className="ws-outputs">
+            <b>{tx("Delivery file")}</b>
+            <div className="grid2">
+              <div className="field"><label>{tx("Format")}</label><select className="select" value={fmt} onChange={(e) => putFmt(e.target.value)}>{DELIVERIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+              <label style={{ alignSelf: "end", opacity: dv[2] ? 1 : 0.45 }}><input type="checkbox" disabled={!dv[2]} checked={dv[2] && alpha} onChange={(e) => setAlpha(e.target.checked)} /> {tx("Transparent background")}</label>
+            </div>
+            <span className="muted" style={{ fontSize: 12 }}>{tx(dv[3])}{dv[2] && alpha ? ` ${tx("The film's background is left out (window.LINNEA_ALPHA).")}` : ""}</span>
+            <button className="btn sm" onClick={deliver}>{tx("Render the whole film as {0}", dv[1])}</button>
           </div>
           <OutputsLight film={film} latest={latest} run={run} url={url} getPage={getPage} W={W} H={H} t={t} range={range} dur={dur} say={say} dismiss={() => setOpen(false)} />
           <div className="ws-outputs">
@@ -2206,6 +2225,15 @@ function VersionPlayer({ v, onTime, close, note }: Json) {
 
 /** [id, name, scale, quality level (block 1)] */
 const OUTPUTS: [string, string, number, string][] = [["reels", "Reels, TikTok and Shorts", 1, "high"], ["youtube", "YouTube (best picture)", 1, "high"], ["whats", "WhatsApp and Status", 0.75, "medium"], ["light", "Light, for the phone", 0.5, "light"]];
+// [format, name, can be transparent, what it is for]
+const DELIVERIES: [string, string, boolean, string][] = [
+  ["prores4444", "ProRes 4444 (MOV)", true, "A master with transparency for Premiere, Final Cut, Resolve and CapCut."],
+  ["webm", "WebM VP9", true, "A light overlay with transparency, for the web and editors that read WebM."],
+  ["png", "PNG sequence", true, "One picture per frame in a folder, with the sound as WAV."],
+  ["prores", "ProRes 422 HQ (MOV)", false, "A master for editing: large, without generation loss."],
+  ["hevc", "HEVC / H.265 (MP4)", false, "The same picture as H.264 in about half the size."],
+  ["av1", "AV1 (MP4)", false, "The smallest file for the web; slow to encode."],
+];
 const LEVELS: [string, string][] = [["high", "High"], ["medium", "Medium (smaller file)"], ["light", "Light (smallest file)"]];
 /** about how much of the high-quality file each level makes */
 const LEVEL_MB: Record<string, number> = { high: 1, medium: 0.6, light: 0.35 };

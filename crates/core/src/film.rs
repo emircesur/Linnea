@@ -523,7 +523,107 @@ fn encode_args(cfg: &Config, preview: bool, enc: &str, level: &str) -> Vec<Strin
     }
 }
 
+/// A delivery format of a whole-film render other than the everyday H.264 MP4: the codec, the container it
+/// goes in, whether it can carry transparency, and the sound that goes with it. These are written into the
+/// film's exports/ folder and are not versions: the versions stay the H.264 files the app plays.
+pub struct Delivery {
+    pub id: &'static str,
+    /// the joined file's extension ("" for a picture sequence, which is a folder)
+    pub ext: &'static str,
+    pub alpha: bool,
+    /// frames go in as PNG (no JPEG step) for masters and for transparency
+    pub lossless_in: bool,
+    pub audio: &'static [&'static str],
+    pub about: &'static str,
+}
+
+pub const DELIVERIES: &[Delivery] = &[
+    Delivery { id: "h264", ext: "mp4", alpha: false, lossless_in: false, audio: &["-c:a", "aac", "-b:a", "192k"], about: "H.264 MP4, for every player and network (the versions)" },
+    Delivery { id: "hevc", ext: "mp4", alpha: false, lossless_in: false, audio: &["-c:a", "aac", "-b:a", "192k"], about: "H.265 / HEVC MP4: the same picture in about half the size" },
+    Delivery { id: "av1", ext: "mp4", alpha: false, lossless_in: false, audio: &["-c:a", "aac", "-b:a", "192k"], about: "AV1 MP4: the smallest file, for the web (slow to encode)" },
+    Delivery { id: "prores", ext: "mov", alpha: false, lossless_in: true, audio: &["-c:a", "pcm_s16le"], about: "ProRes 422 HQ MOV: a master for Premiere, Final Cut and Resolve" },
+    Delivery { id: "prores4444", ext: "mov", alpha: true, lossless_in: true, audio: &["-c:a", "pcm_s16le"], about: "ProRes 4444 MOV with transparency: an overlay for any editor" },
+    Delivery { id: "webm", ext: "webm", alpha: true, lossless_in: false, audio: &["-c:a", "libopus", "-b:a", "160k"], about: "VP9 WebM with transparency: an overlay for the web and CapCut" },
+    Delivery { id: "png", ext: "", alpha: true, lossless_in: true, audio: &["-c:a", "pcm_s16le"], about: "PNG sequence (a folder, one picture per frame, with the sound as WAV)" },
+];
+
+pub fn delivery(id: &str) -> Result<&'static Delivery> {
+    let id = match id.to_ascii_lowercase().as_str() {
+        "" | "mp4" | "h264" | "h.264" => "h264".to_string(),
+        "h265" | "h.265" | "hevc" => "hevc".into(),
+        "prores4444" | "prores-4444" | "4444" => "prores4444".into(),
+        "vp9" | "webm" => "webm".into(),
+        "png" | "png-sequence" | "sequence" => "png".into(),
+        other => other.to_string(),
+    };
+    DELIVERIES.iter().find(|d| d.id == id).ok_or_else(|| anyhow!("no format {id}: {}", DELIVERIES.iter().map(|d| d.id).collect::<Vec<_>>().join(", ")))
+}
+
+/// Whether this ffmpeg has an encoder (`ffmpeg -encoders`), asked once per run.
+fn has_encoder(ff: &Path, name: &str) -> bool {
+    static LIST: OnceLock<String> = OnceLock::new();
+    let l = LIST.get_or_init(|| proc::run(proc::cmd(ff).args(["-hide_banner", "-encoders"])).map(|o| o.stdout).unwrap_or_default());
+    l.lines().any(|x| x.split_whitespace().nth(1) == Some(name))
+}
+
+/// The video codec, its settings and its pixels for a delivery format other than H.264.
+fn delivery_args(cfg: &Config, ff: &Path, d: &Delivery, level: &str, alpha: bool) -> Result<Vec<String>> {
+    let st = level_step(level);
+    let q = |n: i32| (n + st).to_string();
+    let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+    let need = |name: &str| -> Result<()> {
+        if has_encoder(ff, name) {
+            Ok(())
+        } else {
+            bail!("this ffmpeg has no {name} encoder; install a full ffmpeg build (Settings, Tools)")
+        }
+    };
+    Ok(match d.id {
+        "hevc" if h264_encoder(cfg) == "h264_nvenc" && has_encoder(ff, "hevc_nvenc") => v(&["-c:v", "hevc_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", &q(22), "-b:v", "0", "-tag:v", "hvc1", "-pix_fmt", "yuv420p"]),
+        "hevc" => {
+            need("libx265")?;
+            v(&["-c:v", "libx265", "-preset", "medium", "-crf", &q(20), "-tag:v", "hvc1", "-x265-params", "log-level=error", "-pix_fmt", "yuv420p"])
+        }
+        "av1" if has_encoder(ff, "libsvtav1") => v(&["-c:v", "libsvtav1", "-preset", "6", "-crf", &q(30), "-pix_fmt", "yuv420p"]),
+        "av1" => {
+            need("libaom-av1")?;
+            v(&["-c:v", "libaom-av1", "-cpu-used", "6", "-row-mt", "1", "-crf", &q(30), "-b:v", "0", "-pix_fmt", "yuv420p"])
+        }
+        "prores" => {
+            need("prores_ks")?;
+            v(&["-c:v", "prores_ks", "-profile:v", "3", "-vendor", "apl0", "-pix_fmt", "yuv422p10le"])
+        }
+        "prores4444" => {
+            need("prores_ks")?;
+            v(&["-c:v", "prores_ks", "-profile:v", "4", "-alpha_bits", "16", "-vendor", "apl0", "-pix_fmt", if alpha { "yuva444p10le" } else { "yuv444p10le" }])
+        }
+        "webm" => {
+            need("libvpx-vp9")?;
+            v(&["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", &q(31), "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", "-auto-alt-ref", "0", "-pix_fmt", if alpha { "yuva420p" } else { "yuv420p" }])
+        }
+        "png" => v(&["-c:v", "png", "-pix_fmt", if alpha { "rgba" } else { "rgb24" }]),
+        other => bail!("no encoder settings for {other}"),
+    })
+}
+
+/// What a page is told when a render keeps its see-through parts: `window.LINNEA_ALPHA` is true (a film skips its
+/// background then), and the page's own background goes.
+pub const ALPHA_JS: &str = "(() => { window.LINNEA_ALPHA = true; const s = document.createElement('style'); s.textContent = 'html, body { background: transparent !important; }'; document.head.appendChild(s); return 1; })()";
+
+/// The first free name `base` + `-2`, `-3`… with `ext` ("" for a folder) in `dir`.
+fn free_name(dir: &Path, base: &str, ext: &str) -> PathBuf {
+    let name = |n: u32| if n < 2 { base.to_string() } else { format!("{base}-{n}") };
+    for n in 1..10_000 {
+        let p = if ext.is_empty() { dir.join(name(n)) } else { dir.join(format!("{}.{ext}", name(n))) };
+        if !p.exists() {
+            return p;
+        }
+    }
+    dir.join(format!("{base}-{}", now_ms()))
+}
+
 /// Render the film. mode: full | partial (only the chunks the fixed notes, `seconds` or `chunks` touch) | preview.
+/// format: h264 (the versions) or a delivery format (hevc, av1, prores, prores4444, webm, png), whole film only.
 pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
     let info = info(cfg, f);
@@ -532,6 +632,15 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     }
     let mode = jsd(a, "mode", "full").to_string();
     let preview = mode == "preview";
+    let fmt = delivery(jsd(a, "format", "h264"))?;
+    let other = fmt.id != "h264";
+    let alpha = jb(a, "transparent") == Some(true);
+    if other && mode != "full" {
+        bail!("{} is a delivery format: it renders the whole film (mode full)", fmt.id);
+    }
+    if alpha && !fmt.alpha {
+        bail!("{} cannot keep transparency: choose prores4444, webm or png", fmt.id);
+    }
     // a language renders on its own: its own chunks (a partial render compares it with its last version),
     // its own sound when it has one, and a file named with its code
     let lang = match js(a, "lang").filter(|l| !l.is_empty()) {
@@ -552,7 +661,11 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     // a full render at a lower quality keeps its chunks apart, so a later "only the fixes" render never
     // mixes them with the high-quality ones
     let level = if mode == "full" { jsd(a, "level", "high").to_string() } else { "high".to_string() };
-    let cdir = rdir.join(if preview { "preview_chunks".to_string() } else if level_step(&level) > 0 { format!("chunks_{level}") } else { "chunks".to_string() });
+    let cdir = rdir.join(if other { format!("chunks_{}{}", fmt.id, if alpha { "_alpha" } else { "" }) } else if preview { "preview_chunks".to_string() } else if level_step(&level) > 0 { format!("chunks_{level}") } else { "chunks".to_string() });
+    // a chunk's file: c_000.mp4, c_000.mov, c_000.webm, or a folder of PNG frames
+    let cext = if other { fmt.ext } else { "mp4" };
+    let cname = move |c: usize| if cext.is_empty() { format!("c_{c:03}") } else { format!("c_{c:03}.{cext}") };
+    let ctmp = move |c: usize| if cext.is_empty() { format!("c_{c:03}.tmp") } else { format!("c_{c:03}.tmp.{cext}") };
     let man = json!({"fps": fps, "chunkFrames": ch, "chunkSec": ch as f64 / fps, "width": w, "height": h, "dur": dur, "family": "A", "renderer": "linnea"});
     let prev_v = versions(f).iter().filter_map(|x| x["v"].as_u64()).max().unwrap_or(0);
     let mut changed: Vec<usize> = vec![];
@@ -592,7 +705,7 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
         }
         changed = want;
     } else if cdir.exists() {
-        if preview {
+        if preview || other {
             std::fs::remove_dir_all(&cdir)?;
         } else {
             let keep = rdir.join(format!("chunks_v{prev_v}"));
@@ -612,7 +725,7 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
         made = std::fs::create_dir_all(&cdir);
     }
     made.with_context(|| format!("cannot create {} (is a video from it open in a player, or does Windows' controlled folder access block Linnea?)", cdir.display()))?;
-    let todo: Vec<usize> = (0..nchunks).filter(|c| !cdir.join(format!("c_{c:03}.mp4")).exists()).collect();
+    let todo: Vec<usize> = (0..nchunks).filter(|c| !cdir.join(cname(*c)).exists()).collect();
     let todo_frames: usize = todo.iter().map(|c| (total - c * ch).min(ch)).sum();
     let workers = (jfd(a, "workers", cfg.get("render.workers").and_then(|v| v.as_f64()).unwrap_or(2.0)) as usize).clamp(1, 6).min(todo.len().max(1));
     // from the start: progress reads in order, and a render cut short leaves the film's beginning done
@@ -622,7 +735,8 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let url = crate::langs::url_for(&page_url(cfg, f, &info), &lang);
     let scale = jf(a, "scale").unwrap_or(if preview { 0.5 } else { 1.0 }).clamp(0.25, 1.0);
     let enc = jsd(a, "encoder", "auto").to_string();
-    let quality = if preview { 80 } else { jfd(a, "quality", 94.0) as u32 };
+    let quality = if alpha || fmt.lossless_in { 0 } else if preview { 80 } else { jfd(a, "quality", 94.0) as u32 };
+    let vargs: Vec<String> = if other { delivery_args(cfg, &ff, fmt, &level, alpha)? } else { vec![] };
     rep.p(0.0, &format!("{}/{} chunks to render", todo.len(), nchunks));
     std::thread::scope(|s| {
         for wi in 0..workers {
@@ -630,16 +744,27 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
             let cfg = cfg.clone();
             let enc = enc.clone();
             let level = level.clone();
+            let vargs = vargs.clone();
             s.spawn(move || {
                 // One chunk: frames from the page into ffmpeg. On any error ffmpeg is stopped and waited for, so
                 // no half-written chunk stays locked (a locked file is what "Access is denied" came from).
                 let chunk = |page: &mut Page, c: usize, written: &mut usize| -> Result<bool> {
                     let n = (total - c * ch).min(ch);
-                    let out = cdir.join(format!("c_{c:03}.mp4"));
-                    let tmp = cdir.join(format!("c_{c:03}.tmp.mp4"));
+                    let out = cdir.join(cname(c));
+                    let tmp = cdir.join(ctmp(c));
                     let mut cmd = proc::cmd_low(&ff);
                     cmd.args(["-hide_banner", "-y", "-v", "error", "-f", "image2pipe", "-framerate", &format!("{fps}"), "-c:v", if quality > 0 { "mjpeg" } else { "png" }, "-i", "-"]);
-                    cmd.args(["-frames:v", &n.to_string()]).args(encode_args(&cfg, preview, &enc, &level)).args(["-pix_fmt", "yuv420p", "-r", &format!("{fps}"), "-an", "-movflags", "+faststart"]).arg(&tmp);
+                    cmd.args(["-frames:v", &n.to_string()]);
+                    if !other {
+                        cmd.args(encode_args(&cfg, preview, &enc, &level)).args(["-pix_fmt", "yuv420p", "-r", &format!("{fps}"), "-an", "-movflags", "+faststart"]).arg(&tmp);
+                    } else if cext.is_empty() {
+                        // a picture sequence: this chunk's frames, numbered from the film's start
+                        let _ = std::fs::remove_dir_all(&tmp);
+                        std::fs::create_dir_all(&tmp)?;
+                        cmd.args(&vargs).args(["-start_number", &(c * ch).to_string(), "-f", "image2"]).arg(tmp.join("frame_%06d.png"));
+                    } else {
+                        cmd.args(&vargs).args(["-r", &format!("{fps}"), "-an"]).arg(&tmp);
+                    }
                     let mut child = cmd.stdin(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).spawn().context("starting ffmpeg")?;
                     let mut stdin = child.stdin.take().unwrap();
                     let mut feed = || -> Result<bool> {
@@ -663,12 +788,12 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
                     if !matches!(fed, Ok(true)) {
                         let _ = child.kill();
                         let _ = child.wait();
-                        let _ = std::fs::remove_file(&tmp);
+                        let _ = if tmp.is_dir() { std::fs::remove_dir_all(&tmp) } else { std::fs::remove_file(&tmp) };
                         return fed;
                     }
                     let o = child.wait_with_output()?;
                     if !o.status.success() {
-                        let _ = std::fs::remove_file(&tmp);
+                        let _ = if tmp.is_dir() { std::fs::remove_dir_all(&tmp) } else { std::fs::remove_file(&tmp) };
                         bail!("encoding chunk {c}: {}", proc::err_tail(&String::from_utf8_lossy(&o.stderr), 4));
                     }
                     crate::util::rename_retry(&tmp, &out).with_context(|| format!("saving {}", out.display()))?;
@@ -678,6 +803,10 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
                     let open = || -> Result<Page> {
                         let mut p = Page::open(&cfg, &url, w, h, true)?;
                         p.wait_ready(Duration::from_secs(120))?;
+                        if alpha {
+                            p.transparent()?;
+                            p.eval(ALPHA_JS)?;
+                        }
                         Ok(p)
                     };
                     let mut page = open()?;
@@ -718,6 +847,9 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     rep.check()?;
     if let Some(e) = fail.lock().unwrap().take() {
         bail!(e);
+    }
+    if other {
+        return finish_delivery(cfg, f, &info, fmt, alpha, &ff, &rdir, &cdir, nchunks, &lang, &cname, rep);
     }
     // Join, then lay the sound under it.
     rep.p(0.92, "joining");
@@ -769,6 +901,65 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     }
     rep.p(1.0, "done");
     Ok(json!({"file": fwd(&out), "version": entry["v"], "mode": mode, "chunks_rendered": todo.len(), "of": nchunks, "changedRanges": ranges}))
+}
+
+/// Join a delivery render's chunks into the film's exports/ folder and put the sound with it.
+#[allow(clippy::too_many_arguments)]
+fn finish_delivery(cfg: &Config, f: &Film, info: &Value, fmt: &Delivery, alpha: bool, ff: &Path, rdir: &Path, cdir: &Path, nchunks: usize, lang: &str, cname: &dyn Fn(usize) -> String, rep: &Rep) -> Result<Value> {
+    rep.p(0.92, "joining");
+    let dir = f.dir.join("exports");
+    std::fs::create_dir_all(&dir)?;
+    let tag = if lang.is_empty() { String::new() } else { format!("_{lang}") };
+    let base = format!("{}{tag}_{}{}", base_name(f), fmt.id, if alpha { "_alpha" } else { "" });
+    let au = if lang.is_empty() { js(info, "audio").map(PathBuf::from) } else { crate::langs::audio(f, lang).or_else(|| js(info, "audio").map(PathBuf::from)) };
+    let au = au.filter(|p| p.is_file());
+    let out;
+    if fmt.ext.is_empty() {
+        out = free_name(&dir, &base, "");
+        std::fs::create_dir_all(&out)?;
+        for c in 0..nchunks {
+            for e in std::fs::read_dir(cdir.join(cname(c)))?.flatten() {
+                crate::util::rename_retry(&e.path(), &out.join(e.file_name()))?;
+            }
+        }
+        let _ = std::fs::remove_dir_all(cdir);
+        if let Some(au) = &au {
+            rep.p(0.96, "sound");
+            let mut args: Vec<String> = vec!["-i".into(), fwd(au), "-vn".into()];
+            args.extend(fmt.audio.iter().map(|s| s.to_string()));
+            args.push(fwd(&out.join("sound.wav")));
+            proc::ffmpeg(ff, &args, None, 0.0, &Rep::none(), "sound")?;
+        }
+    } else {
+        let list: String = (0..nchunks).map(|c| format!("file '{}/{}'\n", cdir.file_name().unwrap().to_string_lossy(), cname(c))).collect();
+        write_text(&rdir.join("list.txt"), &list)?;
+        let video = rdir.join(format!("video_{}.{}", fmt.id, fmt.ext));
+        proc::ffmpeg(ff, &["-f".into(), "concat".into(), "-safe".into(), "0".into(), "-i".into(), "list.txt".into(), "-c".into(), "copy".into(), fwd(&video)], Some(rdir), 0.0, &Rep::none(), "joining chunks")?;
+        out = free_name(&dir, &base, fmt.ext);
+        rep.p(0.96, "sound");
+        let mut args: Vec<String> = vec!["-i".into(), fwd(&video)];
+        if let Some(au) = &au {
+            args.extend(["-i".into(), fwd(au), "-map".into(), "0:v".into(), "-map".into(), "1:a".into(), "-c:v".into(), "copy".into()]);
+            args.extend(fmt.audio.iter().map(|s| s.to_string()));
+            args.push("-shortest".into());
+        } else {
+            args.extend(["-c".into(), "copy".into()]);
+        }
+        if fmt.ext == "mp4" || fmt.ext == "mov" {
+            args.extend(["-movflags".into(), "+faststart".into()]);
+        }
+        args.push(fwd(&out));
+        proc::ffmpeg(ff, &args, None, 0.0, &Rep::none(), "sound")?;
+        let _ = std::fs::remove_file(&video);
+        let _ = std::fs::remove_dir_all(cdir);
+    }
+    let log = f.dir.join(".videohub").join("exports.json");
+    let mut all = read_json_or(&log, json!([])).as_array().cloned().unwrap_or_default();
+    all.push(json!({"ts": now_ms(), "format": fmt.id, "transparent": alpha, "lang": lang, "width": info["width"], "height": info["height"], "fps": info["fps"], "file": fwd(&out)}));
+    let _ = write_json(&log, &json!(all));
+    let _ = cfg;
+    rep.p(1.0, "done");
+    Ok(json!({"file": fwd(&out), "format": fmt.id, "transparent": alpha, "about": fmt.about, "frames": if fmt.ext.is_empty() { json!(std::fs::read_dir(&out).map(|r| r.count()).unwrap_or(0)) } else { Value::Null }}))
 }
 
 // ---------- new films ----------
@@ -1491,7 +1682,7 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_notes", desc: "The notes the user left on frames in Linnea: time, frame, range, the chunks it touches, text, narration at that moment, and the pictures (images.crop = the drawing close up, images.annotated = the frame with the drawing, images.frame = the frame). Open the pictures with Read. Default: open notes (they are marked as with Claude).", params: &[F, ("status", "string", "open | fixed | done | all")], long: false, app_only: false, run: t_notes },
     Tool { name: "hub_note_update", desc: "Save a note's status and a short reply the user sees. After fixing: status \"fixed\" + reply. Others: open, wontfix, done.", params: &[F, ("id!", "string", "Note id"), ("status", "string", "fixed | open | wontfix | done"), ("reply", "string", "Short reply"), ("delete", "boolean", "Remove the note")], long: false, app_only: false, run: t_note_update },
     Tool { name: "hub_note_add", desc: "Leave a note on a frame (the user does this in the app; an agent may record its own open question).", params: &[F, ("t!", "number", "Second"), ("t1", "number", "End of a range"), ("text!", "string", "What is wrong"), ("drawing", "string", "PNG data URL at video size"), ("box", "array", "[x0,y0,x1,y1] of the drawing"), ("video", "string", "A rendered version: take the frame from it")], long: false, app_only: false, run: t_note_add },
-    Tool { name: "hub_render", desc: "Render the film in Linnea's queue (one render at a time, low priority). mode full, partial (only the chunks the fixed notes, `seconds` or `chunks` touch; needs one full render first) or preview (half size). Renders are the USER's step in the app; an agent gets a refusal unless the user allowed it in settings.", params: &[F, ("mode", "string", "full | partial | preview"), ("notes", "array", "Note ids (partial)"), ("seconds", "array", "[[from, to], ...] (partial)"), ("chunks", "array", "Chunk numbers (partial)"), ("workers", "number", "Browser workers, default 2"), ("encoder", "string", "auto | nvenc | amf | qsv | x264"), ("scale", "number", "Size 0.25..1"), ("level", "string", "Picture quality of a full render: high (default) | medium | light (smaller file)"), ("lang", "string", "Render this language (hub_lang) as its own file")], long: true, app_only: false, run: t_render },
+    Tool { name: "hub_render", desc: "Render the film in Linnea's queue (one render at a time, low priority). mode full, partial (only the chunks the fixed notes, `seconds` or `chunks` touch; needs one full render first) or preview (half size). Renders are the USER's step in the app; an agent gets a refusal unless the user allowed it in settings.", params: &[F, ("mode", "string", "full | partial | preview"), ("notes", "array", "Note ids (partial)"), ("seconds", "array", "[[from, to], ...] (partial)"), ("chunks", "array", "Chunk numbers (partial)"), ("workers", "number", "Browser workers, default 2"), ("encoder", "string", "auto | nvenc | amf | qsv | x264"), ("scale", "number", "Size 0.25..1"), ("level", "string", "Picture quality of a full render: high (default) | medium | light (smaller file)"), ("lang", "string", "Render this language (hub_lang) as its own file"), ("format", "string", "h264 (default: a new version) | hevc | av1 | prores | prores4444 | webm | png (a PNG sequence): the others are delivery files in exports/, whole film only"), ("transparent", "boolean", "Keep the see-through parts (prores4444, webm, png): the page's background goes and window.LINNEA_ALPHA is true, so the film skips its own background")], long: true, app_only: false, run: t_render },
     Tool { name: "hub_job", desc: "The state of a render job. wait=true waits until it ends (at most ~9 min; call again if it has not). cancel=true stops it.", params: &[("id!", "string", "Job id"), ("wait", "boolean", "Wait"), ("cancel", "boolean", "Stop it")], long: false, app_only: false, run: t_job },
     Tool { name: "hub_register_version", desc: "Register a video made outside Linnea's queue as this film's new version (with the seconds that changed).", params: &[F, ("file!", "string", "Video path"), ("changed", "array", "[[from, to], ...]"), ("kind", "string", "final | preview")], long: false, app_only: false, run: t_register },
     Tool { name: "hub_versions", desc: "The film's rendered versions with the ranges each one changed.", params: &[F], long: false, app_only: false, run: t_versions },
