@@ -70,21 +70,35 @@ impl Tracker {
         let mut tn = self.tmpl.clone();
         Self::norm(&mut tn);
         let (bx, by) = (self.x.round() as i64, self.y.round() as i64);
-        let mut scores = std::collections::HashMap::new();
+        let mut scores: std::collections::HashMap<(i64, i64), f64> = std::collections::HashMap::new();
         let mut best = (f64::MIN, bx, by);
-        for dy in -self.reach..=self.reach {
-            for dx in -self.reach..=self.reach {
-                let (px, py) = (bx + dx, by + dy);
-                if px < half || py < half || px >= w as i64 - half || py >= h as i64 - half {
-                    continue;
-                }
-                let mut p = self.patch(f, px - half, py - half);
-                Self::norm(&mut p);
-                let s: f32 = p.iter().zip(&tn).map(|(a, b)| a * b).sum();
-                scores.insert((px, py), s as f64);
-                if (s as f64) > best.0 {
-                    best = (s as f64, px, py);
-                }
+        let score_at = |px: i64, py: i64, scores: &mut std::collections::HashMap<(i64, i64), f64>, best: &mut (f64, i64, i64)| {
+            if px < half || py < half || px >= w as i64 - half || py >= h as i64 - half || scores.contains_key(&(px, py)) {
+                return;
+            }
+            let mut p = self.patch(f, px - half, py - half);
+            Self::norm(&mut p);
+            let s = p.iter().zip(&tn).map(|(a, b)| a * b).sum::<f32>() as f64;
+            scores.insert((px, py), s);
+            if s > best.0 {
+                *best = (s, px, py);
+            }
+        };
+        // coarse first (a big spot moves far but changes slowly), then every pixel around the best place
+        let st = (half / 6).max(1);
+        let mut dy = -self.reach;
+        while dy <= self.reach {
+            let mut dx = -self.reach;
+            while dx <= self.reach {
+                score_at(bx + dx, by + dy, &mut scores, &mut best);
+                dx += st;
+            }
+            dy += st;
+        }
+        let (cx0, cy0) = (best.1, best.2);
+        for dy in -st..=st {
+            for dx in -st..=st {
+                score_at(cx0 + dx, cy0 + dy, &mut scores, &mut best);
             }
         }
         if best.0 < self.min_score {
@@ -299,7 +313,7 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
         bail!("the video has no picture");
     }
     // where the frame's pixels land in the video's (fit: fill, cover or contain)
-    let (bx, by, bw, bh) = (jfd(&v, "x", 0.0), jfd(&v, "y", 0.0), jfd(&v, "w", iw), jfd(&v, "h", ih));
+    let (bx, by, bw, bh) = (jfd(&v, "x", 0.0), jfd(&v, "y", 0.0), jfd(&v, "w", 200.0), jfd(&v, "h", 100.0));
     let (sx, sy, ox, oy) = match jsd(&v, "fit", "fill") {
         "cover" | "contain" => {
             let s = if jsd(&v, "fit", "") == "cover" { (bw / iw).max(bh / ih) } else { (bw / iw).min(bh / ih) };
@@ -317,7 +331,12 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     if until - t < 1.0 / fps {
         bail!("nothing to follow: the layer or the video ends at {until:.2} s");
     }
-    let speed = jfd(&v, "speed", 1.0).max(0.05);
+    // as the preview plays it: no speed (or 0) is normal speed
+    let speed = match jf(&v, "speed") {
+        Some(s) if s > 0.0 => s.max(0.05),
+        Some(s) if s < 0.0 => bail!("the video plays backwards: tracking needs it to play forwards"),
+        _ => 1.0,
+    };
     let vin = jfd(&v, "in", 0.0);
     // the source second the preview shows at t (a looped video starts over at its end), and how much of the
     // source plays from there before a loop or its end
@@ -351,10 +370,15 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
     let (fcx, fcy) = (lx + lw / 2.0, ly + lh / 2.0);
     let to_v = |fx: f64, fy: f64| (((fx - bx - ox) / sx) * q, ((fy - by - oy) / sy) * q);
     let (cx, cy) = to_v(fcx, fcy);
-    if cx < 0.0 || cy < 0.0 || cx >= ww as f64 || cy >= wh as f64 {
+    // over the picture as it is shown (cover and contain show only the layer's box)
+    if cx < 0.0 || cy < 0.0 || cx >= ww as f64 || cy >= wh as f64 || fcx < bx || fcy < by || fcx > bx + bw || fcy > by + bh {
         bail!("the layer's centre is not over the video: put it on what it should follow");
     }
     let half = ((jfd(a, "size", 64.0) / 2.0 / sx) * q).round().max(4.0) as usize;
+    let hc = half.clamp(4, 64).min(ww / 2 - 1).min(wh / 2 - 1).max(2) as f64;
+    if cx < hc || cy < hc || cx > ww as f64 - hc - 1.0 || cy > wh as f64 - hc - 1.0 {
+        bail!("the layer's centre is too near the video's edge for a spot this big: move it in, or make the spot smaller");
+    }
     // read and follow one frame at a time; the decoder stops as soon as the spot is lost
     let mut ch = cmd.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn()?;
     let mut out = ch.stdout.take().ok_or_else(|| anyhow!("ffmpeg gave no frames"))?;
@@ -391,27 +415,47 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
         }
     }
     drop(out);
-    let _ = ch.kill();
-    let _ = ch.wait();
+    if lost {
+        let _ = ch.kill();
+        let _ = ch.wait();
+    } else {
+        // the frames ran out: that must be the decoder's own end, not a failure
+        let ok = ch.wait().map(|s| s.success()).unwrap_or(false);
+        if !ok {
+            bail!("the video could not be read to the end from {vt0:.2} s (ffmpeg failed)");
+        }
+    }
     if n < 2 {
         bail!("could not read the video's frames from {vt0:.2} s");
+    }
+    if path.len() < 2 {
+        bail!("the spot was lost at once: make the spot bigger, or put the layer on something with more detail");
     }
     // back to frame pixels: each frame's move from the first, added to the layer's place
     let (p0x, p0y) = path[0];
     // only the stretch really followed takes new keys; keys after it stay
-    let tracked_end = t + (path.len() - 1) as f64 / fps;
+    // (times in whole milliseconds, as the keys are written)
+    let ms = |x: f64| (x * 1000.0).round() / 1000.0;
+    let at_i = |i: usize| ms(t + i as f64 / fps);
+    let (first_t, tracked_end) = (at_i(0), at_i(path.len() - 1));
     let mut keys: Vec<Value> = ja(it, "keys")
         .iter()
         .filter_map(|k| {
-            let kt = k["t"].as_f64().unwrap_or(0.0);
-            if kt < t - 1e-6 || kt > tracked_end + 1e-6 {
+            let kt = ms(k["t"].as_f64().unwrap_or(0.0));
+            if kt < first_t || kt > tracked_end {
                 return Some(k.clone());
             }
             let mut k = k.clone();
             let o = k.as_object_mut()?;
+            // the place and its bent way go; the other values stay with their curves
             o.remove("x");
             o.remove("y");
-            (o.keys().any(|x| x != "t" && x != "ease" && x != "bez")).then_some(k)
+            o.remove("curve");
+            if let Some(e) = o.get_mut("easeP").and_then(|e| e.as_object_mut()) {
+                e.remove("x");
+                e.remove("y");
+            }
+            (o.keys().any(|x| !["t", "ease", "bez", "easeP"].contains(&x.as_str()))).then_some(k)
         })
         .collect();
     let step = if path.len() > 600 { 2 } else { 1 };
@@ -420,9 +464,11 @@ fn t_track(c: &Ctx, a: &Value) -> Result<Value> {
         if i % step != 0 && i != path.len() - 1 {
             continue;
         }
-        let kt = ((t + i as f64 / fps) * 1000.0).round() / 1000.0;
+        let kt = at_i(i);
         let (dx, dy) = ((px - p0x) / q * sx, (py - p0y) / q * sy);
-        let (x, y) = ((lx + dx).round(), (ly + dy).round());
+        // the centre follows the spot; the corner is placed from the layer's size at that second
+        let (_, _, wi, hi) = state_at(it, kt);
+        let (x, y) = ((fcx + dx - wi / 2.0).round(), (fcy + dy - hi / 2.0).round());
         if let Some(k) = keys.iter_mut().find(|k| (k["t"].as_f64().unwrap_or(-1.0) - kt).abs() < 1e-4) {
             // a key that also holds other values keeps their curve: the straight line is for x / y only
             k["x"] = json!(x);

@@ -748,12 +748,18 @@ void main() {
     let v = String(hex || '').trim();
     const short = /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v);
     if (short) v = '#' + short[1] + short[1] + short[2] + short[2] + short[3] + short[3];
-    let m = /^#?([0-9a-f]{6})$/i.exec(v);
-    if (!m && v) {
-      try { rgbCtx = rgbCtx || document.createElement('canvas').getContext('2d'); rgbCtx.fillStyle = '#00ff00'; rgbCtx.fillStyle = v; m = /^#([0-9a-f]{6})$/i.exec(rgbCtx.fillStyle); } catch (e) { m = null; }
+    const m = /^#?([0-9a-f]{6})$/i.exec(v);
+    if (m) { const n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
+    // any other CSS colour (rgb(), rgba(), hsl(), a name, lab()…): drawn once on a pixel and read back
+    if (v) {
+      try {
+        rgbCtx = rgbCtx || (() => { const c = document.createElement('canvas'); c.width = c.height = 1; return c.getContext('2d', { willReadFrequently: true }); })();
+        rgbCtx.globalCompositeOperation = 'copy'; rgbCtx.fillStyle = '#000'; rgbCtx.fillStyle = v;
+        const ok = CSS && CSS.supports ? CSS.supports('color', v) : true;
+        if (ok) { rgbCtx.fillRect(0, 0, 1, 1); const d = rgbCtx.getImageData(0, 0, 1, 1).data; if (d[3] > 0) return [d[0] / 255, d[1] / 255, d[2] / 255]; }
+      } catch (e) { /* green below */ }
     }
-    const n = m ? parseInt(m[1], 16) : 0x00ff00;
-    return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+    return [0, 1, 0];
   };
   /** The element graded (and keyed): a canvas the size of the source (at most 4096 a side), or null to draw it as it is. */
   function grade(el, iw, ih, gr, key) {

@@ -918,20 +918,32 @@ fn finish_delivery(cfg: &Config, f: &Film, info: &Value, fmt: &Delivery, alpha: 
     let out;
     if fmt.ext.is_empty() {
         out = free_name(&dir, &base, "");
-        std::fs::create_dir_all(&out)?;
-        for c in 0..nchunks {
-            rep.check()?;
-            for e in std::fs::read_dir(cdir.join(cname(c)))?.flatten() {
-                crate::util::rename_retry(&e.path(), &out.join(e.file_name()))?;
+        // put together in a folder of its own and given its name only when whole (a stop leaves nothing half made)
+        let part = dir.join(format!(".{}.part", out.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()));
+        let _ = std::fs::remove_dir_all(&part);
+        std::fs::create_dir_all(&part)?;
+        let made = (|| -> Result<()> {
+            for c in 0..nchunks {
+                rep.check()?;
+                for e in std::fs::read_dir(cdir.join(cname(c)))?.flatten() {
+                    crate::util::rename_retry(&e.path(), &part.join(e.file_name()))?;
+                }
             }
-        }
+            if let Some(au) = &au {
+                rep.p(0.96, "sound");
+                let mut args: Vec<String> = vec!["-i".into(), fwd(au), "-vn".into()];
+                args.extend(fmt.audio.iter().map(|s| s.to_string()));
+                args.push(fwd(&part.join("sound.wav")));
+                proc::ffmpeg(ff, &args, None, 0.0, &rep.sub(0.96, 0.99), "sound")?;
+            }
+            rep.check()?;
+            crate::util::rename_retry(&part, &out)?;
+            Ok(())
+        })();
         let _ = std::fs::remove_dir_all(cdir);
-        if let Some(au) = &au {
-            rep.p(0.96, "sound");
-            let mut args: Vec<String> = vec!["-i".into(), fwd(au), "-vn".into()];
-            args.extend(fmt.audio.iter().map(|s| s.to_string()));
-            args.push(fwd(&out.join("sound.wav")));
-            proc::ffmpeg(ff, &args, None, 0.0, &rep.sub(0.96, 0.99), "sound")?;
+        if let Err(e) = made {
+            let _ = std::fs::remove_dir_all(&part);
+            return Err(e);
         }
     } else {
         let list: String = (0..nchunks).map(|c| format!("file '{}/{}'\n", cdir.file_name().unwrap().to_string_lossy(), cname(c))).collect();
