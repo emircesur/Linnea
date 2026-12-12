@@ -522,8 +522,9 @@
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
-    g.fillStyle = cam.bg || '#000';
-    g.fillRect(0, 0, W, H);
+    // a see-through render keeps what the camera leaves uncovered see-through
+    if (window.LINNEA_ALPHA) g.clearRect(0, 0, W, H);
+    else { g.fillStyle = cam.bg || '#000'; g.fillRect(0, 0, W, H); }
     g.translate(W / 2, H / 2);
     if (st.rot) g.rotate(-st.rot * Math.PI / 180);
     g.scale(z, z);

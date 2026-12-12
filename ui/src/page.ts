@@ -1,6 +1,7 @@
 // The app's side of the link to a film or layer page. Film pages are served from their own origin (see filmUrl), so
 // a film's code cannot reach the app or its tools, and the app cannot reach into the page either: it asks, and the
 // bridge the server puts in every film page (crates/core/src/film_bridge.js) answers. One link per page load.
+import { setFilmFamilies } from "./user-fonts";
 import { filmOrigin, Json } from "./api";
 import type { Box } from "./Elements";
 
@@ -141,6 +142,7 @@ export function shotCanvas(s: Shot | null): HTMLCanvasElement | null {
 
 /** The film's letters in the app's own page (style #ws-fonts-film), so the editor writes and measures text in them. */
 export function installFilmFonts(rules: string[]): Promise<void> {
+  setFilmFamilies(rules);
   let el = document.getElementById("ws-fonts-film");
   if (!el) { el = document.createElement("style"); el.id = "ws-fonts-film"; document.head.appendChild(el); }
   const txt = rules.join(" ");

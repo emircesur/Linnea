@@ -477,7 +477,7 @@ fn t_ask(c: &Ctx, a: &Value) -> Result<Value> {
         }
         user.push_str(&format!("Change the existing puppet `{n}` and save it under the same name. It is now:\n{}\n", serde_json::to_string_pretty(&v)?));
     }
-    user.push_str(&format!("\nThe person uses the app in {}: param labels and your answer in it.\nRequest: {prompt}", if c.cfg.str("ui.lang") == "tr" { "Turkish" } else { "English" }));
+    user.push_str(&format!("\nThe person uses the app in {}: param labels and your answer in it.\nRequest: {prompt}", crate::tools::person_language(&c.cfg)));
     let specs: Vec<crate::llm::ToolSpec> = MAKER_TOOLS.iter().filter_map(|n| crate::tools::all().iter().find(|t| t.name == *n)).map(|t| crate::llm::ToolSpec { name: t.name.into(), description: t.desc.into(), schema: t.schema() }).collect();
     let mut steps = 0;
     let mut tries = 0;

@@ -10,6 +10,7 @@ import { LayerOverlay, ScaledStage, useLayerKeys, useLayers } from "./Layers";
 import { LayersPanel } from "./LayerPanels";
 import { Lane, LANE_H, TItem, TrackLane } from "./Tracks";
 import { useLoad } from "./api";
+import { onPageFont } from "./user-fonts";
 
 type Seg = { a: number; b: number; edit: number; hold: number };
 type Word = { w: string; s: number; e: number };
@@ -126,6 +127,13 @@ export function Editor({ id, act, say, back }: { id: string; act: Activity; say:
     const p = ovlPage.current;
     p?.items(items).then((has) => { if (has) p.render(tNow.current).catch(() => {}); }, () => {});
   });
+  // a font added to this reel's layer page: save the layers, then reload the page so it loads the font
+  const Lref = useRef(L);
+  Lref.current = L;
+  useEffect(() => onPageFont((tg) => {
+    if (tg.project !== id || (tg.reel ?? rid) !== rid) return;
+    setTimeout(() => { Lref.current.flush().catch(() => {}).then(() => setVer((v) => v + 1)); }, 0);
+  }), [id, rid]);
   const total: number = info?.seconds || 0;
   const fps = reel.fps || 30;
   // the same keys over a reel's layers as over a film's: Delete, Ctrl+D, Ctrl+C / V, arrows, S, H…

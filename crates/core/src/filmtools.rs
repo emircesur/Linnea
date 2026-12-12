@@ -15,12 +15,21 @@ fn film_of(c: &Ctx, a: &Value) -> Result<Film> {
 }
 
 /// The film's sound of a kind: its own file for that kind (voice / music), else the whole mix.
+/// A voice clip on the timeline (a voice-over, a narration) is only in the built mix, so the voice is read from
+/// that mix when there is one.
 fn sound_of(c: &Ctx, f: &Film, kind: &str) -> Option<(PathBuf, bool)> {
     let (ls, mix) = crate::studio::layers(c, f);
+    let info = film::info(&c.cfg, f);
+    if kind == "voice" {
+        let tw = crate::studio::tweaks(f);
+        let voiced = ja(&tw["audio"], "clips").iter().any(|x| jsd(x, "kind", "") == "voice" && jb(x, "mute") != Some(true));
+        if let Some(m) = js(&info, "audio").map(PathBuf::from).filter(|p| voiced && p.is_file()) {
+            return Some((m, false));
+        }
+    }
     if let Some(l) = ls.iter().find(|l| jsd(l, "kind", "") == kind) {
         return Some((PathBuf::from(jsd(l, "file", "")), true));
     }
-    let info = film::info(&c.cfg, f);
     let m = mix.or_else(|| js(&info, "audio").map(PathBuf::from)).filter(|p| p.is_file())?;
     Some((m, false))
 }

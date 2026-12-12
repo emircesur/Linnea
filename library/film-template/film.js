@@ -28,6 +28,9 @@
                  back: x => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); } };
   const rand = s => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };   // seeded, 0..1
   const font = (px, weight = 700, family = '"Segoe UI", system-ui, sans-serif') => `${weight} ${Math.round(px)}px ${family}`;
+  // a scene's background: left out when Linnea renders with transparency (window.LINNEA_ALPHA is true), so the
+  // same film comes out as an overlay (ProRes 4444, WebM or a PNG sequence). Draw every full-frame background with it.
+  const bg = color => { if (!window.LINNEA_ALPHA) { g.fillStyle = color; g.fillRect(0, 0, W, H); } };
   function text(str, x, y, { px = 96, weight = 800, color = '#fff', align = 'center', alpha = 1, rise = 0, family } = {}) {
     g.save(); g.globalAlpha = alpha; g.fillStyle = color; g.font = font(px, weight, family); g.textAlign = align; g.textBaseline = 'middle';
     g.fillText(str, x, y + rise); g.restore();
@@ -70,7 +73,7 @@
   // const clip = await loadVideo('footage/talk.mp4');   (inside the loader below)
 
   function hook(t) {
-    g.fillStyle = '#121212'; g.fillRect(0, 0, W, H);
+    bg('#121212');
     const k = ease.out(prog(t, 0.1, 0.9));
     el('hook-rule', t, { label: 'Line', x: W / 2, y: H * 0.36 }, () => rect(W * 0.08, H * 0.36, W * 0.84 * k, 10, 5, '#e9b84a'));
     el('hook-title', t, { label: 'Title', x: W / 2, y: H * 0.44, text: 'Start here', color: '#fff' },
@@ -79,7 +82,7 @@
       p => text(p.text, W / 2, H * 0.52, { px: W * 0.04, weight: 500, color: p.color, alpha: ease.out(prog(t, 0.6, 1.4)) }));
   }
   function point(t, s) {
-    g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, W, H);
+    bg('#f3f1ec');
     for (let i = 0; i < 3; i++) {
       const k = ease.back(prog(t, s.t0 + 0.15 + i * 0.25, s.t0 + 0.65 + i * 0.25));
       const y = H * (0.385 + i * 0.12);
@@ -90,7 +93,7 @@
     }
   }
   function end(t, s) {
-    g.fillStyle = '#121212'; g.fillRect(0, 0, W, H);
+    bg('#121212');
     const k = ease.inOut(prog(t, s.t0, s.t0 + 0.6));
     el('end-title', t, { label: 'End title', x: W / 2, y: H / 2, text: '__TITLE__', color: '#fff' }, p => text(p.text, W / 2, H / 2, { px: W * 0.08, color: p.color, alpha: k }));
   }

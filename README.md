@@ -39,51 +39,46 @@ edited with drag and drop, rendered on your own machine, and long recordings cut
 
 ---
 
-## What's new in 0.5.0
+## What's new in 0.6.0
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### 🎨 109 looks in 15 families
+### 🔤 Your own fonts, by drag and drop
 
-Main visual presets for films and designs: whole visual languages, from marker boards and woodcuts to
-pixel RPGs, low-poly 3D, painters' manners from cave ochre to pointillism, and the grammar of explainers
-and video essays. Claude reads the look, keeps its palette, type, frame rate and signature moves, and
-everything it draws stays editable by hand. [More below](#looks-109-visual-languages).
+Drop a `.ttf`, `.otf`, `.woff` or `.woff2` on the frame: dropped on a text layer it takes that font, dropped
+anywhere else it starts a new title in it. Or pick **Add a font…** in the font list. Fonts are kept in your
+library for every film, travel with the film's folder, and are loaded before the first frame of a render.
 
 </td>
 <td width="50%" valign="top">
 
-### 🔷 Motion Graphics preset
+### 🎞️ Transparent and pro export
 
-Flat shapes and bold type on a strict timing grid: fast entrances that land soft, numbers that count up,
-charts that build bar by bar, every cut hidden behind a shape wipe. A film kit (`mg.js`) for films written
-as code, a reel preset for footage, and the `film_style` MCP tool to bring it into a film in one call.
-[More below](#motion-graphics).
+Next to the MP4 versions, a **delivery file** in HEVC, AV1, ProRes 422 HQ, ProRes 4444, WebM (VP9) or a PNG
+sequence. ProRes 4444, WebM and PNG can keep the background **transparent**, ready to lay over footage in
+another editor. Delivery files go to the film's `exports` folder with the sound beside or inside them.
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### 🖌️ Realistic arts
+### 🎙️ Voice-over from a script
 
-Five new families for art and story: **ancient art** (cave ochre, black-figure vases, mosaics,
-illuminated pages, frescoes), **old masters** (sfumato, chiaroscuro, impressionist dabs, impasto swirls,
-pointillism), **modern art** (art nouveau, cubism, pop dots, 8-bit, Y2K), **animation studio** manners,
-and **video language** for explainers and essays.
+Paste the script, pick a voice (ElevenLabs, OpenAI, or Piper fully offline) and each paragraph is spoken and
+placed on the timeline as its own clip, one after the other, at a time you write (`[12.5]`), at a marker
+(`[Hook]`), or snapped to the beat. Change one line and only that line is spoken again.
 
 </td>
 <td width="50%" valign="top">
 
-### 🔄 Updates that just work
+### 🎭 Masks, chroma key and motion tracking
 
-On Windows the update no longer fights the app: one Linnea runs at a time, the window closes cleanly
-before the installer touches a file, a start during an update waits instead of opening twice, and each
-download gets a name of its own. Your layout and language survive the restart.
-
-<img src="docs/images/09-updates.png" alt="Settings, Updates: Linnea 0.5.0 is the newest version" width="100%">
+Every layer can have a **mask** (rectangle or ellipse, feathered, inverted). Picture and video layers get a
+**chroma key** (green, blue or any colour picked from the frame, with softness and spill). **Follow** tracks
+a point in a video and writes keys so a title or sticker stays on it. And the app now speaks **German** too.
 
 </td>
 </tr>
@@ -238,6 +233,12 @@ from the code, with no render in between, and reloads the preview the moment Cla
   playback, the camera view (`C`) and renders go through it.
 - **On the beat**: Linnea listens to the film's music and finds its tempo and every beat. The beats show on the
   ruler, bars snap to them, and selected layers can be cut on the beat (or every two) from the playhead.
+- **Masks, keys and tracking**: a feathered or inverted rectangle or ellipse mask on any layer, a chroma key
+  on pictures and videos (pick the colour with the dropper), and **Follow**, which tracks a point in a video and
+  keys a layer onto it.
+- **Your own fonts**: drop a font file on the frame or on a text layer; it joins your font library and every render.
+- **Voice-over from a script**: each paragraph spoken by ElevenLabs, OpenAI or Piper and placed on the
+  timeline, after the one before, at a time, at a marker or on the beat.
 - **Captions from the voice**: the film's voice is transcribed on your computer and becomes a `Captions` group,
   one text layer per phrase, popping in word by word (or in a box, or plain). Restyle the group to change them all.
 - **Markers**: `M` drops a marker at the playhead, `Shift+M` jumps to the next. Name them, colour them, drag
@@ -284,6 +285,8 @@ Claude codes a picture the way it codes a film, and you finish it by hand in the
   preview** at half size.
 - NVIDIA, AMD and Intel hardware encoders, or x264 on the CPU.
 - Every version is kept, and you can watch only what changed between two of them.
+- **Delivery files** for other editors and the web: HEVC, AV1, ProRes 422 HQ and 4444, WebM or a PNG
+  sequence, with a transparent background in ProRes 4444, WebM and PNG.
 - **Open it in another editor**: the newest render goes to Final Cut Pro, Premiere Pro or DaVinci Resolve
   as a timeline, with each sound it was mixed from on a track of its own and your markers.
 
@@ -352,7 +355,7 @@ Claude codes a picture the way it codes a film, and you finish it by hand in the
 - Storyboard strip under the preview (`B`), keyboard shortcuts for everything (`?`), and updates from
   GitHub from inside the app (Settings → Updates; on Windows it installs and restarts by itself, one Linnea at a time).
 - Delete (to the Recycle Bin), rename, duplicate, star, search and sort everything.
-- English and Turkish interface (in Turkish the app is called **Linnea Kesit**).
+- English, Turkish, Portuguese and German interface (in Turkish the app is called **Linnea Kesit**).
 
 ---
 

@@ -1016,6 +1016,7 @@ body.ws-compact .rail-nav button, body.ws-compact .rail-foot { width: 40px; min-
 .ws-narrate-op { display: flex; align-items: center; gap: 6px; }
 .ws-narrate-l { display: flex; align-items: center; gap: 8px; }
 .ws-narrate-count { font-size: 40px; font-weight: 700; text-align: center; color: var(--accent); }
+.ws-vo { width: 380px; bottom: 240px; }
 .ws-narrate-med { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
 .ws-narrate-med i { display: block; height: 100%; transition: width .06s linear; }
 .ws-narrate-rec { width: 10px; height: 10px; border-radius: 5px; background: #e0604f; animation: ws-blink 1s infinite; }

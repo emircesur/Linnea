@@ -81,9 +81,15 @@ fn ffmpeg_major(ff: &Path) -> u32 {
 fn sync_fonts(build: &Path) {
     let dst = build.join("fonts");
     let _ = std::fs::create_dir_all(&dst);
-    if let Ok(rd) = std::fs::read_dir(crate::fonts::fonts_dir()) {
+    // the library's fonts and the ones the person added (libass reads .ttf and .otf)
+    // (the person's fonts under a name of their own, so one called like a bundled font does not replace it)
+    for (dir, pre) in [(crate::fonts::fonts_dir(), ""), (crate::userfonts::user_fonts_dir(), "user-")] {
+        let Ok(rd) = std::fs::read_dir(dir) else { continue };
         for e in rd.flatten() {
-            let to = dst.join(e.file_name());
+            if e.path().extension().map(|x| x == "json").unwrap_or(false) {
+                continue;
+            }
+            let to = dst.join(format!("{pre}{}", e.file_name().to_string_lossy()));
             let same = to.metadata().ok().map(|m| m.len()) == e.metadata().ok().map(|m| m.len());
             if !same {
                 let _ = std::fs::copy(e.path(), to);

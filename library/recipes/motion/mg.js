@@ -85,7 +85,7 @@
     const font = (px, weight = 800, fam = FONT) => `${weight} ${Math.round(px)}px ${fam}`;
 
     // ---- a full-frame ground: allowed outside el() (Linnea ignores paint that fills the frame) ----
-    function bg(t, color = C.ground) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = color; g.fillRect(0, 0, W, H); g.restore(); }
+    function bg(t, color = C.ground) { if (window.LINNEA_ALPHA) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = color; g.fillRect(0, 0, W, H); g.restore(); }
 
     // ---- type: words rise out of a mask (default), or rise / scale / type / slide; they leave by `exit` ----
     // def: {label, text (\n for lines), x, y (block centre), t0, t1, size, weight, color, align ('center' | 'left' | 'right'),

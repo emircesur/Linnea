@@ -78,8 +78,9 @@ fn read_config() -> serde_json::Value {
     std::fs::read_to_string(config_path()).ok().and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok()).filter(|v: &serde_json::Value| v.is_object()).unwrap_or_else(|| serde_json::json!({}))
 }
 
-/// Pick the language: `--lang=en|tr|pt` or the settings for a silent run, a question otherwise. Saved as ui.lang.
-/// The installer's own messages are in English or Turkish; Portuguese is for the app.
+/// Pick the language: `--lang=en|tr|pt|de` or the settings for a silent run, a question otherwise. Saved as ui.lang.
+/// The installer's own messages are in English or Turkish; Portuguese and German are for the app
+/// (German is chosen with `--lang=de` or later in Settings: the dialog has room for three buttons).
 fn choose_language() {
     let mut cfg = read_config();
     let saved = cfg["ui"]["lang"].as_str().map(|s| s.to_string());
@@ -106,6 +107,7 @@ fn choose_language() {
     let lang = match lang.as_str() {
         "tr" => "tr",
         "pt" => "pt",
+        "de" => "de",
         _ => "en",
     };
     TURKISH.store(lang == "tr", std::sync::atomic::Ordering::Relaxed);
