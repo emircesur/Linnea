@@ -36,6 +36,7 @@ pub mod styles;
 pub mod studio;
 pub mod timeline;
 pub mod tools;
+pub mod track;
 pub mod update;
 pub mod userfonts;
 pub mod util;

@@ -17,7 +17,10 @@
 // Text: font, size, weight, italic, align, spacing (px), lineHeight, upper, stroke, strokeWidth, typing
 // ('chars' | 'words', revealed over `reveal` s), split {by: char|word|line, anim, dur, stagger, start, order, out}. Image: fit (fill|cover|contain), radius. Puppet: speed,
 // pkeys [{t, p: {param: value}, ease}] animate its numeric params over the film's time. Image and video: grade
-// {exposure, contrast, saturation, temp, tint, hue, lift / gamma / gain {x, y, l}, lut (.cube), lutMix}.
+// {exposure, contrast, saturation, temp, tint, hue, lift / gamma / gain {x, y, l}, lut (.cube), lutMix}, and a
+// chroma key: key {color ('#00ff00'), similarity (0..1), smooth (0..1), spill (0..1), off} takes that colour out.
+// Any layer: mask {shape: rect|ellipse, x, y, w, h (0..1 of the layer's box), radius (px), feather (px), invert, off}
+// shows only the part of the layer inside the shape (or outside it, inverted), with a soft edge when feathered.
 (function () {
   'use strict';
   let items = [];
@@ -336,9 +339,20 @@
     return out;
   }
   window.VH2D_params = paramsAt;
+  // ---- masks: a layer drawn through a shape. A hard edge is a clip; a feathered or inverted one is drawn on a
+  // canvas of its own, then cut with the blurred shape and laid on the frame.
+  const masked = (m) => m && typeof m === 'object' && !m.off && (m.shape === 'rect' || m.shape === 'ellipse');
+  function maskPath(g, m, w, h) {
+    const mx = (m.x ?? 0) * w, my = (m.y ?? 0) * h, mw = Math.max(1, (m.w ?? 1) * w), mh = Math.max(1, (m.h ?? 1) * h);
+    g.beginPath();
+    if (m.shape === 'ellipse') g.ellipse(mx + mw / 2, my + mh / 2, mw / 2, mh / 2, 0, 0, Math.PI * 2);
+    else g.roundRect(mx, my, mw, mh, Math.min(m.radius || 0, mw / 2, mh / 2));
+  }
+  let maskCanvas = null;
   function draw(t) {
     const cv = target(); if (!cv) return;
-    const g = cv.getContext('2d'); if (!g) return;
+    const main = cv.getContext('2d'); if (!main) return;
+    let g = main;
     inGroup++; quietText++;
     try {
     const seen = new Set();
@@ -357,6 +371,16 @@
       if (a <= 0) continue;
       const { x, y, w, h } = st;
       const life = clamp((t - it.t0) / Math.max(0.01, (it.reveal ?? 0.8)), 0, 1);  // 0..1 for draw-on kinds
+      const mk = masked(it.mask) ? it.mask : null;
+      const soft = mk && (mk.invert || (mk.feather || 0) > 0);
+      if (soft) {
+        if (!maskCanvas) maskCanvas = document.createElement('canvas');
+        if (maskCanvas.width !== cv.width || maskCanvas.height !== cv.height) { maskCanvas.width = cv.width; maskCanvas.height = cv.height; }
+        g = maskCanvas.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
+        g.clearRect(0, 0, cv.width, cv.height);
+      }
+      let maskAt = null;
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = a;
@@ -377,6 +401,8 @@
       if (it.fx || it.fy) g.scale(it.fx ? -1 : 1, it.fy ? -1 : 1);
       g.translate(-w / 2, -h / 2);
       if (anim === 'wipe' && k < 1) { g.beginPath(); if (out) g.rect(w * (1 - e), -h, w * e + 1, h * 3); else g.rect(0, -h, w * e, h * 3); g.clip(); }
+      if (mk && !soft) { maskPath(g, mk, w, h); g.clip(); }
+      if (soft) maskAt = g.getTransform();
       const bg = it.bg || (it.kind === 'rect' ? (it.color || '#e9b84a') : it.kind === 'ellipse' ? (it.color || '#e9b84a') : null);
       const shape = (w2, h2) => { g.beginPath(); if (it.kind === 'ellipse') g.ellipse(w2 / 2, h2 / 2, w2 / 2, h2 / 2, 0, 0, Math.PI * 2); else g.roundRect(0, 0, w2, h2, Math.min(it.radius || 0, w2 / 2, h2 / 2)); };
       if (bg && it.kind !== 'lower' && it.kind !== 'progress') { g.fillStyle = paint(g, it, bg, w, h); shape(w, h); g.fill(); g.shadowColor = 'transparent'; }
@@ -467,10 +493,29 @@
         }
       }
       g.restore();
+      if (soft) {
+        // cut the layer's own canvas with the shape (blurred by the feather), then lay it on the frame
+        g.save();
+        g.setTransform(maskAt);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = mk.invert ? 'destination-out' : 'destination-in';
+        const sc = Math.hypot(maskAt.a, maskAt.b) || 1;
+        if ((mk.feather || 0) > 0) g.filter = `blur(${(mk.feather * sc / 2).toFixed(2)}px)`;
+        g.fillStyle = '#000';
+        maskPath(g, mk, w, h);
+        g.fill();
+        g.restore();
+        g = main;
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        if (it.blend && it.blend !== 'normal') g.globalCompositeOperation = it.blend;
+        g.drawImage(maskCanvas, 0, 0);
+        g.restore();
+      }
     }
     // videos not on screen now stop playing
     for (const v of Object.values(VIDS)) if (!seen.has(v) && !v.paused) v.pause();
-    camera(g, cv, t);
+    camera(main, cv, t);
     } finally { inGroup--; quietText--; }
   }
   // ---- the camera: a layer {kind: 'camera', x, y, w, h, rot, scale (keyed like any layer), shake (px), shakeSpeed
@@ -603,12 +648,22 @@ void main() { uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p,
 precision highp float; precision highp sampler3D;
 in vec2 uv; out vec4 o;
 uniform sampler2D img; uniform sampler3D lut;
-uniform float exposure, contrast, saturation, hue, lutMix, lutSize;
-uniform vec3 wb, lift, gamma, gain, lutLo, lutHi;
+uniform float exposure, contrast, saturation, hue, lutMix, lutSize, keyOn, keySim, keySmooth, keySpill;
+uniform vec3 wb, lift, gamma, gain, lutLo, lutHi, keyColor;
 const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+vec2 chroma(vec3 c) { return vec2(dot(c, vec3(-0.1146, -0.3854, 0.5)), dot(c, vec3(0.5, -0.4542, -0.0458))); }
 void main() {
   vec4 s = texture(img, uv);
   vec3 c = s.a > 0.0 ? s.rgb : vec3(0.0);
+  if (keyOn > 0.5) {
+    // the key: how far this colour is from the key colour in the colour plane (brightness left out)
+    float d = distance(chroma(c), chroma(keyColor));
+    float lo = keySim * 0.5, a = smoothstep(lo, lo + max(keySmooth * 0.5, 0.001), d);
+    s.a *= a;
+    // spill: the key colour's tint left on the edges goes grey
+    float sp = clamp(1.0 - d / max(lo * 2.0 + 0.05, 0.05), 0.0, 1.0) * keySpill;
+    c = mix(c, vec3(dot(c, Y)), sp);
+  }
   // white balance and exposure on light, not on code values
   vec3 lin = pow(max(c, 0.0), vec3(2.2)) * wb * exp2(exposure);
   c = pow(max(lin, 0.0), vec3(1.0 / 2.2));
@@ -653,7 +708,7 @@ void main() {
       gl.uniform1i(gl.getUniformLocation(prog, 'img'), 0);
       gl.uniform1i(gl.getUniformLocation(prog, 'lut'), 1);
       const U = {};
-      for (const n of ['exposure', 'contrast', 'saturation', 'hue', 'lutMix', 'lutSize', 'wb', 'lift', 'gamma', 'gain', 'lutLo', 'lutHi']) U[n] = gl.getUniformLocation(prog, n);
+      for (const n of ['exposure', 'contrast', 'saturation', 'hue', 'lutMix', 'lutSize', 'wb', 'lift', 'gamma', 'gain', 'lutLo', 'lutHi', 'keyOn', 'keySim', 'keySmooth', 'keySpill', 'keyColor']) U[n] = gl.getUniformLocation(prog, n);
       GL = { c, gl, U, none };
     } catch (e) { console.error('colour grade: ' + (e.message || e)); GL = false; }
     return GL;
@@ -684,9 +739,13 @@ void main() {
     const gn = wheelRgb(gr.gain, [0.5, 0.25]).map(v => 1 + v);
     return { exposure: +gr.exposure || 0, contrast: +gr.contrast || 0, saturation: +gr.saturation || 0, hue: +gr.hue || 0, wb, lift, gamma: ga, gain: gn };
   }
-  /** The element graded: a canvas the size of the source (at most 4096 a side), or null to draw it as it is. */
-  function grade(el, iw, ih, gr) {
-    if (!graded(gr)) return null;
+  const chromaKeyed = (k) => !!(k && typeof k === 'object' && !k.off && k.color);
+  window.VH2D_keyed = chromaKeyed;
+  const rgbOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); const n = m ? parseInt(m[1], 16) : 0x00ff00; return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  /** The element graded (and keyed): a canvas the size of the source (at most 4096 a side), or null to draw it as it is. */
+  function grade(el, iw, ih, gr, key) {
+    gr = gr || {};
+    if (!graded(gr) && !chromaKeyed(key)) return null;
     const G = glGrader();
     const L = gr.lut && (gr.lutMix ?? 1) > 0 ? lutOf(gr.lut) : null;
     if (!G) return null;
@@ -701,6 +760,12 @@ void main() {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
     } catch (e) { return null; /* a cross-origin file */ }
     const n = gradeNums(gr);
+    const kOn = chromaKeyed(key);
+    gl.uniform1f(U.keyOn, kOn ? 1 : 0);
+    gl.uniform3fv(U.keyColor, rgbOf(kOn ? key.color : '#00ff00'));
+    gl.uniform1f(U.keySim, kOn ? clamp(key.similarity ?? 0.4, 0, 1) : 0);
+    gl.uniform1f(U.keySmooth, kOn ? clamp(key.smooth ?? 0.08, 0, 1) : 0);
+    gl.uniform1f(U.keySpill, kOn ? clamp(key.spill ?? 0.5, 0, 1) : 0);
     gl.uniform1f(U.exposure, n.exposure); gl.uniform1f(U.contrast, n.contrast); gl.uniform1f(U.saturation, n.saturation); gl.uniform1f(U.hue, n.hue);
     gl.uniform3fv(U.wb, n.wb); gl.uniform3fv(U.lift, n.lift); gl.uniform3fv(U.gamma, n.gamma); gl.uniform3fv(U.gain, n.gain);
     gl.activeTexture(gl.TEXTURE1);
@@ -731,8 +796,8 @@ void main() {
   // a picture or a video frame in the box: stretched, cover (crop) or contain, with round corners
   function media(g, it, el, iw, ih, w, h) {
     g.save();
-    if (graded(it.grade)) {
-      const c = grade(el, iw, ih, it.grade);
+    if (graded(it.grade) || chromaKeyed(it.key)) {
+      const c = grade(el, iw, ih, it.grade, it.key);
       if (c) el = c;
       else { const f = gradeFilter(it.grade); if (f) g.filter = (g.filter && g.filter !== 'none' ? g.filter + ' ' : '') + f; }
     }

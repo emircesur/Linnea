@@ -22,6 +22,7 @@ import { PuppetFields, PuppetInfo } from "./Puppets";
 import { COLORS, hexOf, STYLE_NUM, styled } from "./Motion";
 import { CurveEditor, CurveIcon, curveName } from "./Curve";
 import { GradeSection } from "./Grade";
+import { FollowSection, KeySection, MaskSection } from "./mask-key";
 
 // ---------- small fields ----------
 export function NumField({ label, value, onChange, onLive, step = 1, min, max, title, keyState, onKey, wide, onPrev, onNext }: {
@@ -307,6 +308,9 @@ export function LayerInspector({ L, id, t, W, H, dur, seek, pathFor, setPathFor,
         </Section>
       )}
       {(it.kind === "video" || it.kind === "image") && <GradeSection L={L} it={it} />}
+      {(it.kind === "video" || it.kind === "image") && <KeySection L={L} it={it} say={say} />}
+      {it.kind !== "camera" && it.kind !== "group" && <MaskSection L={L} it={it} />}
+      <FollowSection L={L} it={it} film={L.target?.film} t={t} say={say} />
       {it.kind === "camera" && (
         <Section name="camera" title={tx("Camera")}>
           <span className="muted" style={{ fontSize: 12, lineHeight: "18px" }}>{tx("The box is what the film shows: drag, resize and turn it to frame the shot, and key it (the diamonds under Place and size) to pan, zoom and turn over time. It moves everything, the film's own drawing too. While you edit on the frame the camera steps aside; playback, the camera view (C) and renders go through it.")}</span>
