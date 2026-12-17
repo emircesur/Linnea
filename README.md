@@ -28,7 +28,7 @@ or a local model in LM Studio. The examples here use Claude Code; [connect yours
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/lvcyffer)
 
 **[Download](https://github.com/emircesur/Linnea/releases/latest)** ·
-**[What's new](#whats-new-in-070)** ·
+**[What's new](https://github.com/emircesur/Linnea/releases)** ·
 **[Modes](docs/modes.md)** ·
 **[Looks](#looks-109-visual-languages)** ·
 **[Features](#what-it-does)** ·
@@ -44,95 +44,9 @@ or a local model in LM Studio. The examples here use Claude Code; [connect yours
 
 ---
 
-## What's new in 0.7.0
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### ⚡ Modes: from Super fast to Linnea max
-
-Five presets decide how much Linnea checks, how big the frames it shows are and how much it says to an AI agent
-and to the in-app assistant: **Super fast**, **Fast**, **Linnea** (the default, exactly as before), **Linnea xhigh**
-and **Linnea max**. On a sample film session Super fast costs an agent about **half the tokens** and Fast about
-**two thirds**; xhigh and max check up to 24 seconds of the film and let the assistant think harder.
-[The full comparison →](docs/modes.md)
-
-</td>
-<td width="50%" valign="top">
-
-### 🎛️ Every setting, explained
-
-Each preset is a starting point: the check (on or off, how many seconds, how many probes), frame size and count,
-how much answers say, reply length, the tools an agent sees, and the in-app assistant's effort, steps and memory can
-all be changed on their own. A **?** beside each one says what it gains and what it gives up.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🤖 Agents switch when you ask
-
-An agent over MCP starts in the mode you saved. Ask it to "switch to super fast" or "turn the check off" and it
-changes the mode for its own connection with the `mode` tool; what you saved stays as it is.
-
-</td>
-<td width="50%" valign="top">
-
-### 🗂️ A clearer Settings screen
-
-Settings are now in tabs: General, Modes, AI and agents, Tools, Folders and Security. The AI tab shows how to
-connect any MCP client, not only Claude Code.
-
-</td>
-</tr>
-</table>
-
-## What's new in 0.6.0
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🔤 Your own fonts, by drag and drop
-
-Drop a `.ttf`, `.otf`, `.woff` or `.woff2` on the frame: dropped on a text layer it takes that font, dropped
-anywhere else it starts a new title in it. Or pick **Add a font…** in the font list. Fonts are kept in your
-library for every film, travel with the film's folder, and are loaded before the first frame of a render.
-
-</td>
-<td width="50%" valign="top">
-
-### 🎞️ Transparent and pro export
-
-Next to the MP4 versions, a **delivery file** in HEVC, AV1, ProRes 422 HQ, ProRes 4444, WebM (VP9) or a PNG
-sequence. ProRes 4444, WebM and PNG can keep the background **transparent**, ready to lay over footage in
-another editor. Delivery files go to the film's `exports` folder with the sound beside or inside them.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🎙️ Voice-over from a script
-
-Paste the script, pick a voice (ElevenLabs, OpenAI, or Piper fully offline) and each paragraph is spoken and
-placed on the timeline as its own clip, one after the other, at a time you write (`[12.5]`), at a marker
-(`[Hook]`), or snapped to the beat. Change one line and only that line is spoken again.
-
-</td>
-<td width="50%" valign="top">
-
-### 🎭 Masks, chroma key and motion tracking
-
-Every layer can have a **mask** (rectangle or ellipse, feathered, inverted). Picture and video layers get a
-**chroma key** (green, blue or any colour picked from the frame, with softness and spill). **Follow** tracks
-a point in a video and writes keys so a title or sticker stays on it. And the app now speaks **German** too.
-
-</td>
-</tr>
-</table>
+<p align="center">
+<img src="docs/images/10-edit-demo.gif" alt="Editing a film by hand in Linnea: the flower is dragged to the left, the title is moved beside it, made bigger from its corner and turned pink in the Properties panel" width="100%">
+</p>
 
 ---
 
