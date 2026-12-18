@@ -280,7 +280,7 @@ impl Page {
 
     /// Draw second `t` and return the frame as JPEG (quality 1..100) or PNG (quality 0).
     pub fn frame(&mut self, t: f64, quality: u32, scale: f64) -> Result<Vec<u8>> {
-        self.eval(&format!("(async () => {{ const r = window.renderOut({t:.6}); if (r && r.then) await r; return 1; }})()"))?;
+        self.eval(&format!("(async () => {{ const r = window.renderOut({t}); if (r && r.then) await r; return 1; }})()"))?;
         let mut p = json!({"clip": {"x": 0, "y": 0, "width": self.width, "height": self.height, "scale": scale}, "optimizeForSpeed": true, "captureBeyondViewport": false});
         if quality > 0 {
             p["format"] = json!("jpeg");

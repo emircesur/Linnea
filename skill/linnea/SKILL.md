@@ -1,6 +1,6 @@
 ---
 name: linnea
-description: "Make videos written as code (motion graphics, explainers, reels, any frame you can draw), make pictures written as code the same way (social media posts, carousels, thumbnails, covers, banners, posters in the sizes of Instagram, TikTok, YouTube, X, Facebook, LinkedIn, Pinterest and more), and edit footage into vertical reels with Linnea, a local Rust editor, through its MCP tools (or `linnea <tool> key=value` in a terminal). Use when the user hands over a talking-head recording, a long video or a link and says \"edit this\", \"make a reel\", \"cut clips from this\", \"add captions\", \"remove the pauses\", \"pick the best takes\", names a style (clean, editorial, meme, cinematic, launch, kinetic, pop, or a recipe such as Clean OS, RESULT, Caption News, Swiss Grid) or a look for a film or picture drawn as code (hand-drawn, chalkboard, woodcut, pixel art, low-poly, clay, blueprint, newsreel, an art period or painter's manner such as cave painting, mosaic, baroque, impressionist, pop art, an animation-studio manner, or an explainer / video-essay grammar…), or left review notes in the Linnea window; or asks for a post, a carousel, a cover, a thumbnail or a banner \"in Linnea\"."
+description: "Make videos written as code (motion graphics, explainers, reels, any frame you can draw), in JavaScript or in C++ (use it whenever a video would be made in C++: no own renderer, frame loop or ffmpeg pipe), make pictures written as code the same way (social media posts, carousels, thumbnails, covers, banners, posters in the sizes of Instagram, TikTok, YouTube, X, Facebook, LinkedIn, Pinterest and more), and edit footage into vertical reels with Linnea, a local Rust editor, through its MCP tools (or `linnea <tool> key=value` in a terminal). Use when the user hands over a talking-head recording, a long video or a link and says \"edit this\", \"make a reel\", \"cut clips from this\", \"add captions\", \"remove the pauses\", \"pick the best takes\", names a style (clean, editorial, meme, cinematic, launch, kinetic, pop, or a recipe such as Clean OS, RESULT, Caption News, Swiss Grid) or a look for a film or picture drawn as code (hand-drawn, chalkboard, woodcut, pixel art, low-poly, clay, blueprint, newsreel, an art period or painter's manner such as cave painting, mosaic, baroque, impressionist, pop art, an animation-studio manner, or an explainer / video-essay grammar…), or left review notes in the Linnea window; or asks for a post, a carousel, a cover, a thumbnail or a banner \"in Linnea\"."
 ---
 
 # Linnea
@@ -147,6 +147,81 @@ fix film.js -> hub_frame the same t -> hub_note_update id=... status=fixed reply
 - Thumbnail Studio: `hub_thumbs`, `hub_thumb_new` (from a template), `hub_thumb_brief` (layers in words,
   positions, a prompt draft, layout.png), make the images, `hub_thumb_variant` each one, read
   `hub_thumb` notes for changes. Never put the title text in the image; the user adds it in Linnea.
+
+## Films written in C++ (hub_new_film code=cpp)
+
+About to make a video in C++? Do not write the renderer: no `main()`, no frame loop, no PPM or raw frames
+piped to ffmpeg, no OpenCV / Cairo / SFML window. Make a Linnea C++ film. It is the same film contract with C++
+in place of JavaScript, so everything above (elements, hand edits, notes, sound clips, languages, renders)
+works the same, and a small change is a `hub_edit` call instead of another rewrite.
+
+```
+hub_new_film title=... code=cpp dur=20       film.cpp + linnea.hpp (Linnea's one-header kit) + index.html
+  edit film.cpp (Write/Edit)                 renderOut(g, t) draws second t; setup(film) sets the scenes
+hub_live film=<id>      compiles (C++20) and runs it over every frame, then checks and shows it;
+                        compiler errors come back under checks.cpp (hub_cpp_build builds on its own)
+hub_frame / hub_elements / hub_edit / hub_notes ...    exactly as for a JavaScript film
+```
+
+```cpp
+#include "linnea.hpp"
+using namespace linnea;   // W, H, FPS, DUR; clamp, lerp, prog, ease::out / inOut / back, rand(seed)
+
+void setup(Film& film) {
+  film.scenes({{"Hook", 0, 3}, {"End", 3, DUR}});
+  film.font("Inter", "fonts/Inter-ExtraBold.ttf", "800");      // a font file in the film folder (optional)
+}
+void renderOut(Canvas& g, double t) {
+  g.bg("#121212");                                              // the only drawing allowed outside el()
+  const double k = ease::out(prog(t, 0.2, 0.9));
+  g.el("title", {.label = "Title", .x = W / 2, .y = H * 0.4, .t0 = 0, .t1 = 3, .text = "Hello", .color = "#fff"},
+       [&](const Def& p) { g.text(p.text, p.x, p.y, {.px = 120, .color = p.color, .alpha = k}); });
+  g.el("badge", {.label = "Badge", .x = W / 2, .y = H * 0.6}, [&] {
+    g.fillLinear(0, 0, W, 0, {{0, "#e9b84a"}, {1, "#ef8a58"}});
+    g.beginPath(); g.roundRect(W / 2 - 200, H * 0.6 - 60, 400, 120, 30); g.fill();
+  });
+}
+LINNEA_FILM(setup, renderOut)
+```
+
+- `g` has the HTML canvas calls by the same names: `save`, `restore`, `translate`, `rotate` (radians), `scale`,
+  `fillStyle`, `strokeStyle`, `lineWidth`, `globalAlpha`, `font`, `textAlign`, `beginPath`, `moveTo`, `lineTo`,
+  `bezierCurveTo`, `arc`, `ellipse`, `roundRect`, `fill`, `stroke`, `clip`, `fillRect`, `fillText`,
+  `drawImage("pictures/x.png", ...)`, `drawVideo("footage/x.mp4", at, x, y, w, h, {.fit = "cover", .loop})`
+  (footage: `at` is the file's second, worked out from t such as `t - 2.0`; renders seek every frame exactly, the
+  sound is not used), `fillLinear` / `fillRadial` for gradients, `shadowColor`, `filter`…; and the
+  template's helpers `g.bg`, `g.text`, `g.rect`, `g.circle`, `g.line`, `g.puppet(id, {.use = ...})`.
+- `Def` fields go in this order (C++20 designated initializers): `label, x, y, t0, t1, text, color`. Draw with
+  `p.text` and `p.color`, so the person's re-typing and recolouring show. Without t0 / t1 an element is on screen
+  in the seconds it is drawn.
+- The same two rules: every visible thing in its own `g.el()` with an English id (raw drawing outside shows up
+  under `checks.not_editable`), and the picture a pure function of `t` (no clocks, no state between frames,
+  `rand(seed)`).
+- Text: `g.text()` takes `\n` for more lines (`lineHeight`). `textWidth(s, px, weight, family)` and
+  `g.measureText(s)` use the advance widths of a family loaded with `film.font()` (Linnea reads them out of the
+  font file; an estimate: kerning, ligatures and shaping are not applied, and a character the font lacks counts as
+  its average width, so leave a little room; a `"fonts/X.ttf"` named in the code that is one of Linnea's own fonts is copied in by itself). Only
+  .ttf / .otf files in the film folder and `fonts/` are read; any other family (a .woff2 too) gets an estimate.
+  The person's re-typing in Linnea (and a language's texts) replaces the words drawn (inside a longer
+  text the code made from them too, such as `"Score: " + p.text`), not what the code drew
+  around them: a box sized with `textWidth(p.text)` keeps the size of the code's own text. `globalAlpha` inside an element is kept as a share of the element's own, so the
+  opacity the person gives it in Linnea still applies; `g.text` / `g.rect` / `g.circle`'s `alpha` multiplies.
+- Linnea builds the film whenever its code changes (film.cpp, any .cpp / .hpp in the folder and anywhere in
+  `src/`, `include/`, or its fonts), and when its size, frame rate, length or compiler changes; the preview reloads
+  by itself, and a failed build shows the last good frames with the error on top. Hidden folders, links to
+  folders, and folders more than 8 down in `src/` / `include/` are not watched (the build's `unwatched` names
+  them): a header there is still read when included, but only `hub_cpp_build force=true` rebuilds after editing
+  it, and a .cpp file there is not compiled at all. Keep the film's code out of them.
+  Compiler: g++, clang++, MSVC `cl` or `zig c++` (`cpp_compiler` says which one, or how to get one; on Windows
+  Visual Studio, MSYS2, WinLibs and LLVM are found where their installers put them, and Settings > Tools >
+  C++ compiler, or `setup_tools what=["cpp"]`, downloads zig).
+- A C++ film runs as a program, so Linnea builds only those made on this computer. A film folder that came
+  from elsewhere needs `hub_cpp_build allow=true`, which asks the person in a dialog: call it only when they
+  want it. The approval is for that folder: editing its files keeps it, but a copy of it put in its place
+  (a restore from a backup, say) asks again. On Windows the folder is known by when it was made, so a copy
+  that keeps its folder's creation time (robocopy /DCOPY:T) is taken for the same folder.
+- Looks (`look=`) and style kits are JavaScript: for a C++ film read `look name=…` and follow its palette,
+  type and motion by hand.
 
 ## Looks: the main presets for films and designs
 

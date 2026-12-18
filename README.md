@@ -9,6 +9,9 @@
 A local video suite for Windows, macOS and Linux: films and social media pictures written as code by Claude,
 edited with drag and drop, rendered on your own machine, and long recordings cut into vertical clips.
 
+**New in 0.8: films written in C++ as well as JavaScript, side by side.** Both are edited by hand the same way,
+over MCP too. [C++ films →](#films-in-c)
+
 **Works with any AI that speaks MCP**, not only Claude: Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf,
 or a local model in LM Studio. The examples here use Claude Code; [connect yours](#connect-your-ai).
 
@@ -22,6 +25,8 @@ or a local model in LM Studio. The examples here use Claude Code; [connect yours
 ![Linux](https://img.shields.io/badge/Linux-x86--64-FCC624?style=flat-square&logo=linux&logoColor=black)
 ![Rust](https://img.shields.io/badge/Rust-engine-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![React](https://img.shields.io/badge/React-TypeScript-3178C6?style=flat-square&logo=react&logoColor=white)
+[![JavaScript films](https://img.shields.io/badge/JavaScript-films-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](#films-written-as-code-edited-like-a-design-tool)
+[![C++ films](https://img.shields.io/badge/C%2B%2B-films-00599C?style=flat-square&logo=cplusplus&logoColor=white)](#films-in-c)
 ![MCP](https://img.shields.io/badge/MCP-server-6c6fd2?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-ready-d97757?style=flat-square&logo=anthropic&logoColor=white)
 ![Any MCP client](https://img.shields.io/badge/any%20MCP%20client-works-555?style=flat-square)
@@ -31,6 +36,7 @@ or a local model in LM Studio. The examples here use Claude Code; [connect yours
 **[What's new](https://github.com/emircesur/Linnea/releases)** ·
 **[Modes](docs/modes.md)** ·
 **[Looks](#looks-109-visual-languages)** ·
+**[C++ films](#films-in-c)** ·
 **[Features](#what-it-does)** ·
 **[Install](#install)** ·
 **[Build](#build-from-source)** ·
@@ -149,6 +155,51 @@ behind a shape (bar, iris, slanted slab, blinds or a match cut). Music-led, with
 - **For agents:** `recipe name=motion` hands over the house look (palette, type, curves, timing grid,
   transitions, sound map) and a planning procedure, so each film gets a new hook, hero shape and ending
   inside one consistent style. See [`library/recipes/motion`](library/recipes/motion/README.md).
+
+---
+
+## Films in C++
+
+An agent that is about to make a video in C++ (its own renderer, a frame loop, raw frames piped to ffmpeg)
+can make it in Linnea instead, and the person edits it by hand like any other film. `hub_new_film code=cpp`
+makes `film.cpp` with Linnea's one-header kit, `linnea.hpp`: `renderOut(g, t)` draws second `t` with the
+same calls as an HTML canvas (`g.fillRect`, `g.arc`, `g.fillText`, `g.drawImage`, gradients, and footage with
+`g.drawVideo`), and every
+title, card and shape goes through `g.el(id, {.label, .x, .y, .t0, .t1, .text, .color}, draw)`.
+
+```cpp
+#include "linnea.hpp"
+using namespace linnea;
+
+void renderOut(Canvas& g, double t) {
+  g.bg("#121212");
+  g.el("title", {.label = "Title", .x = W / 2, .y = H / 2, .text = "Hello from C++", .color = "#fff"}, [&](const Def& p) {
+    g.text(p.text, p.x, p.y, {.px = 110, .color = p.color, .alpha = ease::out(prog(t, 0, 0.8))});
+  });
+}
+LINNEA_FILM(nullptr, renderOut)
+```
+
+- **No renderer to write.** No `main()`, frame loop, encoder or ffmpeg call: Linnea compiles the film (C++20
+  with g++, clang++, MSVC or zig, whichever is on the computer; on Windows it also finds Visual Studio, MSYS2,
+  WinLibs and LLVM, and Settings > Tools downloads zig in one click), runs it over every frame, plays it live and
+  renders it. Every save rebuilds it and the preview reloads; compiler errors come back to the agent in
+  `hub_live` (`checks.cpp`) and show on top of the preview.
+- **Edited by hand like a JavaScript film.** Every `g.el()` is a layer: drag, resize, turn, fade, retime,
+  re-type and recolour it, leave notes on frames, add sound clips, languages and layers. Agents get the same
+  hands over MCP (`hub_elements`, `hub_edit`), so a small change costs a tool call, not another rewrite of the code.
+- **Footage, type, puppets and languages.** `g.drawVideo("footage/talk.mp4", t - 2.0, x, y, w, h, {.fit = "cover"})`
+  puts any second of a video in a box (cover, contain or fill, looped if you like); the preview plays it along and a
+  render seeks every frame to exactly its picture. `textWidth()` and `g.measureText()` read the real advance widths
+  out of the film's .ttf / .otf files, and `g.text()` takes `\n` for more lines. Library puppets go in with
+  `g.puppet(id, {.use = "stickman", .states = {{"wave", 2}}})`, the same ones a JavaScript film uses (one saved in a
+  JavaScript film included). Translations and re-typing reach every element's text, also inside a longer line the
+  code made from it (`"Score: " + p.text`).
+- **Renders you can trust.** A render keeps the scene of the build it checked, so saving film.cpp while it renders
+  changes no frame. A film of 1080x1920, 60 s and 160 moving elements builds in under 5 s and renders in about
+  a minute and a half on four cores.
+- **Only your own C++ runs.** A C++ film is a program, so Linnea builds the ones made on this computer; a film
+  folder that came from elsewhere is built only after you say yes (`hub_cpp_build allow=true`).
 
 ---
 

@@ -116,7 +116,7 @@ impl Config {
 /// mode (mode: it sets how many steps and how much thinking the in-app assistant spends). Only the person changes them:
 /// in the app's Settings screen (it sends the server's per-launch key) or at a terminal. An agent, the assistant or a
 /// film page that asks gets a refusal; an agent over MCP changes the mode for its own connection with `mode`.
-pub const LOCKED: &[&str] = &["tools", "keys", "llm.base_url", "llm.api_key", "images.local_url", "eye_contact", "render.agent", "publish.agent", "workspace", "films", "instagram", "mode"];
+pub const LOCKED: &[&str] = &["tools", "keys", "llm.base_url", "llm.api_key", "images.local_url", "eye_contact", "render.agent", "publish.agent", "workspace", "films", "instagram", "mode", "cpp"];
 
 /// `a.b: v` keys of a settings change written as nested objects (`{a: {b: v}}`), the way the settings are read.
 pub fn expand_dotted(v: &Value) -> Value {

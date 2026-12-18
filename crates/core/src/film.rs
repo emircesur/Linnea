@@ -202,6 +202,7 @@ pub fn info(cfg: &Config, f: &Film) -> Value {
         "width": w, "height": h, "fps": fps, "dur": dur, "frames": (dur * fps).round(), "chunk_frames": ch, "chunks": ((dur * fps) / ch).ceil(),
         "audio": audio.map(|a| fwd(&a)), "words": words.map(|w| fwd(&w)), "status": m["status"], "scenes": read_json_or(&vh(f, "scenes.json"), json!([])),
         "kind": js(&m, "kind").unwrap_or("film"), "size": m["size"], "post": m["post"],
+        "code": if crate::cppfilm::is_cpp(f) { "cpp" } else { "js" }, "cpp_build": if crate::cppfilm::is_cpp(f) { crate::cppfilm::last_build(f) } else { Value::Null },
         "has_page": f.dir.join(&page).is_file(), "dur_known": jf(live, "dur").is_some() || m["render"]["env"]["DUR"].is_string() || m["render"]["env"]["DUR"].is_number(),
     })
 }
@@ -275,6 +276,16 @@ pub fn close_pages() {
 /// Where the renderer and the checks open the film: the film pages' own listener of this process (never the
 /// interface's port, where the page's code could reach the tools), else the file itself.
 pub fn page_url(cfg: &Config, f: &Film, info: &Value) -> String {
+    // a film written in C++ is built first when its code changed (the page shows a failed build itself)
+    if crate::cppfilm::is_cpp(f) {
+        let _ = crate::cppfilm::ensure(cfg, f, false);
+    }
+    page_url_as_is(cfg, f, info)
+}
+
+/// The page's address without building a C++ film first: for the callers that built it themselves (a render, with
+/// its own cancelling, and frames) and must not start another build that nobody looks at.
+pub fn page_url_as_is(cfg: &Config, f: &Film, info: &Value) -> String {
     let port = crate::server::film_port();
     if port > 0 {
         format!("http://127.0.0.1:{port}{}", jsd(info, "url", ""))
@@ -289,11 +300,29 @@ pub fn page_url(cfg: &Config, f: &Film, info: &Value) -> String {
 const SNAP_RECYCLE: usize = 240;
 
 pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<PathBuf>> {
+    frames_with(cfg, f, times, scale, &Rep::none()).map(|(v, _)| v)
+}
+
+/// frames, with the caller's cancel: a C++ film's build before them stops when the call is cancelled. With a C++
+/// film, also the build result the frames were taken after (not ok: they are its last good frames).
+pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep) -> Result<(Vec<PathBuf>, Option<Value>)> {
+    let mut built = None;
+    // a film written in C++: built first, so a page kept open from before the change is not used again (the new
+    // scene moves rev); with no scene at all there is nothing to take a frame of
+    if crate::cppfilm::is_cpp(f) {
+        let b = crate::cppfilm::ensure_for(cfg, f, rep)?;
+        if jb(&b, "ok") != Some(true) && !f.dir.join("scene.json").is_file() {
+            bail!("film.cpp has not built yet, so there is no frame to show: {}", jsd(&b, "error", "the build failed"));
+        }
+        built = Some(b);
+    }
     let info = info(cfg, f);
     let (w, h) = (jfd(&info, "width", 1920.0) as u32, jfd(&info, "height", 1080.0) as u32);
-    let key = format!("{}@{}x{}#{}", f.id, w, h, rev(f));
+    // a C++ film's open page is kept only for the build it loaded (its id), whatever the files' times say
+    let build_id = built.as_ref().and_then(|b| js(b, "id")).unwrap_or("").to_string();
+    let key = format!("{}@{}x{}#{}#{build_id}", f.id, w, h, rev(f));
     let open = || -> Result<Page> {
-        let mut p = Page::open(cfg, &page_url(cfg, f, &info), w, h, false)?;
+        let mut p = Page::open(cfg, &page_url_as_is(cfg, f, &info), w, h, false)?;
         p.wait_ready(Duration::from_secs(45))?;
         Ok(p)
     };
@@ -338,7 +367,7 @@ pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<P
         std::fs::write(&p, img)?;
         out.push(p);
     }
-    Ok(out)
+    Ok((out, built))
 }
 
 /// A contact sheet of frames, each `tile` px wide (480 in Linnea's mode).
@@ -629,6 +658,17 @@ fn free_name(dir: &Path, base: &str, ext: &str) -> PathBuf {
 /// format: h264 (the versions) or a delivery format (hevc, av1, prores, prores4444, webm, png), whole film only.
 pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
+    // a film written in C++ renders what its code draws now, never an older build, and the whole render draws that
+    // one build (its scene kept apart until the render ends)
+    let mut pinned = None;
+    if crate::cppfilm::is_cpp(f) {
+        // the scene of the very build checked here, taken under the film's build lock
+        let (b, pin) = crate::cppfilm::ensure_pinned(cfg, f, rep)?;
+        if jb(&b, "ok") != Some(true) {
+            bail!("film.cpp does not build, so there is nothing new to render: {}", jsd(&b, "error", "the build failed"));
+        }
+        pinned = pin;
+    }
     let info = info(cfg, f);
     if !jb(&info, "has_page").unwrap_or(false) {
         bail!("the film has no page ({}) to render", jsd(&info, "page", ""));
@@ -735,7 +775,10 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let queue = Arc::new(Mutex::new(todo.iter().copied().collect::<std::collections::VecDeque<usize>>()));
     let done = Arc::new(AtomicUsize::new(0));
     let fail: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    let url = crate::langs::url_for(&page_url(cfg, f, &info), &lang);
+    let mut url = crate::langs::url_for(&page_url_as_is(cfg, f, &info), &lang);
+    if let Some(p) = &pinned {
+        url = p.url(&url);
+    }
     let scale = jf(a, "scale").unwrap_or(if preview { 0.5 } else { 1.0 }).clamp(0.25, 1.0);
     let enc = jsd(a, "encoder", "auto").to_string();
     let quality = if alpha || fmt.lossless_in { 0 } else if preview { 80 } else { jfd(a, "quality", 94.0) as u32 };
@@ -1017,6 +1060,15 @@ pub fn new_film(cfg: &Config, a: &Value) -> Result<Value> {
     }
     // even sizes: H.264 with yuv420p cannot encode an odd width or height
     let (w, h) = ((w as u32) & !1, (h as u32) & !1);
+    let code = jsd(a, "code", "js").trim().to_lowercase();
+    let cpp = match code.as_str() {
+        "js" | "javascript" | "" => false,
+        "cpp" | "c++" | "cxx" => true,
+        other => bail!("code is js (film.js, the default) or cpp (film.cpp with linnea.hpp), not {other}"),
+    };
+    if cpp {
+        return new_cpp_film(cfg, &title, &dir, w, h, fps, dur);
+    }
     copy_dir(&library_dir().join("film-template"), &dir)?;
     // the title lands in an HTML <title>, a // comment and a '...' string: each wants its own escaping
     let one_line: String = title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -1034,6 +1086,27 @@ pub fn new_film(cfg: &Config, a: &Value) -> Result<Value> {
     let films = scan(cfg);
     let f = films.into_iter().find(|f| f.dir == dir).ok_or_else(|| anyhow!("the new film was not found after creating it"))?;
     Ok(json!({"film": f.id, "dir": fwd(&f.dir), "files": ["index.html", "film.js"], "next": "edit film.js (window.renderOut(t) draws second t): replace the starter's three placeholder scenes with the film's own and delete every placeholder element you do not use (hub_live lists leftovers under checks.leftovers); draw every visible thing inside its own el() with an English id and label (anything outside el() is missing from the app's Layers panel), then hub_live to check it (it lists drawings outside el() under checks.not_editable) and show it to the user"}))
+}
+
+/// A new film written in C++: film.cpp and the kit, its project, and a first build (which also says whether this
+/// computer has a compiler).
+fn new_cpp_film(cfg: &Config, title: &str, dir: &Path, w: u32, h: u32, fps: f64, dur: f64) -> Result<Value> {
+    crate::cppfilm::write_template(dir, title, w, h, fps, dur)?;
+    // made here: its program may be built and run (a film folder copied in from elsewhere is asked about first)
+    crate::cppfilm::trust(dir)?;
+    write_json(&dir.join("tweaks.json"), &json!({}))?;
+    let pj = json!({"title": title, "status": "in-progress", "code": "cpp", "live": {"page": "index.html", "fps": fps, "dur": dur, "width": w, "height": h}, "render": {"env": {"DUR": format!("{dur}")}}});
+    write_json(&dir.join(".videohub").join("project.json"), &pj)?;
+    let f = scan(cfg).into_iter().find(|f| f.dir == dir).ok_or_else(|| anyhow!("the new film was not found after creating it"))?;
+    // the film exists from here on: a build that cannot even keep its result is reported in it, not as a failure
+    // to make the film (a retry would make a second one)
+    let build = crate::cppfilm::ensure(cfg, &f, true).unwrap_or_else(|e| json!({"ok": false, "error": e.to_string()}));
+    let next = if jb(&build, "no_compiler") == Some(true) {
+        format!("this computer has no C++ compiler yet: {} Then call hub_cpp_build.", jsd(&build, "error", ""))
+    } else {
+        "edit film.cpp (renderOut(g, t) draws second t with canvas calls: g.fillRect, g.arc, g.fillText, g.drawImage, g.fillLinear...; see the head of linnea.hpp): replace the starter's three placeholder scenes with the film's own and delete every placeholder element you do not use; draw every visible thing inside its own g.el(id, {.label, .x, .y, .t0, .t1, .text, .color}, draw) with an English id and label, reading p.text and p.color. Do not write main(), a frame loop, an encoder or ffmpeg calls: Linnea compiles film.cpp, runs it over every frame and renders. Then hub_live (it builds, checks the page and shows it to the user); compiler errors come back under checks.cpp".to_string()
+    };
+    Ok(json!({"film": f.id, "dir": fwd(&f.dir), "code": "cpp", "files": ["film.cpp", "linnea.hpp", "index.html"], "build": build, "next": next}))
 }
 
 // ---------- tools ----------
@@ -1079,6 +1152,10 @@ fn t_films(c: &Ctx, _a: &Value) -> Result<Value> {
 }
 
 fn t_new(c: &Ctx, a: &Value) -> Result<Value> {
+    let cpp = matches!(jsd(a, "code", "js").trim().to_lowercase().as_str(), "cpp" | "c++" | "cxx");
+    if cpp && js(a, "look").map(|s| !s.is_empty()).unwrap_or(false) {
+        anyhow::bail!("a look's drawing kit (lookkit.js) is JavaScript: a film written in C++ cannot load it. Make the film without look=, read `look name=…` and follow its palette, type and motion in film.cpp, or make it in JavaScript");
+    }
     if let Some(look) = js(a, "look").filter(|s| !s.is_empty()) {
         if crate::looks::load(look).is_none() {
             anyhow::bail!("no look '{look}'. `looks` lists them.");
@@ -1116,6 +1193,19 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
     }
     let (w, h) = (jfd(&i, "width", 1920.0) as u32, jfd(&i, "height", 1080.0) as u32);
     let mut checks = json!({});
+    // a film written in C++ is built first: with compiler errors there is nothing new to check or show
+    if crate::cppfilm::is_cpp(&f) {
+        let b = crate::cppfilm::ensure(&c.cfg, &f, false)?;
+        let ok = jb(&b, "ok") == Some(true);
+        checks["cpp"] = b;
+        if !ok {
+            write_json(&c.cfg.state().join("focus.json"), &json!({"kind": "film", "project": f.id, "t": a["t"], "ts": now_ms(), "by": c.origin}))?;
+            let next = if jb(&checks["cpp"], "untrusted") == Some(true) {
+                "this C++ film was not made on this computer, so it is not built. Only if the person wants it: they press \"Build and run it\" on the film's page in Linnea, or run `linnea hub_cpp_build film=<id> allow=true` in a terminal; an agent connected over MCP may call hub_cpp_build allow=true (Linnea asks them in a dialog). Then hub_live again"
+            } else if jb(&checks["cpp"], "no_compiler") == Some(true) { "install a C++ compiler (checks.cpp.error says how), then call hub_live again" } else { "film.cpp did not build or stopped while drawing: fix it where checks.cpp.error points, then call hub_live again (the preview shows the last good frames with the error on top)" };
+            return Ok(json!({"film": f.id, "info": i, "checks": checks, "next": [next]}));
+        }
+    }
     // the mode sets how much of the film is checked; with the check off the page is not opened at all
     let mode = crate::modes::profile(&c.cfg);
     let opened = if mode.checks_on() { Page::open(&c.cfg, &page_url(&c.cfg, &f, &i), w, h, false) } else { Err(anyhow!("off")) };
@@ -1159,7 +1249,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
                     if !ja(&audit, "template").is_empty() || !ja(&audit, "empty").is_empty() {
                         checks["leftovers"] = json!({
                             "template": audit["template"], "empty": audit["empty"],
-                            "fix": "Delete these from film.js (design.js in a design): `template` are the starter's placeholders (Start here, One idea, per scene, on the word, Your headline here…), `empty` are el() calls that draw nothing at any checked second. Remove the el() call and whatever only it used (its scene, helper or asset), so the Layers panel lists only what the film shows.",
+                            "fix": "Delete these from film.js (film.cpp in a C++ film, design.js in a design): `template` are the starter's placeholders (Start here, One idea, per scene, on the word, Your headline here…), `empty` are el() calls that draw nothing at any checked second. Remove the el() call and whatever only it used (its scene, helper or asset), so the Layers panel lists only what the film shows.",
                         });
                     }
                     let loose: Vec<Value> = ja(&audit, "frames").iter().filter(|f| !ja(f, "loose").is_empty()).cloned().collect();
@@ -1212,7 +1302,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
         next.push(format!("NOT DONE YET: {} HTML / SVG element(s) sit over the canvas (checks.not_editable_html). The person cannot move or edit them in Linnea. Draw them on the canvas inside el(), remove the HTML, then call hub_live again", dom.len()));
     } else if checks["leftovers"].is_object() {
         let n = ja(&checks["leftovers"], "template").len() + ja(&checks["leftovers"], "empty").len();
-        next.push(format!("NOT DONE YET: {n} element(s) are left over (checks.leftovers): placeholders from the starter or el() calls that draw nothing. Delete them from film.js (design.js in a design), then call hub_live again"));
+        next.push(format!("NOT DONE YET: {n} element(s) are left over (checks.leftovers): placeholders from the starter or el() calls that draw nothing. Delete them from film.js (film.cpp in a C++ film, design.js in a design), then call hub_live again"));
         if not_editable > 0 {
             next.push(format!("also: at {not_editable} of the checked seconds something is drawn outside every element (checks.not_editable); move each into its own el()"));
         }
@@ -1260,8 +1350,16 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
         };
     }
     times.truncate(FRAMES_MAX);
-    let files = frames(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()))?;
+    let (files, built) = frames_with(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()), &c.rep)?;
     let mut out = json!({"frames": times.iter().zip(&files).map(|(t, p)| json!({"t": t, "file": fwd(p)})).collect::<Vec<_>>(), "note": "open the files with Read to look at them"});
+    // a C++ film whose last build failed shows its last good frames: say so, so they are not taken for the new code
+    // (the result of the build the frames were taken after, not the status file read again)
+    if let Some(b) = built {
+        if jb(&b, "ok") != Some(true) {
+            out["cpp_build"] = b;
+            out["note"] = json!("film.cpp did not build (cpp_build.error): these are the LAST GOOD frames with the error on top, not the new code. Fix film.cpp, then look again");
+        }
+    }
     if files.len() > 1 && files.len() <= SHEET_MAX {
         let s = vh(&f, &format!("snaps/sheet-{}.jpg", now_ms()));
         if sheet(&c.cfg, &files, &s, mode.sheet_tile()).is_ok() {
@@ -1458,17 +1556,45 @@ fn film_path(f: &Film, rel: &str, write: bool) -> Result<PathBuf> {
         bail!("`path` stays inside the film folder: {rel} does not");
     }
     let p = f.dir.join(rel);
+    // and stays there on disk too: no folder or file on the way is a link out of the film (into another film's
+    // code, say). Where it really is inside the film decides what may be written, so a link inside the film to
+    // the film itself (or to .videohub) is no way around the files below.
+    let mut parts: Vec<String> = parts.iter().map(|s| s.to_string()).collect();
+    if let Ok(root) = f.dir.canonicalize() {
+        let mut have = p.as_path();
+        while std::fs::symlink_metadata(have).is_err() {
+            match have.parent() {
+                Some(up) => have = up,
+                None => break,
+            }
+        }
+        let real = have.canonicalize().ok().filter(|c| c.starts_with(&root));
+        let Some(real) = real else {
+            bail!("`path` stays inside the film folder: {rel} leads out of it through a link");
+        };
+        let mut r: Vec<String> = real.strip_prefix(&root).unwrap_or(Path::new("")).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect();
+        if let Ok(rest) = p.strip_prefix(have) {
+            r.extend(rest.components().map(|c| c.as_os_str().to_string_lossy().to_string()));
+        }
+        if !r.is_empty() {
+            parts = r;
+        }
+    }
     let e = ext(&p);
-    if !(CODE.contains(&e.as_str()) || e == "md") {
+    if !(CODE.contains(&e.as_str()) || e == "md" || crate::cppfilm::SOURCES.contains(&e.as_str())) {
         bail!("only text files can be read or written here ({}); {rel} is not one", CODE.join(", "));
     }
     if write {
-        let name = parts[parts.len() - 1];
-        if parts.len() > 1 && skipped(parts[0]) && parts[0] != "puppets" {
+        let name = parts[parts.len() - 1].as_str();
+        if parts.len() > 1 && skipped(&parts[0]) && parts[0] != "puppets" {
             bail!("{} holds Linnea's own data (notes, versions, renders); it is not written by hand", parts[0]);
         }
-        match name {
+        // compared in lower case: on Windows and macOS SCENE.json is scene.json
+        let lower = name.to_lowercase();
+        match lower.as_str() {
             "linnea2d.js" | "kesit2d.js" => bail!("linnea2d.js is Linnea's engine and is replaced on every update; put the change in film.js"),
+            "linnea.hpp" | "linnea-cpp.js" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{lower} is Linnea's C++ kit and is replaced on every build; put the change in film.cpp"),
+            "scene.json" | "cpp-build.json" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{lower} is what Linnea made from film.cpp; change film.cpp and it is made again"),
             "tweaks.json" => bail!("tweaks.json holds the user's own edits and layers; change them with hub_2d"),
             "links.json" if parts.len() > 1 => bail!("puppets/links.json is kept by puppet_link and puppet_sync"),
             _ => {}
@@ -1517,7 +1643,7 @@ pub fn files(f: &Film) -> Vec<Value> {
                 if depth > 0 && (!skipped(&name) || name == "puppets") {
                     walk(root, &p, depth - 1, out);
                 }
-            } else if CODE.contains(&ext(&p).as_str()) || ext(&p) == "md" || ["png", "jpg", "jpeg", "webp", "wav", "mp3", "mp4", "woff2", "ttf"].contains(&ext(&p).as_str()) {
+            } else if CODE.contains(&ext(&p).as_str()) || ext(&p) == "md" || crate::cppfilm::SOURCES.contains(&ext(&p).as_str()) || ["png", "jpg", "jpeg", "webp", "wav", "mp3", "mp4", "woff2", "ttf"].contains(&ext(&p).as_str()) {
                 out.push(json!({"path": p.strip_prefix(root).map(fwd).unwrap_or_default(), "bytes": e.metadata().map(|m| m.len()).unwrap_or(0)}));
             }
         }
@@ -1718,9 +1844,9 @@ const F: (&str, &str, &str) = ("film!", "string", "Film id, title or folder (see
 pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_workspace", desc: "Where this PC keeps its video work: the workspace, the films folder (make every new film there, one folder per film) and the outputs folder (finished renders; never write there).", params: &[], long: false, app_only: false, run: t_workspace },
     Tool { name: "hub_films", desc: "List the films: title, size, length, open notes, versions.", params: &[], long: false, app_only: false, run: t_films },
-    Tool { name: "hub_new_film", desc: "Start a new film written as code from the template: index.html with a fixed-size canvas and film.js where window.renderOut(t) draws second t. Default 1080x1920, 30 fps, 10 s.", params: &[("title!", "string", "Film title"), ("width", "number", "Width px"), ("height", "number", "Height px"), ("fps", "number", "Frames per second"), ("dur", "number", "Length in seconds"), ("look", "string", "A look id from `looks`: brings its drawing kit and fonts in (look_apply)")], long: false, app_only: false, run: t_new },
+    Tool { name: "hub_new_film", desc: "Start a new film written as code, in JavaScript (film.js, the default) or in C++ (code=cpp), and use it instead of writing your own video renderer: whenever a video would be made in C++ (a frame loop, raw frames piped to ffmpeg, OpenCV, Cairo, SFML…), make it here with code=cpp. JavaScript: index.html with a fixed-size canvas and film.js where window.renderOut(t) draws second t. C++: film.cpp with Linnea's one-header kit linnea.hpp, where renderOut(g, t) draws second t with the canvas calls (g.fillRect, g.arc, g.fillText, g.drawImage, g.drawVideo for footage, gradients) and every element goes through g.el(id, {.label, .x, .y, .t0, .t1, .text, .color}, draw); Linnea compiles it (C++20, g++ / clang++ / MSVC / zig), runs it over every frame, plays it live, lets the person edit every element by hand and renders it, so there is no main(), frame loop, encoder or ffmpeg call to write. Default 1080x1920, 30 fps, 10 s.", params: &[("title!", "string", "Film title"), ("code", "string", "js (film.js, default) | cpp (film.cpp with linnea.hpp)"), ("width", "number", "Width px"), ("height", "number", "Height px"), ("fps", "number", "Frames per second"), ("dur", "number", "Length in seconds"), ("look", "string", "A look id from `looks`: brings its drawing kit and fonts in (look_apply)")], long: false, app_only: false, run: t_new },
     Tool { name: "hub_project", desc: "A film's contract as Linnea reads it (page, size, fps, length, sound, words, scenes, chunks), its versions and note counts. `set` merges into .videohub/project.json (title, status, live {page, fps, dur, width, height, audio}, render {env {DUR}, mux, workers}, transcript {file, offset}).", params: &[F, ("set", "object", "Keys to merge")], long: false, app_only: false, run: t_project },
-    Tool { name: "hub_live", desc: "Open the film in Linnea's live preview WITHOUT RENDERING: it plays from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. First it loads the page headless and reports problems: READY never set, renderOut missing or throwing, console errors, the canvas size. Call it as soon as a new film (or a big change) plays, then stop and wait for the user's notes. It also lists anything drawn outside el() / KE (checks.not_editable): such drawings are not in the Layers panel, so fix them before stopping.", params: &[F, ("t", "number", "Second to show")], long: false, app_only: false, run: t_live },
+    Tool { name: "hub_live", desc: "Open the film in Linnea's live preview WITHOUT RENDERING: it plays from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. First it loads the page headless and reports problems: READY never set, renderOut missing or throwing, console errors, the canvas size. A film written in C++ is compiled and run first; compiler errors come back under checks.cpp. Call it as soon as a new film (or a big change) plays, then stop and wait for the user's notes. It also lists anything drawn outside el() / KE (checks.not_editable): such drawings are not in the Layers panel, so fix them before stopping.", params: &[F, ("t", "number", "Second to show")], long: false, app_only: false, run: t_live },
     Tool { name: "hub_anim", desc: "The film's last recorded version (or a stretch of it) as an animated GIF, WebP or PNG (APNG), or a sequence of PNG pictures, into the film's exports/ folder. For posts and WhatsApp. Needs one recorded version.", params: &[F, ("format", "string", "gif (default) | webp | apng | png-seq"), ("from", "number", "Start second, default 0"), ("to", "number", "End second, default the end"), ("fps", "number", "Pictures per second, default 12 (GIF) or 15"), ("width", "number", "Width in pixels, default 480"), ("quality", "number", "WebP quality 1..100, default 75")], long: true, app_only: false, run: t_anim },
     Tool { name: "hub_frame", desc: "Exact frames of the film as JPEGs, drawn by its own renderOut: `t` one second, `times` a list, or `from`/`to`/`step` a range (with a contact sheet). Use it to look at your work before handing it over, and after every fix.", params: &[F, ("t", "number", "Second"), ("times", "array", "Seconds"), ("from", "number", "Range start"), ("to", "number", "Range end"), ("step", "number", "Seconds between frames"), ("scale", "number", "0.25..1, default 1")], long: false, app_only: false, run: t_frame },
     Tool { name: "hub_notes", desc: "The notes the user left on frames in Linnea: time, frame, range, the chunks it touches, text, narration at that moment, and the pictures (images.crop = the drawing close up, images.annotated = the frame with the drawing, images.frame = the frame). Open the pictures with Read. Default: open notes (they are marked as with Claude).", params: &[F, ("status", "string", "open | fixed | done | all")], long: false, app_only: false, run: t_notes },
@@ -1735,3 +1861,38 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_lipsync", desc: "Make audio/mouth.json from the film's voice (its voice stem, else audio/mix.wav): every puppet with a `mouth` param then opens its mouth with the sound, and KE.mouth(t) gives the same 0..1 in code. Run again after the sound changes.", params: &[F], long: false, app_only: false, run: t_lipsync },
     Tool { name: "hub_cleanup", desc: "List the files of this film that can safely go (old chunks, previews, captured frames). A list only: the user decides.", params: &[F], long: false, app_only: false, run: t_cleanup },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_film_file_path_does_not_lead_out_through_a_link() {
+        let base = std::env::temp_dir().join(format!("linnea-film-path-{}", fastrand::u64(..)));
+        let (dir, other) = (base.join("mine"), base.join("other"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(other.join("src")).unwrap();
+        std::fs::write(other.join("src/a.cpp"), "// theirs\n").unwrap();
+        std::os::unix::fs::symlink(other.join("src"), dir.join("src")).unwrap();
+        std::os::unix::fs::symlink(other.join("src/a.cpp"), dir.join("b.cpp")).unwrap();
+        let f = Film { id: "mine".into(), dir: dir.clone() };
+        assert!(film_path(&f, "src/a.cpp", true).is_err(), "a folder link out of the film");
+        assert!(film_path(&f, "src/new.cpp", true).is_err(), "a new file through a folder link");
+        assert!(film_path(&f, "b.cpp", false).is_err(), "a file link out of the film");
+        assert!(film_path(&f, "film.cpp", true).is_ok());
+        assert!(film_path(&f, "include/new.hpp", true).is_ok(), "a folder not made yet");
+        // a link inside the film to the film itself is no way around Linnea's own files
+        std::fs::write(dir.join("film.cpp"), "").unwrap();
+        std::fs::write(dir.join("linnea-cpp.js"), "").unwrap();
+        std::fs::create_dir_all(dir.join(".videohub")).unwrap();
+        std::os::unix::fs::symlink(&dir, dir.join("me")).unwrap();
+        std::os::unix::fs::symlink(dir.join(".videohub"), dir.join("v")).unwrap();
+        assert!(film_path(&f, "me/scene.json", true).is_err(), "scene.json through an alias of the film");
+        assert!(film_path(&f, "me/linnea.hpp", true).is_err(), "the kit through an alias of the film");
+        assert!(film_path(&f, "v/notes.md", true).is_err(), ".videohub through an alias");
+        assert!(film_path(&f, "scene.json", true).is_err());
+        assert!(film_path(&f, "me/film.cpp", true).is_ok(), "film.cpp itself may be written");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

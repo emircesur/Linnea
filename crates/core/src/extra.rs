@@ -132,7 +132,22 @@ fn setup_tools(c: &Ctx, a: &Value) -> Result<Value> {
                 download(&format!("{base}.onnx"), &models.join("piper").join(format!("{name}.onnx")), &rep, &format!("voice {name}"))?;
                 download(&format!("{base}.onnx.json"), &models.join("piper").join(format!("{name}.onnx.json")), &rep.sub(0.99, 1.0), "voice config")?;
             }
-            other => bail!("unknown tool '{other}': ffmpeg, yt-dlp, whisper, model[:name], face, matte[:rvm|rvm-hq|birefnet-lite|birefnet-portrait], piper, voice:<lang>"),
+            "cpp" | "zig" => {
+                // a whole C++ compiler in one folder, for films written in C++ (cppfilm.rs finds it here)
+                let (url, ext) = crate::cppfilm::zig_download().ok_or_else(|| anyhow!("no zig download for this system: install a C++ compiler with the system's package manager"))?;
+                let z = tools.join(format!("zig.{ext}"));
+                download(url, &z, &rep, "zig (C++ compiler)")?;
+                if ext == "zip" && cfg!(windows) {
+                    unzip(&z, &tools)?;
+                } else {
+                    let o = proc::run(proc::cmd(Path::new("tar")).arg("-xf").arg(&z).arg("-C").arg(&tools))?;
+                    if !o.ok {
+                        bail!("unpacking {}: {}", z.display(), proc::err_tail(&o.stderr, 3));
+                    }
+                    let _ = std::fs::remove_file(&z);
+                }
+            }
+            other => bail!("unknown tool '{other}': ffmpeg, yt-dlp, whisper, model[:name], face, matte[:rvm|rvm-hq|birefnet-lite|birefnet-portrait], piper, voice:<lang>, cpp"),
         }
         done.push(w.clone());
     }
@@ -342,7 +357,7 @@ fn trash(c: &Ctx, a: &Value) -> Result<Value> {
 pub const TOOLS: &[Tool] = &[
     Tool { name: "trash", desc: "Move a file or folder inside the workspace to the Recycle Bin (never deletes outright).", params: &[("path!", "string", "Path")], long: false, app_only: true, run: trash },
     Tool { name: "matte", desc: "Cut the person out of a stretch of video (a project source or any `file`): a gray matte video (white = person). Local, on the GPU. model: rvm (default, fast and steady), rvm-hq, birefnet-lite, birefnet-portrait (ghost-editor's).", params: &[("project", "string", "Project"), ("file", "string", "Any video instead"), ("from", "number", "Start s"), ("to", "number", "End s"), ("model", "string", "rvm | rvm-hq | birefnet-lite | birefnet-portrait"), ("out", "string", "Output .mkv")], long: true, app_only: false, run: matte_tool },
-    Tool { name: "setup_tools", desc: "Download the media tools into Linnea's own folder: ffmpeg, yt-dlp, whisper (whisper.cpp, the CUDA build when an NVIDIA card is present), model (ggml large-v3-turbo; model:small for a smaller one), face (the face model). With no `what` it fetches whatever is missing.", params: &[("what", "array", "ffmpeg | yt-dlp | whisper | model[:name] | face | matte[:id] | piper | voice:<lang>")], long: true, app_only: false, run: setup_tools },
+    Tool { name: "setup_tools", desc: "Download the media tools into Linnea's own folder: ffmpeg, yt-dlp, whisper (whisper.cpp, the CUDA build when an NVIDIA card is present), model (ggml large-v3-turbo; model:small for a smaller one), face (the face model). With no `what` it fetches whatever is missing.", params: &[("what", "array", "ffmpeg | yt-dlp | whisper | model[:name] | face | matte[:id] | piper | voice:<lang> | cpp (zig, a C++ compiler for C++ films; never fetched without asking)")], long: true, app_only: false, run: setup_tools },
     Tool { name: "export_subs", desc: "Write the reel's captions as an SRT or VTT file (edit times) into renders/, for platforms that take a caption file.", params: &[("project!", "string", "Project"), ("reel", "string", "Reel id"), ("format", "string", "srt | vtt"), ("group", "number", "Words per caption")], long: false, app_only: false, run: export_subs },
     Tool { name: "render_batch", desc: "Render several reels (default: every clip reel) in one or more shapes (9:16, 1:1, 4:5, 16:9; default the reel's own). Each render is checked. Only when the user asked for renders.", params: &[("project!", "string", "Project"), ("reels", "array", "Reel ids"), ("formats", "array", "9:16 | 1:1 | 4:5 | 16:9"), ("mode", "string", "final | preview")], long: true, app_only: false, run: batch },
     Tool { name: "reel_undo", desc: "Undo the last change to a reel (every save keeps the previous version); redo=true steps forward again.", params: &[("project!", "string", "Project"), ("reel", "string", "Reel id"), ("redo", "boolean", "Redo instead")], long: false, app_only: false, run: undo },
