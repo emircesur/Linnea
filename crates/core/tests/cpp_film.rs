@@ -66,6 +66,12 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     std::fs::write(f.dir.join("include/parts/colours.hpp"), "#pragma once\n// changed\n").unwrap();
     assert!(cppfilm::stale(&cfg, &f));
     assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+    // a hidden folder in include/ is not watched, and the build says so
+    std::fs::create_dir_all(f.dir.join("include/.gen")).unwrap();
+    std::fs::write(f.dir.join("include/.gen/table.hpp"), "#pragma once\n").unwrap();
+    let said = cppfilm::ensure(&cfg, &f, true).unwrap();
+    assert!(said["unwatched"].as_str().is_some_and(|s| s.contains("include/.gen")), "{said:#}");
+    std::fs::remove_dir_all(f.dir.join("include/.gen")).unwrap();
 
     // a new size: the program is run at it and the page's canvas follows
     let pj = f.dir.join(".videohub").join("project.json");
@@ -113,6 +119,18 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     assert_eq!(yes["ok"], json!(true), "{yes:#}");
     assert!(copy.join("scene.json").is_file());
 
+    // a copy of the allowed folder, its mark included, with other code, put in the allowed one's place: another
+    // folder, so it waits for the person's yes too
+    let twin = f.dir.with_file_name("copied-in-twin");
+    copy_tree(&copy, &twin);
+    std::fs::write(twin.join("film.cpp"), "// other code\n").unwrap();
+    assert!(cppfilm::trusted(&copy));
+    std::fs::remove_dir_all(&copy).unwrap();
+    std::fs::rename(&twin, &copy).unwrap();
+    assert!(copy.join(".videohub/cpp/trust-mark").is_file());
+    assert!(!cppfilm::trusted(&copy), "a copy carrying the mark is not the folder that was allowed");
+    assert_eq!(cppfilm::ensure(&cfg, &g, false).unwrap()["untrusted"], json!(true));
+
     // the folder taken away and another one put in its place: the approval was for the one before
     std::fs::remove_dir_all(&copy).unwrap();
     std::fs::create_dir_all(&copy).unwrap();
@@ -148,7 +166,11 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     // (the film says when it is drawing, so it is the program that is stopped, not the compiler)
     let started = f.dir.join("drawing.txt");
     let _ = std::fs::remove_file(&started);
-    let stuck = src.replace("g.bg(\"#121212\");", "g.bg(\"#121212\"); if (std::FILE* s = std::fopen(\"drawing.txt\", \"w\")) std::fclose(s); for (volatile long i = 0;; i = i + 1) {}");
+    // on Unix it also starts a helper program of its own first, which is stopped with it
+    let helper = f.dir.join("helper.pid");
+    let _ = std::fs::remove_file(&helper);
+    let start_helper = if cfg!(unix) { "std::system(\"sleep 600 & echo $! > helper.pid\"); " } else { "" };
+    let stuck = src.replace("g.bg(\"#121212\");", &format!("g.bg(\"#121212\"); {start_helper}if (std::FILE* s = std::fopen(\"drawing.txt\", \"w\")) std::fclose(s); for (volatile long i = 0;; i = i + 1) {{}}"));
     std::fs::write(f.dir.join("film.cpp"), stuck).unwrap();
     let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let rep = linnea_core::proc::Rep::new(std::sync::Arc::new(|_, _| {}), cancel.clone());
@@ -167,9 +189,36 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     assert!(r.is_err(), "{r:?}");
     assert!(t.elapsed() < std::time::Duration::from_secs(150), "stopped in {:?}", t.elapsed());
     assert!(cppfilm::stale(&cfg, &f), "a stopped build is not kept as the film's result");
+    // the helper it started is gone too (or only waits to be reaped)
+    #[cfg(unix)]
+    {
+        let pid = std::fs::read_to_string(&helper).expect("the film's helper did not start").trim().to_string();
+        let alive = || {
+            let o = std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid]).output().unwrap();
+            let st = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            !st.is_empty() && !st.starts_with('Z')
+        };
+        let t = std::time::Instant::now();
+        while alive() && t.elapsed() < std::time::Duration::from_secs(5) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(!alive(), "the helper {pid} the film started still runs");
+    }
     // the film's build lock is free again
     let lock = std::fs::OpenOptions::new().write(true).open(f.dir.join(".videohub/cpp/build.lock")).unwrap();
     lock.try_lock().expect("the build lock is still held");
 
     let _ = std::fs::remove_dir_all(&home);
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let t = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_tree(&e.path(), &t);
+        } else {
+            std::fs::copy(e.path(), &t).unwrap();
+        }
+    }
 }

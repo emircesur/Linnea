@@ -74,6 +74,37 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// Folders under src/ and include/ whose files are not watched for changes: hidden ones (a dot first), links to
+/// folders, and ones more than 8 folders down. Code there still builds; an edit to it alone does not start a
+/// rebuild (hub_cpp_build force=true does). Said in the build's result, so it is no surprise.
+fn unwatched(dir: &Path) -> Vec<String> {
+    fn go(root: &Path, d: &Path, depth: usize, out: &mut Vec<String>) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        let mut es: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+        es.sort();
+        for p in es {
+            let Ok(m) = std::fs::symlink_metadata(&p) else { continue };
+            let link_dir = m.file_type().is_symlink() && p.is_dir();
+            if !m.is_dir() && !link_dir {
+                continue;
+            }
+            let hidden = p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
+            if link_dir || hidden || depth == 0 {
+                if out.len() < 20 {
+                    out.push(fwd(p.strip_prefix(root).unwrap_or(&p)));
+                }
+            } else {
+                go(root, &p, depth - 1, out);
+            }
+        }
+    }
+    let mut out = vec![];
+    for top in ["src", "include"] {
+        go(dir, &dir.join(top), 8, &mut out);
+    }
+    out
+}
+
 /// The film's font files (fonts/ and the folder itself): their widths go to the program (text measuring).
 fn font_files(dir: &Path) -> Vec<PathBuf> {
     let is_font = |p: &Path| ["ttf", "otf"].contains(&ext(p).as_str());
@@ -345,11 +376,37 @@ fn mark(dir: &Path) -> Option<String> {
     (m.len() >= 32).then_some(m)
 }
 
+/// Which folder this is, beyond its path: on Unix its device and inode, and wherever the system keeps it, when the
+/// folder was made. A copy of an allowed film (mark and all) put in its place is another folder, so it is not
+/// allowed with it. Editing the allowed folder's files keeps it the same folder: that is what approval is for.
+fn ident(dir: &Path) -> Option<String> {
+    let m = std::fs::metadata(dir).ok()?;
+    #[cfg(unix)]
+    let mut id = {
+        use std::os::unix::fs::MetadataExt;
+        format!("{}:{}", m.dev(), m.ino())
+    };
+    #[cfg(not(unix))]
+    let mut id = String::new();
+    if let Ok(c) = m.created() {
+        if let Ok(d) = c.duration_since(std::time::UNIX_EPOCH) {
+            id.push_str(&format!("@{}", d.as_nanos()));
+        }
+    }
+    (!id.is_empty()).then_some(id)
+}
+
 /// The film was made on this computer (or the person allowed it): its program may be built and run.
 pub fn trusted(dir: &Path) -> bool {
     let Some(m) = mark(dir) else { return false };
     let k = key(dir);
-    ja(&read_json_or(&trust_file(), json!({})), "films").iter().any(|x| js(x, "path") == Some(k.as_str()) && js(x, "mark") == Some(m.as_str()))
+    let id = ident(dir);
+    ja(&read_json_or(&trust_file(), json!({})), "films").iter().any(|x| {
+        js(x, "path") == Some(k.as_str())
+            && js(x, "mark") == Some(m.as_str())
+            // the same folder, not a copy of it put in its place
+            && (js(x, "folder").is_none() || js(x, "folder") == id.as_deref())
+    })
 }
 
 /// Remember that this film's program may be built and run: a new mark in the film, and the folder with it here.
@@ -366,7 +423,7 @@ pub fn trust(dir: &Path) -> Result<()> {
     let mut v = read_json_or(&p, json!({}));
     let k = key(dir);
     let mut list: Vec<Value> = ja(&v, "films").iter().filter(|x| x.is_object() && js(x, "path") != Some(k.as_str())).cloned().collect();
-    list.push(json!({"path": k, "mark": m}));
+    list.push(json!({"path": k, "mark": m, "folder": ident(dir)}));
     v["films"] = json!(list);
     if let Some(d) = p.parent() {
         std::fs::create_dir_all(d)?;
@@ -743,9 +800,15 @@ fn pipe<R: std::io::Read + Send + 'static>(r: Option<R>) -> mpsc::Receiver<Strin
 
 /// Stop a child, and on Linux and macOS the programs it started (it leads a process group of its own).
 fn stop(child: &mut Child) {
+    // the child leads its own process group (run_child), so this also stops what it started (a compiler's
+    // own programs, a helper the film ran), straight from the system, with no `kill` program needed
     #[cfg(unix)]
-    {
-        let _ = Command::new("kill").arg("-KILL").arg(format!("-{}", child.id())).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    if let Ok(pid) = libc::pid_t::try_from(child.id()) {
+        // SAFETY: kill() only sends a signal; the group is the child's own, which has not been waited for, so
+        // its number is not yet anyone else's
+        unsafe {
+            libc::kill(-pid, libc::SIGKILL);
+        }
     }
     let _ = child.kill();
     let _ = child.wait();
@@ -897,6 +960,10 @@ fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
     }
     if bytes > 40_000_000 {
         out["size_note"] = json!(format!("scene.json is {} MB: every element keeps what it drew in every frame, so hundreds of small elements that move all the time (particles, stars, rain) make it large and the preview slower to open. Draw such swarms inside one g.el() (\"particles\"), and keep separate elements for what the person would select", bytes / 1_000_000));
+    }
+    let skipped = unwatched(&dir);
+    if !skipped.is_empty() {
+        out["unwatched"] = json!(format!("Linnea does not watch these folders for changes (hidden, a link to a folder, or more than 8 folders down): {}. Code there builds, but an edit only there does not start a new build; keep the film's code in the film folder, src/ and include/, or build with hub_cpp_build force=true", skipped.join(", ")));
     }
     if elements.is_empty() {
         out["note"] = json!("nothing is drawn through g.el(): the person can select nothing in Linnea. Put every visible thing in its own g.el(id, {.label = ...}, draw)");

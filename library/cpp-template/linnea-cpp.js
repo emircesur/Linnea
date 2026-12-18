@@ -119,7 +119,8 @@
     return true;
   }
   // sub: the element's own text and colour, and what the person changed them to
-  // k: the opacity the person gave the element, for an alpha the code set outright (see '=' below)
+  // k: the opacity the person gave the element and every element around it, for an alpha the code set outright
+  // (see '=' below)
   function play(bi, t, sub, depth, k) {
     const list = blocks[bi];
     if (!list || depth > 12) return;
@@ -140,7 +141,7 @@
           try { g[c[1]] = paint(v); } catch (e) { /* a value the canvas does not take */ }
           break;
         }
-        case 'el': drawEl(c[1], t, depth + 1); break;
+        case 'el': drawEl(c[1], t, depth + 1, k); break;
         case 'puppet': if (window.KE) window.KE.puppet(g, c[1], t, c[2]); break;
         case 'bg':
           if (!window.LINNEA_ALPHA) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = c[1]; g.fillRect(0, 0, W, H); g.restore(); }
@@ -156,7 +157,9 @@
     }
   }
   const drawn = new Set();   // the elements drawn in this frame
-  function drawEl(id, t, depth) {
+  // k: the opacity of the elements around this one (an element inside another)
+  function drawEl(id, t, depth, k) {
+    const outer = k !== undefined ? k : 1;
     if (drawn.has(id) && depth === 1) return;
     drawn.add(id);
     const all = (window.KE && window.KE.getEdits && window.KE.getEdits()) || {}, ed = all[id] || {};
@@ -170,7 +173,7 @@
     if (d.label === undefined) d.label = id;
     if (!window.KE) {
       const hit = at(id, frameOf(t));
-      if (hit) play(hit.block, t, null, depth);
+      if (hit) play(hit.block, t, null, depth, k);
       return;
     }
     // the person lengthened its time (or moved it out of the seconds it was drawn in): it holds the first or
@@ -192,7 +195,7 @@
         sub.lines0 = String(own.text).split('\n'); sub.lines = sub.text.split('\n');
       }
       if (own.color !== undefined && p.color !== undefined && p.color !== d.color) { sub.color0 = own.color; sub.color = p.color; }
-      play(hit.block, tt, sub.text !== undefined || sub.color !== undefined ? sub : null, depth, p.opacity !== undefined ? +p.opacity : 1);
+      play(hit.block, tt, sub.text !== undefined || sub.color !== undefined ? sub : null, depth, outer * (p.opacity !== undefined ? +p.opacity : 1));
     });
   }
 
