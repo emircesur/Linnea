@@ -404,30 +404,30 @@ pub fn trusted(dir: &Path) -> bool {
     ja(&read_json_or(&trust_file(), json!({})), "films").iter().any(|x| {
         js(x, "path") == Some(k.as_str())
             && js(x, "mark") == Some(m.as_str())
-            // the same folder, not a copy of it put in its place
-            && (js(x, "folder").is_none() || js(x, "folder") == id.as_deref())
+            // the same folder, not a copy of it put in its place; a record with no folder allows nothing
+            && id.is_some()
+            && js(x, "folder") == id.as_deref()
     })
 }
 
 /// Remember that this film's program may be built and run: a new mark in the film, and the folder with it here.
 pub fn trust(dir: &Path) -> Result<()> {
-    let m: String = (0..4).map(|_| format!("{:016x}", fastrand::u64(..))).collect();
-    put(dir, &mark_file(dir), m.as_bytes())?;
+    let id = ident(dir).ok_or_else(|| anyhow!("{}: this system does not say which folder this is, so its approval could not be kept to it", fwd(dir)))?;
     let p = trust_file();
     if let Some(d) = p.parent() {
         std::fs::create_dir_all(d)?;
     }
-    // one change of the list at a time, also between Linnea's processes, so no approval is lost
+    // one approval at a time, also between Linnea's processes, from the film's mark to the list: the mark in the
+    // film and the one in the list are always the same, and no approval is lost
     let lock = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(p.with_extension("lock"))?;
     lock.lock()?;
+    let m: String = (0..4).map(|_| format!("{:016x}", fastrand::u64(..))).collect();
+    put(dir, &mark_file(dir), m.as_bytes())?;
     let mut v = read_json_or(&p, json!({}));
     let k = key(dir);
     let mut list: Vec<Value> = ja(&v, "films").iter().filter(|x| x.is_object() && js(x, "path") != Some(k.as_str())).cloned().collect();
-    list.push(json!({"path": k, "mark": m, "folder": ident(dir)}));
+    list.push(json!({"path": k, "mark": m, "folder": id}));
     v["films"] = json!(list);
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d)?;
-    }
     write_json(&p, &v)
 }
 
@@ -655,7 +655,19 @@ impl FileLock {
     fn take(dir: &Path, wait: bool, rep: &Rep) -> Result<Option<FileLock>> {
         let d = dir.join(".videohub").join("cpp");
         film_dir(dir, &d)?;
-        let fh = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(d.join("build.lock"))?;
+        let at = d.join("build.lock");
+        // the lock file itself, never a link to a file elsewhere (that would be made or locked there)
+        if std::fs::symlink_metadata(&at).is_ok_and(|m| m.file_type().is_symlink()) {
+            bail!("{} is a link: Linnea does not lock through it", fwd(&at));
+        }
+        let mut o = std::fs::OpenOptions::new();
+        o.read(true).write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.custom_flags(libc::O_NOFOLLOW);
+        }
+        let fh = o.open(&at)?;
         loop {
             match fh.try_lock() {
                 Ok(()) => return Ok(Some(FileLock(fh))),
@@ -741,8 +753,11 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
     let w = wanted(cfg, f);
     size_page(&f.dir, &w.args[1], &w.args[3]);
     let res = build(cfg, f, &w.args, rep);
-    // stopped: no result is kept, so the next look builds again
-    rep.check()?;
+    // stopped before its scene was in place: no result is kept, so the next look builds again. A build whose new
+    // scene is in place is finished, and its result and stamp are written with it.
+    if rep.cancelled() && !matches!(&res, Ok(v) if jb(v, "ok") == Some(true)) {
+        bail!("cancelled");
+    }
     let mut out = match res {
         Ok(v) => v,
         Err(e) => json!({"ok": false, "error": e.to_string()}),
@@ -756,6 +771,47 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
     put(&f.dir, &stamp_path(f), serde_json::to_string_pretty(&json!({"id": id, "src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": true}))?.as_bytes())?;
     shown.map_err(|e| anyhow!("the build's result could not be written to cpp-build.json: {e}"))?;
     Ok(Some(out))
+}
+
+/// The scene a render draws, kept apart for it: a build during the render (the film saved, the preview open)
+/// replaces scene.json, not this, so every part of the render shows the same build. Removed when dropped.
+pub struct Pinned {
+    path: PathBuf,
+    rel: String,
+}
+impl Pinned {
+    /// The page's address with this scene (linnea-cpp.js reads `scene=`).
+    pub fn url(&self, url: &str) -> String {
+        format!("{url}{}scene={}", if url.contains('?') { '&' } else { '?' }, self.rel)
+    }
+}
+impl Drop for Pinned {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+pub fn pin_scene(f: &Film) -> Result<Pinned> {
+    let d = f.dir.join(".videohub").join("cpp");
+    film_dir(&f.dir, &d)?;
+    // ones left by a render that did not end (the process was closed): gone after a day
+    if let Ok(rd) = std::fs::read_dir(&d) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a > Duration::from_secs(86_400));
+            if n.starts_with("render-") && n.ends_with(".json") && old {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    let name = format!("render-{:016x}.json", fastrand::u64(..));
+    let path = d.join(&name);
+    let scene = f.dir.join("scene.json");
+    // a second name for the same file is instant; the rebuild's rename gives scene.json a new file and leaves it
+    if std::fs::hard_link(&scene, &path).is_err() {
+        std::fs::copy(&scene, &path).map_err(|e| anyhow!("cannot keep the scene for the render: {e}"))?;
+    }
+    Ok(Pinned { path, rel: format!(".videohub/cpp/{name}") })
 }
 
 /// Build as ensure does, for a render: stopping the render stops the compiler or the film's program.
@@ -816,6 +872,8 @@ fn stop(child: &mut Child) {
 
 /// Run a child until it ends, the time limit passes (stopped: status None) or `rep` is cancelled (Err).
 fn run_child(mut c: Command, limit: Duration, rep: &Rep, what: &str) -> Result<Ran> {
+    // a build cancelled already starts nothing more
+    rep.check()?;
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -947,6 +1005,12 @@ fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
     }
     let bytes = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
     // in one step, never copied over: the old scene stays whole when this fails
+    // the last moment a cancel stops this build: once the new scene is in place, the build is finished and its
+    // result is written with it (the caller can still stop what it does next)
+    if rep.cancelled() {
+        let _ = std::fs::remove_file(&tmp);
+        bail!("cancelled");
+    }
     replace(&tmp, &dir.join("scene.json"))?;
     let frames = ja(&scene, "frames").len();
     let elements: Vec<String> = scene["els"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
@@ -963,7 +1027,7 @@ fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
     }
     let skipped = unwatched(&dir);
     if !skipped.is_empty() {
-        out["unwatched"] = json!(format!("Linnea does not watch these folders for changes (hidden, a link to a folder, or more than 8 folders down): {}. Code there builds, but an edit only there does not start a new build; keep the film's code in the film folder, src/ and include/, or build with hub_cpp_build force=true", skipped.join(", ")));
+        out["unwatched"] = json!(format!("Linnea does not watch these folders for changes (hidden, a link to a folder, or more than 8 folders down): {}. A header there that the code includes is read, but an edit only there does not start a new build (hub_cpp_build force=true does); a .cpp file there is not compiled at all. Keep the film's code in the film folder, src/ and include/", skipped.join(", ")));
     }
     if elements.is_empty() {
         out["note"] = json!("nothing is drawn through g.el(): the person can select nothing in Linnea. Put every visible thing in its own g.el(id, {.label = ...}, draw)");

@@ -72,6 +72,17 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     let said = cppfilm::ensure(&cfg, &f, true).unwrap();
     assert!(said["unwatched"].as_str().is_some_and(|s| s.contains("include/.gen")), "{said:#}");
     std::fs::remove_dir_all(f.dir.join("include/.gen")).unwrap();
+    // the build lock a link to a file elsewhere: nothing is made or locked there
+    #[cfg(unix)]
+    {
+        let lock = f.dir.join(".videohub/cpp/build.lock");
+        let away = home.join("lock-away");
+        std::fs::remove_file(&lock).unwrap();
+        std::os::unix::fs::symlink(&away, &lock).unwrap();
+        assert!(cppfilm::ensure(&cfg, &f, true).is_err());
+        assert!(!away.exists(), "the lock was made through the link");
+        std::fs::remove_file(&lock).unwrap();
+    }
 
     // a new size: the program is run at it and the page's canvas follows
     let pj = f.dir.join(".videohub").join("project.json");

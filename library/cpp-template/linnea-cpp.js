@@ -19,7 +19,9 @@
   };
   let S = null, problem = null;
   try {
-    const s = get('scene.json');
+    // a render reads the scene it started with (a copy Linnea made), so a build during it changes no frame
+    const pinned = new URLSearchParams(location.search).get('scene');
+    const s = get(pinned && /^\.videohub\/cpp\/render-[0-9a-f]+\.json$/.test(pinned) ? pinned : 'scene.json');
     S = s ? JSON.parse(s) : null;
     if (!S) problem = 'scene.json is missing: Linnea builds it from film.cpp (hub_live, or cpp_build)';
   } catch (e) { problem = 'scene.json cannot be read: ' + e.message; }
@@ -50,7 +52,8 @@
   }
 
   // ---- each element's frames ----
-  const frameOf = (t) => Math.max(0, Math.min(NF - 1, Math.floor(t * FPS + 1e-6)));
+  // a frame's own second, sent rounded (1/30 as 0.033333), is still that frame
+  const frameOf = (t) => Math.max(0, Math.min(NF - 1, Math.floor(t * FPS + 1e-3)));
   // block and definition of an element in frame f (or null where it draws nothing)
   function at(id, f) {
     const e = ELS[id];
@@ -101,10 +104,11 @@
       if (now.length === 1) { g[op](now[0], x, y, ...rest); return true; }
     } else {
       // the old text's lines come one after another: the first one draws the new text, the others are left
-      // out ("A\nA" too); a line out of turn is drawn as it is
-      if (s !== old[sub.k]) return false;
-      const k = sub.k;
-      sub.k = (sub.k + 1) % old.length;
+      // out ("A\nA" too); a line out of turn is drawn as it is. Filled and stroked lines each keep their own
+      // place (a text stroked and filled line by line).
+      const k = sub.k[op] || 0;
+      if (s !== old[k]) return false;
+      sub.k[op] = (k + 1) % old.length;
       if (k > 0) return true;
     }
     let lh = fontPx() * 1.15;
@@ -127,7 +131,7 @@
     // globalAlpha inside an element is kept as a share of the alpha it started with ("ga"), so the opacity the
     // person gave it (KE) multiplies it
     const base = g.globalAlpha;
-    if (sub && sub.text !== undefined) sub.k = 0;
+    if (sub && sub.text !== undefined) sub.k = {};
     for (let i = 0; i < list.length; i++) {
       const c = list[i], op = c[0];
       switch (op) {

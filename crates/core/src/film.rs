@@ -300,11 +300,13 @@ pub fn page_url_as_is(cfg: &Config, f: &Film, info: &Value) -> String {
 const SNAP_RECYCLE: usize = 240;
 
 pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<PathBuf>> {
-    frames_with(cfg, f, times, scale, &Rep::none())
+    frames_with(cfg, f, times, scale, &Rep::none()).map(|(v, _)| v)
 }
 
-/// frames, with the caller's cancel: a C++ film's build before them stops when the call is cancelled.
-pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep) -> Result<Vec<PathBuf>> {
+/// frames, with the caller's cancel: a C++ film's build before them stops when the call is cancelled. With a C++
+/// film, also the build result the frames were taken after (not ok: they are its last good frames).
+pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep) -> Result<(Vec<PathBuf>, Option<Value>)> {
+    let mut built = None;
     // a film written in C++: built first, so a page kept open from before the change is not used again (the new
     // scene moves rev); with no scene at all there is nothing to take a frame of
     if crate::cppfilm::is_cpp(f) {
@@ -312,6 +314,7 @@ pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep)
         if jb(&b, "ok") != Some(true) && !f.dir.join("scene.json").is_file() {
             bail!("film.cpp has not built yet, so there is no frame to show: {}", jsd(&b, "error", "the build failed"));
         }
+        built = Some(b);
     }
     let info = info(cfg, f);
     let (w, h) = (jfd(&info, "width", 1920.0) as u32, jfd(&info, "height", 1080.0) as u32);
@@ -362,7 +365,7 @@ pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep)
         std::fs::write(&p, img)?;
         out.push(p);
     }
-    Ok(out)
+    Ok((out, built))
 }
 
 /// A contact sheet of frames, each `tile` px wide (480 in Linnea's mode).
@@ -653,12 +656,15 @@ fn free_name(dir: &Path, base: &str, ext: &str) -> PathBuf {
 /// format: h264 (the versions) or a delivery format (hevc, av1, prores, prores4444, webm, png), whole film only.
 pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
-    // a film written in C++ renders what its code draws now, never an older build
+    // a film written in C++ renders what its code draws now, never an older build, and the whole render draws that
+    // one build (its scene kept apart until the render ends)
+    let mut pinned = None;
     if crate::cppfilm::is_cpp(f) {
         let b = crate::cppfilm::ensure_for(cfg, f, rep)?;
         if jb(&b, "ok") != Some(true) {
             bail!("film.cpp does not build, so there is nothing new to render: {}", jsd(&b, "error", "the build failed"));
         }
+        pinned = Some(crate::cppfilm::pin_scene(f)?);
     }
     let info = info(cfg, f);
     if !jb(&info, "has_page").unwrap_or(false) {
@@ -766,7 +772,10 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let queue = Arc::new(Mutex::new(todo.iter().copied().collect::<std::collections::VecDeque<usize>>()));
     let done = Arc::new(AtomicUsize::new(0));
     let fail: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    let url = crate::langs::url_for(&page_url_as_is(cfg, f, &info), &lang);
+    let mut url = crate::langs::url_for(&page_url_as_is(cfg, f, &info), &lang);
+    if let Some(p) = &pinned {
+        url = p.url(&url);
+    }
     let scale = jf(a, "scale").unwrap_or(if preview { 0.5 } else { 1.0 }).clamp(0.25, 1.0);
     let enc = jsd(a, "encoder", "auto").to_string();
     let quality = if alpha || fmt.lossless_in { 0 } else if preview { 80 } else { jfd(a, "quality", 94.0) as u32 };
@@ -1338,11 +1347,11 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
         };
     }
     times.truncate(FRAMES_MAX);
-    let files = frames_with(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()), &c.rep)?;
+    let (files, built) = frames_with(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()), &c.rep)?;
     let mut out = json!({"frames": times.iter().zip(&files).map(|(t, p)| json!({"t": t, "file": fwd(p)})).collect::<Vec<_>>(), "note": "open the files with Read to look at them"});
     // a C++ film whose last build failed shows its last good frames: say so, so they are not taken for the new code
-    if crate::cppfilm::is_cpp(&f) {
-        let b = crate::cppfilm::last_build(&f);
+    // (the result of the build the frames were taken after, not the status file read again)
+    if let Some(b) = built {
         if jb(&b, "ok") != Some(true) {
             out["cpp_build"] = b;
             out["note"] = json!("film.cpp did not build (cpp_build.error): these are the LAST GOOD frames with the error on top, not the new code. Fix film.cpp, then look again");

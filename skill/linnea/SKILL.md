@@ -204,14 +204,16 @@ LINNEA_FILM(setup, renderOut)
   `src/`, `include/`, or its fonts), and when its size, frame rate, length or compiler changes; the preview reloads
   by itself, and a failed build shows the last good frames with the error on top. Hidden folders, links to
   folders, and folders more than 8 down in `src/` / `include/` are not watched (the build's `unwatched` names
-  them): keep the film's code out of them, or build with `hub_cpp_build force=true` after editing there.
+  them): a header there is still read when included, but only `hub_cpp_build force=true` rebuilds after editing
+  it, and a .cpp file there is not compiled at all. Keep the film's code out of them.
   Compiler: g++, clang++, MSVC `cl` or `zig c++` (`cpp_compiler` says which one, or how to get one; on Windows
   Visual Studio, MSYS2, WinLibs and LLVM are found where their installers put them, and Settings > Tools >
   C++ compiler, or `setup_tools what=["cpp"]`, downloads zig).
 - A C++ film runs as a program, so Linnea builds only those made on this computer. A film folder that came
   from elsewhere needs `hub_cpp_build allow=true`, which asks the person in a dialog: call it only when they
   want it. The approval is for that folder: editing its files keeps it, but a copy of it put in its place
-  (a restore from a backup, say) asks again.
+  (a restore from a backup, say) asks again. On Windows the folder is known by when it was made, so a copy
+  that keeps its folder's creation time (robocopy /DCOPY:T) is taken for the same folder.
 - Looks (`look=`) and style kits are JavaScript: for a C++ film read `look name=…` and follow its palette,
   type and motion by hand.
 
