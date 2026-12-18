@@ -69,9 +69,17 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
     let is_src = |p: &Path| SOURCES.contains(&ext(p).as_str());
     let mut out = vec![];
     walk(dir, 0, &is_src, &mut out);
-    walk(&dir.join("src"), 8, &is_src, &mut out);
-    walk(&dir.join("include"), 8, &is_src, &mut out);
+    for top in ["src", "include"] {
+        // a link to a folder is not walked, src/ and include/ themselves included (unwatched names it)
+        if !is_link(&dir.join(top)) {
+            walk(&dir.join(top), 8, &is_src, &mut out);
+        }
+    }
     out
+}
+
+fn is_link(p: &Path) -> bool {
+    std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// Folders under src/ and include/ whose files are not watched for changes: hidden ones (a dot first), links to
@@ -100,7 +108,11 @@ fn unwatched(dir: &Path) -> Vec<String> {
     }
     let mut out = vec![];
     for top in ["src", "include"] {
-        go(dir, &dir.join(top), 8, &mut out);
+        if is_link(&dir.join(top)) {
+            out.push(top.to_string());
+        } else {
+            go(dir, &dir.join(top), 8, &mut out);
+        }
     }
     out
 }
@@ -785,6 +797,9 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
     rep.check()?;
     let w = wanted(cfg, f);
     size_page(&f.dir, &w.args[1], &w.args[3]);
+    // no stamp while the scene may change: a build that ends before writing its own (the process closed) leaves
+    // the film due, not a new scene under the old build's stamp
+    let _ = std::fs::remove_file(stamp_path(f));
     let res = build(cfg, f, &w.args, rep);
     // stopped before its scene was in place: no result is kept, so the next look builds again. A build whose new
     // scene is in place is finished, and its result and stamp are written with it.
@@ -801,7 +816,11 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
     // the page reads it: the error goes on top of the frames, and the preview reloads because it changed
     let shown = put(&f.dir, &f.dir.join("cpp-build.json"), serde_json::to_string_pretty(&out)?.as_bytes());
     // the stamp names this build; when the result above was not kept the two differ, and published() says so
-    put(&f.dir, &stamp_path(f), serde_json::to_string_pretty(&json!({"id": id, "src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": true}))?.as_bytes())?;
+    let st = json!({"id": id, "src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": true});
+    if let Err(e) = put(&f.dir, &stamp_path(f), serde_json::to_string_pretty(&st)?.as_bytes()) {
+        let _ = std::fs::remove_file(stamp_path(f));
+        return Err(e);
+    }
     shown.map_err(|e| anyhow!("the build's result could not be written to cpp-build.json: {e}"))?;
     Ok(Some(out))
 }
@@ -831,17 +850,21 @@ impl Drop for Pinned {
 fn pin_scene(f: &Film) -> Result<Pinned> {
     let d = f.dir.join(".videohub").join("cpp");
     film_dir(&f.dir, &d)?;
-    // ones left by a render that did not end (the process was closed): gone after a day
+    // ones left by a render that did not end (the process was closed): gone a day after they were pinned. The age
+    // is in the name, since a hard link keeps the mtime of the scene it names, which can be older than a day.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs()).unwrap_or(0);
     if let Ok(rd) = std::fs::read_dir(&d) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a > Duration::from_secs(86_400));
-            if n.starts_with("render-") && n.ends_with(".json") && old {
+            let Some(rest) = n.strip_prefix("render-").and_then(|r| r.strip_suffix(".json")) else { continue };
+            // render-<seconds>-<random>; an older render-<random> has no time and goes as well
+            let at = rest.split_once('-').and_then(|(t, _)| t.parse::<u64>().ok());
+            if at.is_none_or(|t| now.saturating_sub(t) > 86_400) {
                 let _ = std::fs::remove_file(e.path());
             }
         }
     }
-    let name = format!("render-{:016x}.json", fastrand::u64(..));
+    let name = format!("render-{now}-{:016x}.json", fastrand::u64(..));
     let path = d.join(&name);
     let scene = f.dir.join("scene.json");
     // a second name for the same file is instant; the rebuild's rename gives scene.json a new file and leaves it
@@ -1156,7 +1179,10 @@ fn t_build(c: &Ctx, a: &Value) -> Result<Value> {
     if jb(a, "allow") == Some(true) && !trusted(&f.dir) {
         // the person at this computer decides: their own terminal or the app's settings, else a system dialog.
         // The approval is for the folder they were asked about, not one put in its place meanwhile.
-        let asked = folder_now(&f.dir);
+        // a system that cannot say which folder this is cannot keep an approval to it: no question that cannot hold
+        let Some(asked) = folder_now(&f.dir) else {
+            bail!("{}: this system does not say which folder this is, so an approval could not be kept to it; film.cpp is not built", fwd(&f.dir));
+        };
         let yes = c.trusted
             || crate::security::confirm(&format!(
                 "The film \"{}\" is written in C++ and was not made on this computer.\n\nBuilding it runs its code as a program here, with your rights ({}).\n\nBuild and run it?",
@@ -1167,7 +1193,7 @@ fn t_build(c: &Ctx, a: &Value) -> Result<Value> {
         if !yes {
             bail!("not allowed: the person said no (or could not be asked), so film.cpp is not built");
         }
-        trust_as(&f.dir, asked.as_deref())?;
+        trust_as(&f.dir, Some(&asked))?;
     }
     let force = jb(a, "force").unwrap_or(true);
     let b = ensure(&c.cfg, &f, force)?;
@@ -1253,5 +1279,25 @@ mod tests {
         assert!(e.starts_with("In file included from film.cpp:1:"), "{e}");
         assert!(e.contains("film.cpp:12:5: error"));
         assert!(!e.contains("/films/x"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_src_folder_that_is_a_link_is_not_compiled_and_is_named() {
+        let base = std::env::temp_dir().join(format!("linnea-cpp-srclink-{}", fastrand::u64(..)));
+        let (dir, other) = (base.join("film"), base.join("elsewhere"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(other.join("deep")).unwrap();
+        std::fs::write(dir.join("film.cpp"), "").unwrap();
+        std::fs::write(other.join("theirs.cpp"), "").unwrap();
+        std::fs::write(other.join("deep/more.cpp"), "").unwrap();
+        std::os::unix::fs::symlink(&other, dir.join("src")).unwrap();
+        std::fs::create_dir_all(dir.join("include")).unwrap();
+        std::fs::write(dir.join("include/mine.hpp"), "").unwrap();
+        let s = sources(&dir);
+        assert!(s.iter().all(|p| !p.starts_with(dir.join("src"))), "{s:?}");
+        assert!(s.contains(&dir.join("film.cpp")) && s.contains(&dir.join("include/mine.hpp")), "{s:?}");
+        assert_eq!(unwatched(&dir), vec!["src".to_string()]);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

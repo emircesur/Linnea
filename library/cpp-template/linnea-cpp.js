@@ -20,7 +20,7 @@
   let S = null, problem = null;
   // a render reads the scene it started with (a copy Linnea made), so a build during it changes no frame
   const pinned = new URLSearchParams(location.search).get('scene');
-  const pinnedOk = !!pinned && /^\.videohub\/cpp\/render-[0-9a-f]+\.json$/.test(pinned);
+  const pinnedOk = !!pinned && /^\.videohub\/cpp\/render-[0-9]+-[0-9a-f]+\.json$/.test(pinned);
   try {
     const s = get(pinnedOk ? pinned : 'scene.json');
     S = s ? JSON.parse(s) : null;
@@ -188,7 +188,12 @@
     // last picture the code drew of it
     const e = ELS[id];
     const held = Object.keys(all).some((k) => (k === id || k.startsWith(id + '~')) && (all[k].t0 !== undefined || all[k].t1 !== undefined));
-    window.KE.group(g, id, t, d, (p, tt) => {
+    // the element and the copies the person pasted (id~n), as KE.group draws them, each knowing which it is: an
+    // edit is the person's own (text, colour) even when it happens to be what the code drew at another second
+    // (KE.v reads the edits the frame uses: the person's own with the language's texts laid over them)
+    const v = (k, prop) => (typeof window.KE.v === 'function' ? window.KE.v(k, prop, undefined) : (all[k] || {})[prop]);
+    const has = (k, prop) => v(k, prop) !== undefined || (prop === 'text' && (v(k, 'num') !== undefined || v(k, 'prog') !== undefined)) || (v(k, 'keys') || []).some((y) => y && y[prop] !== undefined);
+    const one = (key, def, base) => window.KE.one(g, key, t, def, (p, tt) => {
       let fr = frameOf(tt);
       if (held && e && e.first >= 0 && !at(id, fr)) {
         if (fr > e.last) fr = e.last;
@@ -198,13 +203,16 @@
       if (!hit) return;
       const own = defs[hit.def] || {};
       const sub = {};
-      if (own.text !== undefined && p.text !== undefined && p.text !== d.text) {
+      if (own.text !== undefined && p.text !== undefined && has(key, 'text') && String(p.text) !== String(own.text)) {
         sub.text0 = own.text; sub.text = String(p.text);
         sub.lines0 = String(own.text).split('\n'); sub.lines = sub.text.split('\n');
       }
-      if (own.color !== undefined && p.color !== undefined && p.color !== d.color) { sub.color0 = own.color; sub.color = p.color; }
+      if (own.color !== undefined && p.color !== undefined && has(key, 'color') && p.color !== own.color) { sub.color0 = own.color; sub.color = p.color; }
       play(hit.block, tt, sub.text !== undefined || sub.color !== undefined ? sub : null, depth, outer * (p.opacity !== undefined ? +p.opacity : 1));
-    });
+    }, base);
+    if (typeof window.KE.one !== 'function') return;
+    one(id, d);
+    for (const c of (ed.clones || [])) one(id + '~' + c, Object.assign({}, d, { label: (d.label || id) + ' ' + c }), id);
   }
 
   function warn() {

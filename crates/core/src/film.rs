@@ -1557,7 +1557,9 @@ fn film_path(f: &Film, rel: &str, write: bool) -> Result<PathBuf> {
     }
     let p = f.dir.join(rel);
     // and stays there on disk too: no folder or file on the way is a link out of the film (into another film's
-    // code, say)
+    // code, say). Where it really is inside the film decides what may be written, so a link inside the film to
+    // the film itself (or to .videohub) is no way around the files below.
+    let mut parts: Vec<String> = parts.iter().map(|s| s.to_string()).collect();
     if let Ok(root) = f.dir.canonicalize() {
         let mut have = p.as_path();
         while std::fs::symlink_metadata(have).is_err() {
@@ -1566,8 +1568,16 @@ fn film_path(f: &Film, rel: &str, write: bool) -> Result<PathBuf> {
                 None => break,
             }
         }
-        if !have.canonicalize().is_ok_and(|c| c.starts_with(&root)) {
+        let real = have.canonicalize().ok().filter(|c| c.starts_with(&root));
+        let Some(real) = real else {
             bail!("`path` stays inside the film folder: {rel} leads out of it through a link");
+        };
+        let mut r: Vec<String> = real.strip_prefix(&root).unwrap_or(Path::new("")).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect();
+        if let Ok(rest) = p.strip_prefix(have) {
+            r.extend(rest.components().map(|c| c.as_os_str().to_string_lossy().to_string()));
+        }
+        if !r.is_empty() {
+            parts = r;
         }
     }
     let e = ext(&p);
@@ -1575,8 +1585,8 @@ fn film_path(f: &Film, rel: &str, write: bool) -> Result<PathBuf> {
         bail!("only text files can be read or written here ({}); {rel} is not one", CODE.join(", "));
     }
     if write {
-        let name = parts[parts.len() - 1];
-        if parts.len() > 1 && skipped(parts[0]) && parts[0] != "puppets" {
+        let name = parts[parts.len() - 1].as_str();
+        if parts.len() > 1 && skipped(&parts[0]) && parts[0] != "puppets" {
             bail!("{} holds Linnea's own data (notes, versions, renders); it is not written by hand", parts[0]);
         }
         // compared in lower case: on Windows and macOS SCENE.json is scene.json
@@ -1872,6 +1882,17 @@ mod tests {
         assert!(film_path(&f, "b.cpp", false).is_err(), "a file link out of the film");
         assert!(film_path(&f, "film.cpp", true).is_ok());
         assert!(film_path(&f, "include/new.hpp", true).is_ok(), "a folder not made yet");
+        // a link inside the film to the film itself is no way around Linnea's own files
+        std::fs::write(dir.join("film.cpp"), "").unwrap();
+        std::fs::write(dir.join("linnea-cpp.js"), "").unwrap();
+        std::fs::create_dir_all(dir.join(".videohub")).unwrap();
+        std::os::unix::fs::symlink(&dir, dir.join("me")).unwrap();
+        std::os::unix::fs::symlink(dir.join(".videohub"), dir.join("v")).unwrap();
+        assert!(film_path(&f, "me/scene.json", true).is_err(), "scene.json through an alias of the film");
+        assert!(film_path(&f, "me/linnea.hpp", true).is_err(), "the kit through an alias of the film");
+        assert!(film_path(&f, "v/notes.md", true).is_err(), ".videohub through an alias");
+        assert!(film_path(&f, "scene.json", true).is_err());
+        assert!(film_path(&f, "me/film.cpp", true).is_ok(), "film.cpp itself may be written");
         let _ = std::fs::remove_dir_all(&base);
     }
 }
