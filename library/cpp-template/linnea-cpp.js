@@ -118,7 +118,8 @@
     return true;
   }
   // sub: the element's own text and colour, and what the person changed them to
-  function play(bi, t, sub, depth) {
+  // k: the opacity the person gave the element, for an alpha the code set outright (see '=' below)
+  function play(bi, t, sub, depth, k) {
     const list = blocks[bi];
     if (!list || depth > 12) return;
     // globalAlpha inside an element is kept as a share of the alpha it started with ("ga"), so the opacity the
@@ -132,6 +133,9 @@
         case '=': {
           let v = c[2];
           if (sub && sub.color !== undefined && typeof v === 'string' && v === sub.color0 && (c[1] === 'fillStyle' || c[1] === 'strokeStyle')) v = sub.color;
+          // an alpha set outright inside an element (it started at alpha 0, so no share could be kept): still
+          // under the person's opacity
+          if (c[1] === 'globalAlpha' && k !== undefined && typeof v === 'number') v = Math.max(0, Math.min(1, v * k));
           try { g[c[1]] = paint(v); } catch (e) { /* a value the canvas does not take */ }
           break;
         }
@@ -187,7 +191,7 @@
         sub.lines0 = String(own.text).split('\n'); sub.lines = sub.text.split('\n');
       }
       if (own.color !== undefined && p.color !== undefined && p.color !== d.color) { sub.color0 = own.color; sub.color = p.color; }
-      play(hit.block, tt, sub.text !== undefined || sub.color !== undefined ? sub : null, depth);
+      play(hit.block, tt, sub.text !== undefined || sub.color !== undefined ? sub : null, depth, p.opacity !== undefined ? +p.opacity : 1);
     });
   }
 
