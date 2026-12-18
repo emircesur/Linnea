@@ -489,8 +489,17 @@ fn put(film: &Path, dst: &Path, bytes: &[u8]) -> Result<()> {
 /// Rename `tmp` over `dst` in one step (a few tries: a virus scanner may hold `dst` for a moment on Windows). On
 /// failure `dst` stays as it was and `tmp` is removed.
 fn replace(tmp: &Path, dst: &Path) -> Result<()> {
+    replace_unless(tmp, dst, &Rep::none())
+}
+
+/// replace, stopped before any try once `rep` is cancelled (`tmp` removed, `dst` as it was).
+fn replace_unless(tmp: &Path, dst: &Path, rep: &Rep) -> Result<()> {
     let mut last = None;
     for i in 0..10u64 {
+        if rep.cancelled() {
+            let _ = std::fs::remove_file(tmp);
+            bail!("cancelled");
+        }
         match std::fs::rename(tmp, dst) {
             Ok(()) => return Ok(()),
             Err(e) => last = Some(e),
@@ -1067,13 +1076,9 @@ fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
     }
     let bytes = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
     // in one step, never copied over: the old scene stays whole when this fails
-    // the last moment a cancel stops this build: once the new scene is in place, the build is finished and its
-    // result is written with it (the caller can still stop what it does next)
-    if rep.cancelled() {
-        let _ = std::fs::remove_file(&tmp);
-        bail!("cancelled");
-    }
-    replace(&tmp, &dir.join("scene.json"))?;
+    // the last moment a cancel stops this build (checked before every try): once the new scene is in place, the
+    // build is finished and its result is written with it (the caller can still stop what it does next)
+    replace_unless(&tmp, &dir.join("scene.json"), rep)?;
     let frames = ja(&scene, "frames").len();
     let elements: Vec<String> = scene["els"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
     let warnings = errors_of(&compiled.stderr, &dir);
