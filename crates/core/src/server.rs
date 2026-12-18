@@ -383,7 +383,13 @@ fn handle(mut req: Request, port: u16) {
     }
     if path == "/api/film-rev" {
         let id = query(&url, "id").unwrap_or_default();
-        let rev = crate::film::open(&cfg, &id).map(|f| crate::film::rev(&f)).unwrap_or(0);
+        let rev = crate::film::open(&cfg, &id)
+            .map(|f| {
+                // a film written in C++ is built again when its code changed; the new scene moves the revision
+                crate::cppfilm::poke(&cfg, &f);
+                crate::film::rev(&f)
+            })
+            .unwrap_or(0);
         return json_resp(req, 200, &json!({"rev": rev}));
     }
     if path == "/api/tools" {

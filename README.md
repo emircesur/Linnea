@@ -31,6 +31,7 @@ or a local model in LM Studio. The examples here use Claude Code; [connect yours
 **[What's new](https://github.com/emircesur/Linnea/releases)** ·
 **[Modes](docs/modes.md)** ·
 **[Looks](#looks-109-visual-languages)** ·
+**[C++ films](#films-in-c)** ·
 **[Features](#what-it-does)** ·
 **[Install](#install)** ·
 **[Build](#build-from-source)** ·
@@ -149,6 +150,39 @@ behind a shape (bar, iris, slanted slab, blinds or a match cut). Music-led, with
 - **For agents:** `recipe name=motion` hands over the house look (palette, type, curves, timing grid,
   transitions, sound map) and a planning procedure, so each film gets a new hook, hero shape and ending
   inside one consistent style. See [`library/recipes/motion`](library/recipes/motion/README.md).
+
+---
+
+## Films in C++
+
+An agent that is about to make a video in C++ (its own renderer, a frame loop, raw frames piped to ffmpeg)
+can make it in Linnea instead, and the person edits it by hand like any other film. `hub_new_film code=cpp`
+makes `film.cpp` with Linnea's one-header kit, `linnea.hpp`: `renderOut(g, t)` draws second `t` with the
+same calls as an HTML canvas (`g.fillRect`, `g.arc`, `g.fillText`, `g.drawImage`, gradients), and every
+title, card and shape goes through `g.el(id, {.label, .x, .y, .t0, .t1, .text, .color}, draw)`.
+
+```cpp
+#include "linnea.hpp"
+using namespace linnea;
+
+void renderOut(Canvas& g, double t) {
+  g.bg("#121212");
+  g.el("title", {.label = "Title", .x = W / 2, .y = H / 2, .text = "Hello from C++", .color = "#fff"}, [&](const Def& p) {
+    g.text(p.text, p.x, p.y, {.px = 110, .color = p.color, .alpha = ease::out(prog(t, 0, 0.8))});
+  });
+}
+LINNEA_FILM(nullptr, renderOut)
+```
+
+- **No renderer to write.** No `main()`, frame loop, encoder or ffmpeg call: Linnea compiles the film (C++20
+  with g++, clang++, MSVC or zig, whichever is on the computer), runs it over every frame, plays it live and
+  renders it. Every save rebuilds it and the preview reloads; compiler errors come back to the agent in
+  `hub_live` (`checks.cpp`) and show on top of the preview.
+- **Edited by hand like a JavaScript film.** Every `g.el()` is a layer: drag, resize, turn, fade, retime,
+  re-type and recolour it, leave notes on frames, add sound clips, languages and layers. Agents get the same
+  hands over MCP (`hub_elements`, `hub_edit`), so a small change costs a tool call, not another rewrite of the code.
+- **Only your own C++ runs.** A C++ film is a program, so Linnea builds the ones made on this computer; a film
+  folder that came from elsewhere is built only after you say yes (`hub_cpp_build allow=true`).
 
 ---
 

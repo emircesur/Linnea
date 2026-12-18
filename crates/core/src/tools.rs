@@ -707,6 +707,9 @@ fn hub_ask(c: &Ctx, a: &Value) -> Result<Value> {
     if jsd(&info, "kind", "") == "design" {
         user.push_str(&format!("This is a DESIGN, a still picture ({} page(s)), not a film: its code is design.js, where page i is drawn for t in [i, i+1) and shown at t = i + 0.5; elements use el(id, {{label, ...}}, draw) with ids unique across pages. Look at it with hub_frame (no times: one picture per page). design_post reads and writes the post's caption, hashtags and alt text; design_pages changes the number of pages. There is no sound and nothing moves.\n", crate::design::pages(&f)));
     }
+    if crate::cppfilm::is_cpp(&f) {
+        user.push_str("This film is written in C++: its code is film.cpp (with Linnea's kit linnea.hpp, which you never change), not film.js. renderOut(g, t) draws second t with the canvas calls on g (g.fillRect, g.arc, g.fillText, g.drawImage, g.fillLinear, g.save / g.restore...), and every element goes through g.el(\"id\", {.label = ..., .x = ..., .y = ..., .t0 = ..., .t1 = ..., .text = ..., .color = ...}, [&](const Def& p) { ... }) (the fields in that order, C++20), drawing with p.text and p.color. hub_file reads and edits film.cpp; hub_live compiles and runs it first and returns compiler errors under checks.cpp: fix them before anything else.\n");
+    }
     if let Some(b) = js(&crate::film::meta(&f), "look").and_then(crate::looks::brief) {
         user.push_str(&b);
     }
@@ -872,7 +875,7 @@ const T: &[Tool] = &[
 /// Every tool: the film tools (hub_*, VideoHub's surface) and the footage editor's.
 pub fn all() -> &'static [&'static Tool] {
     static A: std::sync::OnceLock<Vec<&'static Tool>> = std::sync::OnceLock::new();
-    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(crate::looks::TOOLS.iter()).chain(crate::userfonts::TOOLS.iter()).chain(crate::voiceover::TOOLS.iter()).chain(crate::track::TOOLS.iter()).chain(crate::modes::TOOLS.iter()).chain(T.iter()).collect())
+    A.get_or_init(|| crate::film::TOOLS.iter().chain(crate::studio::TOOLS.iter()).chain(crate::extra::TOOLS.iter()).chain(crate::ai::TOOLS.iter()).chain(crate::publish::TOOLS.iter()).chain(crate::layers::TOOLS.iter()).chain(crate::cues::TOOLS.iter()).chain(crate::puppets::TOOLS.iter()).chain(crate::langs::TOOLS.iter()).chain(crate::update::TOOLS.iter()).chain(crate::manage::TOOLS.iter()).chain(crate::nle::TOOLS.iter()).chain(crate::filmtools::TOOLS.iter()).chain(crate::edit::TOOLS.iter()).chain(crate::design::TOOLS.iter()).chain(crate::security::TOOLS.iter()).chain(crate::looks::TOOLS.iter()).chain(crate::userfonts::TOOLS.iter()).chain(crate::voiceover::TOOLS.iter()).chain(crate::track::TOOLS.iter()).chain(crate::modes::TOOLS.iter()).chain(crate::cppfilm::TOOLS.iter()).chain(T.iter()).collect())
 }
 
 fn summarize(name: &str, a: &Value, v: &Value) -> String {
