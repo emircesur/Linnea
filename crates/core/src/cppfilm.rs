@@ -1085,6 +1085,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_build_waiting_for_another_stops_when_cancelled() {
+        let dir = std::env::temp_dir().join(format!("linnea-cpp-wait-{}", fastrand::u64(..)));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("film.cpp"), "// a film\n").unwrap();
+        std::fs::write(dir.join("linnea-cpp.js"), "old").unwrap();
+        let f = Film { id: "waiting".into(), dir: dir.clone() };
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let rep = Rep::new(std::sync::Arc::new(|_, _| {}), cancel.clone());
+        // another build holds the lock
+        let held = build_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let waiter = std::thread::spawn(move || ensure_with(&Config(json!({})), &f, true, &rep, true).map(|_| ()));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!waiter.is_finished(), "it waits for the build before it");
+        let t = Instant::now();
+        cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        let r = waiter.join().unwrap();
+        assert!(r.is_err(), "a cancelled wait is an error, not a build");
+        assert!(t.elapsed() < Duration::from_secs(2), "stopped in {:?}", t.elapsed());
+        drop(held);
+        // nothing was written: it never got past the wait
+        assert_eq!(std::fs::read_to_string(dir.join("linnea-cpp.js")).unwrap(), "old");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn compiler_errors_come_first_and_from_the_film_folder() {
         let dir = Path::new("/films/x");
         let text = "In file included from /films/x/film.cpp:1:\n/films/x/film.cpp:12:5: error: 'foo' was not declared\n   12 |     foo();\n      |     ^~~\nnote: something";

@@ -300,10 +300,15 @@ pub fn page_url_as_is(cfg: &Config, f: &Film, info: &Value) -> String {
 const SNAP_RECYCLE: usize = 240;
 
 pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<PathBuf>> {
+    frames_with(cfg, f, times, scale, &Rep::none())
+}
+
+/// frames, with the caller's cancel: a C++ film's build before them stops when the call is cancelled.
+pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep) -> Result<Vec<PathBuf>> {
     // a film written in C++: built first, so a page kept open from before the change is not used again (the new
     // scene moves rev); with no scene at all there is nothing to take a frame of
     if crate::cppfilm::is_cpp(f) {
-        let b = crate::cppfilm::ensure(cfg, f, false)?;
+        let b = crate::cppfilm::ensure_for(cfg, f, rep)?;
         if jb(&b, "ok") != Some(true) && !f.dir.join("scene.json").is_file() {
             bail!("film.cpp has not built yet, so there is no frame to show: {}", jsd(&b, "error", "the build failed"));
         }
@@ -1333,7 +1338,7 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
         };
     }
     times.truncate(FRAMES_MAX);
-    let files = frames(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()))?;
+    let files = frames_with(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()), &c.rep)?;
     let mut out = json!({"frames": times.iter().zip(&files).map(|(t, p)| json!({"t": t, "file": fwd(p)})).collect::<Vec<_>>(), "note": "open the files with Read to look at them"});
     // a C++ film whose last build failed shows its last good frames: say so, so they are not taken for the new code
     if crate::cppfilm::is_cpp(&f) {
