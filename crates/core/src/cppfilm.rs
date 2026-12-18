@@ -24,7 +24,7 @@ use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// The C++ source files a film may have (compiled: the first three).
-pub const SOURCES: &[&str] = &["cpp", "cc", "cxx", "hpp", "hh", "h"];
+pub const SOURCES: &[&str] = &["cpp", "cc", "cxx", "hpp", "hh", "h", "hxx", "inl", "ipp", "tpp", "inc"];
 const UNITS: &[&str] = &["cpp", "cc", "cxx"];
 /// Linnea's own files in a C++ film, replaced on every update.
 pub const KIT: &[&str] = &["linnea.hpp", "linnea-cpp.js"];
@@ -143,6 +143,8 @@ impl Compiler {
     fn of(prog: PathBuf, pre: Vec<String>, from: &'static str) -> Compiler {
         let stem = prog.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
         let msvc = stem == "cl" || stem == "clang-cl";
+        // zig is a C++ compiler through its `c++` word, also when settings name the program alone
+        let pre = if stem == "zig" && pre.first().map(|w| w.as_str()) != Some("c++") { std::iter::once("c++".to_string()).chain(pre).collect() } else { pre };
         let kind = if stem == "zig" { "zig" } else if msvc && stem == "cl" { "msvc" } else if stem.contains("clang") { "clang" } else { "gcc" };
         Compiler { prog, pre, msvc, kind, from, env: vec![] }
     }
@@ -353,12 +355,14 @@ pub fn trusted(dir: &Path) -> bool {
 /// Remember that this film's program may be built and run: a new mark in the film, and the folder with it here.
 pub fn trust(dir: &Path) -> Result<()> {
     let m: String = (0..4).map(|_| format!("{:016x}", fastrand::u64(..))).collect();
-    let mf = mark_file(dir);
-    if let Some(d) = mf.parent() {
+    put(dir, &mark_file(dir), m.as_bytes())?;
+    let p = trust_file();
+    if let Some(d) = p.parent() {
         std::fs::create_dir_all(d)?;
     }
-    std::fs::write(&mf, &m)?;
-    let p = trust_file();
+    // one change of the list at a time, also between Linnea's processes, so no approval is lost
+    let lock = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(p.with_extension("lock"))?;
+    lock.lock()?;
     let mut v = read_json_or(&p, json!({}));
     let k = key(dir);
     let mut list: Vec<Value> = ja(&v, "films").iter().filter(|x| x.is_object() && js(x, "path") != Some(k.as_str())).cloned().collect();
@@ -375,33 +379,67 @@ fn build_lock() -> &'static Mutex<()> {
     L.get_or_init(|| Mutex::new(()))
 }
 
-/// Put the newest kit into the film (the header and the page's player), and the editing engine the page loads.
-/// Each file is written to a new file of its own next to it and renamed over the old one: a rename replaces a
-/// link itself, so the copy never writes through a link to a file elsewhere, even one put there meanwhile.
+/// Write a file inside the film folder and nowhere else: to a new file of its own next to it (create_new: never
+/// an existing file, never through a link), then renamed over the old one, which replaces a link itself. A folder
+/// on the way that leads out of the film (a link) is refused. No copy over the old file when the rename fails.
+/// Make the folder `d` inside the film, after making sure that the part of it that is already there stays inside
+/// (no folder is made through a link to elsewhere).
+fn film_dir(film: &Path, d: &Path) -> Result<()> {
+    let root = film.canonicalize()?;
+    let mut have = d;
+    while std::fs::symlink_metadata(have).is_err() {
+        have = have.parent().ok_or_else(|| anyhow!("{} has no folder", fwd(d)))?;
+    }
+    if !have.canonicalize()?.starts_with(&root) {
+        bail!("{} leads out of the film folder (a link): nothing is written there", fwd(d));
+    }
+    std::fs::create_dir_all(d)?;
+    Ok(())
+}
+
+fn put(film: &Path, dst: &Path, bytes: &[u8]) -> Result<()> {
+    let parent = dst.parent().ok_or_else(|| anyhow!("no folder for {}", dst.display()))?;
+    film_dir(film, parent)?;
+    let name = dst.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let tmp = parent.join(format!(".{name}.{}-{:08x}.new", std::process::id(), fastrand::u32(..)));
+    {
+        use std::io::Write;
+        let mut fh = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        fh.write_all(bytes)?;
+    }
+    replace(&tmp, dst)
+}
+
+/// Rename `tmp` over `dst` in one step (a few tries: a virus scanner may hold `dst` for a moment on Windows). On
+/// failure `dst` stays as it was and `tmp` is removed.
+fn replace(tmp: &Path, dst: &Path) -> Result<()> {
+    let mut last = None;
+    for i in 0..10u64 {
+        match std::fs::rename(tmp, dst) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+        std::thread::sleep(Duration::from_millis(50 + 30 * i));
+    }
+    let _ = std::fs::remove_file(tmp);
+    Err(anyhow!("cannot replace {}: {}", fwd(dst), last.map(|e| e.to_string()).unwrap_or_default()))
+}
+
+/// Put the newest kit into the film (the header and the page's player), and the editing engine the page loads,
+/// each only when it differs (or is a link), written as `put` writes.
 pub fn refresh_kit(dir: &Path) -> Result<()> {
-    let put = |src: PathBuf, dst: PathBuf| -> Result<()> {
+    let one = |src: PathBuf, dst: PathBuf| -> Result<()> {
         let new = std::fs::read(&src)?;
         let link = std::fs::symlink_metadata(&dst).map(|m| m.file_type().is_symlink()).unwrap_or(false);
         if !link && std::fs::read(&dst).map(|old| old == new).unwrap_or(false) {
             return Ok(());
         }
-        let name = dst.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        let tmp = dst.with_file_name(format!(".{name}.{}-{:08x}.new", std::process::id(), fastrand::u32(..)));
-        {
-            use std::io::Write;
-            // create_new: never an existing file, never through a link
-            let mut fh = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
-            fh.write_all(&new)?;
-        }
-        rename_retry(&tmp, &dst).inspect_err(|_| {
-            let _ = std::fs::remove_file(&tmp);
-        })?;
-        Ok(())
+        put(dir, &dst, &new)
     };
     for f in KIT {
-        put(template().join(f), dir.join(f))?;
+        one(template().join(f), dir.join(f))?;
     }
-    put(library_dir().join("film-hooks").join("linnea2d.js"), dir.join("linnea2d.js"))
+    one(library_dir().join("film-hooks").join("linnea2d.js"), dir.join("linnea2d.js"))
 }
 
 /// The fonts the code names ("fonts/Inter-ExtraBold.ttf") that the film does not have yet, from Linnea's own.
@@ -416,29 +454,38 @@ fn bring_fonts(dir: &Path) {
                 continue;
             }
             let (from, to) = (lib.join(&name), dir.join("fonts").join(&name));
-            if from.is_file() && !to.exists() {
-                let _ = std::fs::create_dir_all(dir.join("fonts"));
-                let _ = std::fs::copy(&from, &to);
+            if from.is_file() && std::fs::symlink_metadata(&to).is_err() {
+                if let Ok(bytes) = std::fs::read(&from) {
+                    let _ = put(dir, &to, &bytes);
+                }
             }
         }
     }
 }
 
 /// The widths of the film's fonts, for linnea.hpp's textWidth / measureText ("F <file>\t<units per em>\t<default>",
-/// then "A <code>:<advance> ..."): Latin, Latin Extended, Greek, Cyrillic and the usual punctuation.
+/// then "A <code>:<advance> ..."): every character each font has. Kerning is not in it.
 fn write_metrics(dir: &Path, to: &Path) -> bool {
     let mut out = String::new();
     for p in font_files(dir) {
         let Ok(data) = std::fs::read(&p) else { continue };
         let Ok(face) = ttf_parser::Face::parse(&data, 0) else { continue };
-        let ranges = [(0x20u32, 0x24f), (0x370, 0x3ff), (0x400, 0x4ff), (0x2000, 0x206f), (0x20a0, 0x20bf), (0x2100, 0x2122)];
-        let mut adv = vec![];
-        for (a, b) in ranges {
-            for cp in a..=b {
-                let Some(ch) = char::from_u32(cp) else { continue };
-                if let Some(w) = face.glyph_index(ch).and_then(|g| face.glyph_hor_advance(g)) {
-                    adv.push((cp, w));
+        // every character the font has (combining marks with their zero width too)
+        let mut cps = std::collections::BTreeSet::new();
+        if let Some(cmap) = face.tables().cmap {
+            for t in cmap.subtables {
+                if t.is_unicode() {
+                    t.codepoints(|cp| {
+                        cps.insert(cp);
+                    });
                 }
+            }
+        }
+        let mut adv = vec![];
+        for cp in cps.into_iter().take(80_000) {
+            let Some(ch) = char::from_u32(cp) else { continue };
+            if let Some(w) = face.glyph_index(ch).and_then(|g| face.glyph_hor_advance(g)) {
+                adv.push((cp, w));
             }
         }
         if adv.is_empty() {
@@ -455,12 +502,15 @@ fn write_metrics(dir: &Path, to: &Path) -> bool {
             out.push_str(&format!("A {}\n", line.join(" ")));
         }
     }
-    !out.is_empty() && std::fs::write(to, out).is_ok()
+    !out.is_empty() && put(dir, to, out.as_bytes()).is_ok()
 }
 
 /// The page's canvas at the film's size: the page was written at the size the film had then.
 fn size_page(dir: &Path, w: &str, h: &str) {
     let p = dir.join("index.html");
+    if std::fs::symlink_metadata(&p).map(|m| m.file_type().is_symlink()).unwrap_or(true) {
+        return;
+    }
     let Ok(html) = std::fs::read_to_string(&p) else { return };
     let Some(at) = html.find("<canvas id=\"c\"") else { return };
     let Some(len) = html[at..].find('>') else { return };
@@ -473,7 +523,7 @@ fn size_page(dir: &Path, w: &str, h: &str) {
     };
     let new = set(&set(tag, "width", w), "height", h);
     if new != tag {
-        let _ = std::fs::write(&p, format!("{}{new}{}", &html[..at], &html[at + len..]));
+        let _ = put(dir, &p, format!("{}{new}{}", &html[..at], &html[at + len..]).as_bytes());
     }
 }
 
@@ -481,7 +531,7 @@ fn size_page(dir: &Path, w: &str, h: &str) {
 struct Want {
     src: String,
     args: Vec<String>,
-    tool: String,
+    tool: Value,
 }
 
 fn wanted(cfg: &Config, f: &Film) -> Want {
@@ -492,9 +542,10 @@ fn wanted(cfg: &Config, f: &Film) -> Want {
         "--fps".into(), format!("{}", jfd(&info, "fps", 30.0)),
         "--dur".into(), format!("{}", jfd(&info, "dur", 10.0)),
     ];
+    // each word on its own, so ["-DA=1 -DB=2"] and ["-DA=1", "-DB=2"] differ
     let tool = match compiler_soon(cfg) {
-        Some(c) => format!("{} {} | {}", fwd(&c.prog), c.pre.join(" "), flags(cfg).join(" ")),
-        None => "none".into(),
+        Some(c) => json!({"prog": fwd(&c.prog), "words": c.pre, "flags": flags(cfg)}),
+        None => json!("none"),
     };
     Want { src: fingerprint(&f.dir), args, tool }
 }
@@ -504,15 +555,18 @@ fn stamp_path(f: &Film) -> PathBuf {
 }
 
 /// The film's scene is older than its code (or was made at another size, frame rate or length, or with another
-/// compiler, or before one was there).
+/// compiler, or before one was there). A film that came from elsewhere is "due" only until the page says so.
 pub fn stale(cfg: &Config, f: &Film) -> bool {
+    if !trusted(&f.dir) {
+        return jb(&last_build(f), "untrusted") != Some(true);
+    }
     let w = wanted(cfg, f);
     let st = read_json_or(&stamp_path(f), json!({}));
     (!f.dir.join("scene.json").is_file() && jb(&st, "ok") != Some(false))
         || js(&st, "src") != Some(w.src.as_str())
         || st["args"] != json!(w.args)
-        || js(&st, "tool") != Some(w.tool.as_str())
-        || jb(&st, "trusted").unwrap_or(true) != trusted(&f.dir)
+        || st["tool"] != w.tool
+        || jb(&st, "trusted") != Some(true)
 }
 
 /// The last build, as the page sees it.
@@ -520,43 +574,44 @@ pub fn last_build(f: &Film) -> Value {
     read_json_or(&f.dir.join("cpp-build.json"), Value::Null)
 }
 
-/// One build at a time for a film, also between Linnea's processes (the app, the terminal, an agent's server):
-/// a lock file in the film's .videohub, taken over when the process that made it is long gone.
-struct FileLock(PathBuf);
+/// The last build's result goes with the stamp (the same id), else it is not this build's: built again, at most
+/// every half minute (the result could not be written: cpp-build.json read-only, a folder...).
+fn published(f: &Film) -> std::result::Result<Value, bool> {
+    let b = last_build(f);
+    let st = read_json_or(&stamp_path(f), json!({}));
+    if b.is_object() && st["id"].is_string() && b["id"] == st["id"] {
+        return Ok(b);
+    }
+    let age = std::fs::metadata(stamp_path(f)).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).unwrap_or_default();
+    Err(age > Duration::from_secs(30))
+}
+
+/// A build is due: the code changed, or the last result was not kept and half a minute has passed.
+fn due(cfg: &Config, f: &Film) -> bool {
+    stale(cfg, f) || (trusted(&f.dir) && published(f) == Err(true))
+}
+
+/// One build at a time for a film, also between Linnea's processes (the app, the terminal, an agent's server): the
+/// system's lock on a file in the film's .videohub, which ends with the process that holds it.
+struct FileLock(#[allow(dead_code)] std::fs::File);
 impl FileLock {
     fn take(dir: &Path, wait: bool, rep: &Rep) -> Result<Option<FileLock>> {
-        let p = dir.join(".videohub").join("cpp").join("build.lock");
-        if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d)?;
-        }
-        let given_up = COMPILE_LIMIT + RUN_LIMIT + Duration::from_secs(60);
+        let d = dir.join(".videohub").join("cpp");
+        film_dir(dir, &d)?;
+        let fh = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(d.join("build.lock"))?;
         loop {
-            match std::fs::OpenOptions::new().write(true).create_new(true).open(&p) {
-                Ok(mut fh) => {
-                    use std::io::Write;
-                    let _ = write!(fh, "{} {}", std::process::id(), now_ms());
-                    return Ok(Some(FileLock(p)));
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    let old = std::fs::metadata(&p).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).unwrap_or_default();
-                    if old > given_up {
-                        let _ = std::fs::remove_file(&p);
-                        continue;
-                    }
+            match fh.try_lock() {
+                Ok(()) => return Ok(Some(FileLock(fh))),
+                Err(std::fs::TryLockError::WouldBlock) => {
                     if !wait {
                         return Ok(None);
                     }
                     rep.check()?;
                     std::thread::sleep(Duration::from_millis(150));
                 }
-                Err(e) => return Err(e.into()),
+                Err(std::fs::TryLockError::Error(e)) => return Err(e.into()),
             }
         }
-    }
-}
-impl Drop for FileLock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
     }
 }
 
@@ -566,37 +621,56 @@ pub fn ensure(cfg: &Config, f: &Film, force: bool) -> Result<Value> {
     ensure_with(cfg, f, force, &Rep::none(), true).map(|v| v.unwrap_or(Value::Null))
 }
 
+fn untrusted_note(f: &Film) -> Value {
+    json!({"ok": false, "untrusted": true, "error": format!("film.cpp was not built: this C++ film was not made on this computer, and building it runs its code as a program here. If you trust it, allow it once: \"Build and run it\" on the film's page in Linnea, `linnea hub_cpp_build film={} allow=true` in a terminal, or an agent's hub_cpp_build allow=true (Linnea then asks you in a dialog).", f.id)})
+}
+
 /// As ensure, cancelled through `rep` (a render that was stopped stops its build too); with `wait` false it
 /// returns None when another build of the film is running.
 fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Result<Option<Value>> {
     if !is_cpp(f) {
         bail!("{} is not a film written in C++ (no film.cpp)", f.id);
     }
-    let _g = if wait {
-        build_lock().lock().unwrap_or_else(|e| e.into_inner())
-    } else {
+    let _g = loop {
         match build_lock().try_lock() {
-            Ok(g) => g,
-            Err(_) => return Ok(None),
+            Ok(g) => break g,
+            Err(std::sync::TryLockError::Poisoned(e)) => break e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                if !wait {
+                    return Ok(None);
+                }
+                rep.check()?;
+                std::thread::sleep(Duration::from_millis(50));
+            }
         }
     };
+    rep.check()?;
+    // the page's player is needed before anything else: it shows why a film is not built
     refresh_kit(&f.dir)?;
+    if !trusted(&f.dir) {
+        // a film from elsewhere: nothing else is written into it (no fonts, no page size, no build state)
+        let b = last_build(f);
+        if jb(&b, "untrusted") == Some(true) {
+            return Ok(Some(b));
+        }
+        let mut out = untrusted_note(f);
+        out["at"] = json!(now_ms());
+        put(&f.dir, &f.dir.join("cpp-build.json"), serde_json::to_string_pretty(&out)?.as_bytes())?;
+        return Ok(Some(out));
+    }
     bring_fonts(&f.dir);
     let fresh = |f: &Film| -> Option<Value> {
         if force || stale(cfg, f) {
             return None;
         }
-        let mut b = last_build(f);
-        if !b.is_object() {
-            // its result could not be kept (cpp-build.json): built again, at most every half minute
-            let age = std::fs::metadata(stamp_path(f)).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).unwrap_or_default();
-            if age > Duration::from_secs(30) {
-                return None;
+        match published(f) {
+            Ok(mut b) => {
+                b["fresh"] = json!(true);
+                Some(b)
             }
-            return Some(json!({"ok": false, "error": "the last build's result could not be written to cpp-build.json in the film folder (is it read-only, or a folder?): fix that, then hub_cpp_build"}));
+            Err(true) => None,
+            Err(false) => Some(json!({"ok": false, "error": "the last build's result could not be written to cpp-build.json in the film folder (is it read-only, or a folder?): fix that, then hub_cpp_build"})),
         }
-        b["fresh"] = json!(true);
-        Some(b)
     };
     if let Some(b) = fresh(f) {
         return Ok(Some(b));
@@ -606,26 +680,24 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
     if let Some(b) = fresh(f) {
         return Ok(Some(b));
     }
+    rep.check()?;
     let w = wanted(cfg, f);
     size_page(&f.dir, &w.args[1], &w.args[3]);
-    let ok_to_run = trusted(&f.dir);
-    let res = if ok_to_run {
-        build(cfg, f, &w.args, rep)
-    } else {
-        Ok(json!({"ok": false, "untrusted": true, "error": format!("film.cpp was not built: this C++ film was not made on this computer, and building it runs its code as a program here. If you trust it, allow it once: \"Build and run it\" on the film's page in Linnea, `linnea hub_cpp_build film={} allow=true` in a terminal, or an agent's hub_cpp_build allow=true (Linnea then asks you in a dialog).", f.id)}))
-    };
+    let res = build(cfg, f, &w.args, rep);
     // stopped: no result is kept, so the next look builds again
     rep.check()?;
     let mut out = match res {
         Ok(v) => v,
         Err(e) => json!({"ok": false, "error": e.to_string()}),
     };
+    let id = format!("{:016x}", fastrand::u64(..));
     out["at"] = json!(now_ms());
+    out["id"] = json!(id);
     // the page reads it: the error goes on top of the frames, and the preview reloads because it changed
-    let published = write_json(&f.dir.join("cpp-build.json"), &out);
-    // kept as done even when that failed, so the same code is not built again every second; fresh() looks again
-    let _ = write_json(&stamp_path(f), &json!({"src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": ok_to_run}));
-    published.map_err(|e| anyhow!("the build's result could not be written to cpp-build.json: {e}"))?;
+    let shown = put(&f.dir, &f.dir.join("cpp-build.json"), serde_json::to_string_pretty(&out)?.as_bytes());
+    // the stamp names this build; when the result above was not kept the two differ, and published() says so
+    put(&f.dir, &stamp_path(f), serde_json::to_string_pretty(&json!({"id": id, "src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": true}))?.as_bytes())?;
+    shown.map_err(|e| anyhow!("the build's result could not be written to cpp-build.json: {e}"))?;
     Ok(Some(out))
 }
 
@@ -634,9 +706,9 @@ pub fn ensure_for(cfg: &Config, f: &Film, rep: &Rep) -> Result<Value> {
     ensure_with(cfg, f, false, rep, true).map(|v| v.unwrap_or(Value::Null))
 }
 
-/// Start a build in the background when the code changed (the app's preview asks every second); never waits.
+/// Start a build in the background when one is due (the app's preview asks every second); never waits.
 pub fn poke(cfg: &Config, f: &Film) {
-    if !is_cpp(f) || !stale(cfg, f) {
+    if !is_cpp(f) || !due(cfg, f) {
         return;
     }
     let (cfg, f) = (cfg.clone(), Film { id: f.id.clone(), dir: f.dir.clone() });
@@ -811,7 +883,8 @@ fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
         return Ok(json!({"ok": false, "stage": "run", "compiler": name, "error": "the program did not write a Linnea scene: end film.cpp with LINNEA_FILM(setup, renderOut) and include linnea.hpp"}));
     }
     let bytes = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
-    rename_retry(&tmp, dir.join("scene.json"))?;
+    // in one step, never copied over: the old scene stays whole when this fails
+    replace(&tmp, &dir.join("scene.json"))?;
     let frames = ja(&scene, "frames").len();
     let elements: Vec<String> = scene["els"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
     let warnings = errors_of(&compiled.stderr, &dir);

@@ -28,7 +28,7 @@
 // instead of rand(). Linnea draws frames in any order.
 //
 // Text: g.text() takes "\n" for more lines; textWidth(s, px, weight, family) and g.measureText(s) are exact for a
-// family loaded with film.font() (Linnea reads the font file's widths), an estimate for any other.
+// family loaded with film.font() (Linnea reads the font file's widths; kerning is not counted), an estimate for any other.
 // globalAlpha inside an element is kept as a share of the element's own alpha, so the opacity the person gives it
 // in Linnea multiplies it; the helpers' `alpha` multiplies the alpha in force. Each g.el() draws in a state of its
 // own: what it sets (alpha, font, styles) ends with it, as on the page.
@@ -137,7 +137,7 @@ namespace detail {
 inline std::string exact(double v) {
   if (!std::isfinite(v)) return "0";
   char b[40];
-  std::snprintf(b, sizeof b, "%.10g", v);
+  std::snprintf(b, sizeof b, "%.17g", v);   // the same double back: 2 / 30. stays frame 2
   return b;
 }
 inline std::string num(double v) {

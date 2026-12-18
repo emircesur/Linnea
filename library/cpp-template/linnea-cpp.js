@@ -100,11 +100,12 @@
       if (s !== sub.text0) return false;
       if (now.length === 1) { g[op](now[0], x, y, ...rest); return true; }
     } else {
-      // a line of the old text: the first one draws the new text, the others are left out
-      const k = old.indexOf(s);
-      if (k < 0) return false;
-      if (k > 0) return sub.seen;
-      sub.seen = true;
+      // the old text's lines come one after another: the first one draws the new text, the others are left
+      // out ("A\nA" too); a line out of turn is drawn as it is
+      if (s !== old[sub.k]) return false;
+      const k = sub.k;
+      sub.k = (sub.k + 1) % old.length;
+      if (k > 0) return true;
     }
     let lh = fontPx() * 1.15;
     if (old.length > 1) {
@@ -125,7 +126,7 @@
     // globalAlpha inside an element is kept as a share of the alpha it started with ("ga"), so the opacity the
     // person gave it (KE) multiplies it
     const base = g.globalAlpha;
-    if (sub && sub.text !== undefined) sub.seen = false;
+    if (sub && sub.text !== undefined) sub.k = 0;
     for (let i = 0; i < list.length; i++) {
       const c = list[i], op = c[0];
       switch (op) {

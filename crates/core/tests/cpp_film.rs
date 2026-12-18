@@ -130,26 +130,46 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
         cppfilm::refresh_kit(&copy).unwrap();
         assert_eq!(std::fs::read_to_string(&outside).unwrap(), "keep me");
         assert!(!std::fs::symlink_metadata(copy.join("linnea-cpp.js")).unwrap().file_type().is_symlink());
+        // its .videohub a link to a folder elsewhere: before the person's yes nothing is written there
+        let away = home.join("away");
+        std::fs::create_dir_all(&away).unwrap();
+        let _ = std::fs::remove_dir_all(copy.join(".videohub"));
+        std::os::unix::fs::symlink(&away, copy.join(".videohub")).unwrap();
+        assert_eq!(cppfilm::ensure(&cfg, &g, false).unwrap()["untrusted"], json!(true));
+        assert_eq!(std::fs::read_dir(&away).unwrap().count(), 0, "nothing written through the link: {:?}", std::fs::read_dir(&away).unwrap().flatten().map(|e| e.path()).collect::<Vec<_>>());
+        // and approving it does not write through it either
+        assert!(cppfilm::trust(&copy).is_err());
+        assert_eq!(std::fs::read_dir(&away).unwrap().count(), 0);
     }
     let again = cppfilm::ensure(&cfg, &g, false).unwrap();
     assert_eq!(again["untrusted"], json!(true));
 
     // a render that is stopped stops the film's program too, and leaves no result behind
-    let stuck = src.replace("g.bg(\"#121212\");", "g.bg(\"#121212\"); for (volatile long i = 0;; i = i + 1) {}");
+    // (the film says when it is drawing, so it is the program that is stopped, not the compiler)
+    let started = f.dir.join("drawing.txt");
+    let _ = std::fs::remove_file(&started);
+    let stuck = src.replace("g.bg(\"#121212\");", "g.bg(\"#121212\"); if (std::FILE* s = std::fopen(\"drawing.txt\", \"w\")) std::fclose(s); for (volatile long i = 0;; i = i + 1) {}");
     std::fs::write(f.dir.join("film.cpp"), stuck).unwrap();
     let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let rep = linnea_core::proc::Rep::new(std::sync::Arc::new(|_, _| {}), cancel.clone());
+    let seen = started.clone();
     let stopper = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(4));
+        let t = std::time::Instant::now();
+        while !seen.is_file() && t.elapsed() < std::time::Duration::from_secs(120) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        seen.is_file()
     });
     let t = std::time::Instant::now();
     let r = cppfilm::ensure_for(&cfg, &f, &rep);
-    stopper.join().unwrap();
+    assert!(stopper.join().unwrap(), "the film's program never started drawing");
     assert!(r.is_err(), "{r:?}");
-    assert!(t.elapsed() < std::time::Duration::from_secs(30), "stopped in {:?}", t.elapsed());
+    assert!(t.elapsed() < std::time::Duration::from_secs(150), "stopped in {:?}", t.elapsed());
     assert!(cppfilm::stale(&cfg, &f), "a stopped build is not kept as the film's result");
-    assert!(!f.dir.join(".videohub/cpp/build.lock").exists());
+    // the film's build lock is free again
+    let lock = std::fs::OpenOptions::new().write(true).open(f.dir.join(".videohub/cpp/build.lock")).unwrap();
+    lock.try_lock().expect("the build lock is still held");
 
     let _ = std::fs::remove_dir_all(&home);
 }

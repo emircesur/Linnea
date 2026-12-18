@@ -196,8 +196,8 @@ LINNEA_FILM(setup, renderOut)
   under `checks.not_editable`), and the picture a pure function of `t` (no clocks, no state between frames,
   `rand(seed)`).
 - Text: `g.text()` takes `\n` for more lines (`lineHeight`). `textWidth(s, px, weight, family)` and
-  `g.measureText(s)` are exact for a family loaded with `film.font()` (Linnea reads the widths out of the font
-  file; a `"fonts/X.ttf"` named in the code that is one of Linnea's own fonts is copied in by itself), an
+  `g.measureText(s)` use the advance widths of a family loaded with `film.font()` (Linnea reads them out of the
+  font file; kerning and ligatures are not counted, so leave a little room; a `"fonts/X.ttf"` named in the code that is one of Linnea's own fonts is copied in by itself), an
   estimate for any other. `globalAlpha` inside an element is kept as a share of the element's own, so the
   opacity the person gives it in Linnea still applies; `g.text` / `g.rect` / `g.circle`'s `alpha` multiplies.
 - Linnea builds the film whenever its code changes (film.cpp, any .cpp / .hpp in the folder and anywhere in

@@ -280,6 +280,12 @@ pub fn page_url(cfg: &Config, f: &Film, info: &Value) -> String {
     if crate::cppfilm::is_cpp(f) {
         let _ = crate::cppfilm::ensure(cfg, f, false);
     }
+    page_url_as_is(cfg, f, info)
+}
+
+/// The page's address without building a C++ film first: for the callers that built it themselves (a render, with
+/// its own cancelling, and frames) and must not start another build that nobody looks at.
+pub fn page_url_as_is(cfg: &Config, f: &Film, info: &Value) -> String {
     let port = crate::server::film_port();
     if port > 0 {
         format!("http://127.0.0.1:{port}{}", jsd(info, "url", ""))
@@ -306,7 +312,7 @@ pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<P
     let (w, h) = (jfd(&info, "width", 1920.0) as u32, jfd(&info, "height", 1080.0) as u32);
     let key = format!("{}@{}x{}#{}", f.id, w, h, rev(f));
     let open = || -> Result<Page> {
-        let mut p = Page::open(cfg, &page_url(cfg, f, &info), w, h, false)?;
+        let mut p = Page::open(cfg, &page_url_as_is(cfg, f, &info), w, h, false)?;
         p.wait_ready(Duration::from_secs(45))?;
         Ok(p)
     };
@@ -755,7 +761,7 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let queue = Arc::new(Mutex::new(todo.iter().copied().collect::<std::collections::VecDeque<usize>>()));
     let done = Arc::new(AtomicUsize::new(0));
     let fail: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    let url = crate::langs::url_for(&page_url(cfg, f, &info), &lang);
+    let url = crate::langs::url_for(&page_url_as_is(cfg, f, &info), &lang);
     let scale = jf(a, "scale").unwrap_or(if preview { 0.5 } else { 1.0 }).clamp(0.25, 1.0);
     let enc = jsd(a, "encoder", "auto").to_string();
     let quality = if alpha || fmt.lossless_in { 0 } else if preview { 80 } else { jfd(a, "quality", 94.0) as u32 };
@@ -1075,7 +1081,9 @@ fn new_cpp_film(cfg: &Config, title: &str, dir: &Path, w: u32, h: u32, fps: f64,
     let pj = json!({"title": title, "status": "in-progress", "code": "cpp", "live": {"page": "index.html", "fps": fps, "dur": dur, "width": w, "height": h}, "render": {"env": {"DUR": format!("{dur}")}}});
     write_json(&dir.join(".videohub").join("project.json"), &pj)?;
     let f = scan(cfg).into_iter().find(|f| f.dir == dir).ok_or_else(|| anyhow!("the new film was not found after creating it"))?;
-    let build = crate::cppfilm::ensure(cfg, &f, true)?;
+    // the film exists from here on: a build that cannot even keep its result is reported in it, not as a failure
+    // to make the film (a retry would make a second one)
+    let build = crate::cppfilm::ensure(cfg, &f, true).unwrap_or_else(|e| json!({"ok": false, "error": e.to_string()}));
     let next = if jb(&build, "no_compiler") == Some(true) {
         format!("this computer has no C++ compiler yet: {} Then call hub_cpp_build.", jsd(&build, "error", ""))
     } else {
@@ -1327,6 +1335,14 @@ fn t_frame(c: &Ctx, a: &Value) -> Result<Value> {
     times.truncate(FRAMES_MAX);
     let files = frames(&c.cfg, &f, &times, jfd(a, "scale", mode.frame_scale()))?;
     let mut out = json!({"frames": times.iter().zip(&files).map(|(t, p)| json!({"t": t, "file": fwd(p)})).collect::<Vec<_>>(), "note": "open the files with Read to look at them"});
+    // a C++ film whose last build failed shows its last good frames: say so, so they are not taken for the new code
+    if crate::cppfilm::is_cpp(&f) {
+        let b = crate::cppfilm::last_build(&f);
+        if jb(&b, "ok") != Some(true) {
+            out["cpp_build"] = b;
+            out["note"] = json!("film.cpp did not build (cpp_build.error): these are the LAST GOOD frames with the error on top, not the new code. Fix film.cpp, then look again");
+        }
+    }
     if files.len() > 1 && files.len() <= SHEET_MAX {
         let s = vh(&f, &format!("snaps/sheet-{}.jpg", now_ms()));
         if sheet(&c.cfg, &files, &s, mode.sheet_tile()).is_ok() {
@@ -1532,10 +1548,12 @@ fn film_path(f: &Film, rel: &str, write: bool) -> Result<PathBuf> {
         if parts.len() > 1 && skipped(parts[0]) && parts[0] != "puppets" {
             bail!("{} holds Linnea's own data (notes, versions, renders); it is not written by hand", parts[0]);
         }
-        match name {
+        // compared in lower case: on Windows and macOS SCENE.json is scene.json
+        let lower = name.to_lowercase();
+        match lower.as_str() {
             "linnea2d.js" | "kesit2d.js" => bail!("linnea2d.js is Linnea's engine and is replaced on every update; put the change in film.js"),
-            "linnea.hpp" | "linnea-cpp.js" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{name} is Linnea's C++ kit and is replaced on every build; put the change in film.cpp"),
-            "scene.json" | "cpp-build.json" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{name} is what Linnea made from film.cpp; change film.cpp and it is made again"),
+            "linnea.hpp" | "linnea-cpp.js" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{lower} is Linnea's C++ kit and is replaced on every build; put the change in film.cpp"),
+            "scene.json" | "cpp-build.json" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{lower} is what Linnea made from film.cpp; change film.cpp and it is made again"),
             "tweaks.json" => bail!("tweaks.json holds the user's own edits and layers; change them with hub_2d"),
             "links.json" if parts.len() > 1 => bail!("puppets/links.json is kept by puppet_link and puppet_sync"),
             _ => {}
