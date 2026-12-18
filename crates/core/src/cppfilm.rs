@@ -857,9 +857,9 @@ fn pin_scene(f: &Film) -> Result<Pinned> {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
             let Some(rest) = n.strip_prefix("render-").and_then(|r| r.strip_suffix(".json")) else { continue };
-            // render-<seconds>-<random>; an older render-<random> has no time and goes as well
+            // render-<seconds>-<random>; a name without a time is left alone (it may be a render still running)
             let at = rest.split_once('-').and_then(|(t, _)| t.parse::<u64>().ok());
-            if at.is_none_or(|t| now.saturating_sub(t) > 86_400) {
+            if at.is_some_and(|t| now.saturating_sub(t) > 86_400) {
                 let _ = std::fs::remove_file(e.path());
             }
         }
