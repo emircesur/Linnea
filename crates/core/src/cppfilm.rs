@@ -376,13 +376,27 @@ fn build_lock() -> &'static Mutex<()> {
 }
 
 /// Put the newest kit into the film (the header and the page's player), and the editing engine the page loads.
-/// A kit file that is a link is taken away first, so the copy never writes through it to a file elsewhere.
+/// Each file is written to a new file of its own next to it and renamed over the old one: a rename replaces a
+/// link itself, so the copy never writes through a link to a file elsewhere, even one put there meanwhile.
 pub fn refresh_kit(dir: &Path) -> Result<()> {
     let put = |src: PathBuf, dst: PathBuf| -> Result<()> {
-        if std::fs::symlink_metadata(&dst).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
-            std::fs::remove_file(&dst)?;
+        let new = std::fs::read(&src)?;
+        let link = std::fs::symlink_metadata(&dst).map(|m| m.file_type().is_symlink()).unwrap_or(false);
+        if !link && std::fs::read(&dst).map(|old| old == new).unwrap_or(false) {
+            return Ok(());
         }
-        crate::layers::copy_if_changed(&src, &dst)
+        let name = dst.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let tmp = dst.with_file_name(format!(".{name}.{}-{:08x}.new", std::process::id(), fastrand::u32(..)));
+        {
+            use std::io::Write;
+            // create_new: never an existing file, never through a link
+            let mut fh = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+            fh.write_all(&new)?;
+        }
+        rename_retry(&tmp, &dst).inspect_err(|_| {
+            let _ = std::fs::remove_file(&tmp);
+        })?;
+        Ok(())
     };
     for f in KIT {
         put(template().join(f), dir.join(f))?;

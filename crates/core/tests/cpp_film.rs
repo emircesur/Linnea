@@ -120,6 +120,17 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
         std::fs::copy(f.dir.join(name), copy.join(name)).unwrap();
     }
     assert!(!cppfilm::trusted(&copy));
+    // a kit file that is a link to a file elsewhere: the refresh replaces the link, the file elsewhere stays
+    #[cfg(unix)]
+    {
+        let outside = home.join("outside.txt");
+        std::fs::write(&outside, "keep me").unwrap();
+        std::fs::remove_file(copy.join("linnea-cpp.js")).unwrap();
+        std::os::unix::fs::symlink(&outside, copy.join("linnea-cpp.js")).unwrap();
+        cppfilm::refresh_kit(&copy).unwrap();
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "keep me");
+        assert!(!std::fs::symlink_metadata(copy.join("linnea-cpp.js")).unwrap().file_type().is_symlink());
+    }
     let again = cppfilm::ensure(&cfg, &g, false).unwrap();
     assert_eq!(again["untrusted"], json!(true));
 
