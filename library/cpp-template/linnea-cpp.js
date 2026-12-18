@@ -192,7 +192,14 @@
     // edit is the person's own (text, colour) even when it happens to be what the code drew at another second
     // (KE.v reads the edits the frame uses: the person's own with the language's texts laid over them)
     const v = (k, prop) => (typeof window.KE.v === 'function' ? window.KE.v(k, prop, undefined) : (all[k] || {})[prop]);
-    const has = (k, prop) => v(k, prop) !== undefined || (prop === 'text' && (v(k, 'num') !== undefined || v(k, 'prog') !== undefined)) || (v(k, 'keys') || []).some((y) => y && y[prop] !== undefined);
+    // as the edits apply at this second: a text key from its second on, a counting number (num / prog, set or
+    // keyed) always; a colour is set, not keyed
+    const has = (k, prop) => {
+      if (v(k, prop) !== undefined) return true;
+      if (prop !== 'text') return false;
+      if (v(k, 'num') !== undefined || v(k, 'prog') !== undefined) return true;
+      return (v(k, 'keys') || []).some((y) => y && (y.num !== undefined || y.prog !== undefined || (y.text !== undefined && y.t <= t)));
+    };
     const one = (key, def, base) => window.KE.one(g, key, t, def, (p, tt) => {
       let fr = frameOf(tt);
       if (held && e && e.first >= 0 && !at(id, fr)) {
