@@ -187,7 +187,9 @@ LINNEA_FILM(setup, renderOut)
 - `g` has the HTML canvas calls by the same names: `save`, `restore`, `translate`, `rotate` (radians), `scale`,
   `fillStyle`, `strokeStyle`, `lineWidth`, `globalAlpha`, `font`, `textAlign`, `beginPath`, `moveTo`, `lineTo`,
   `bezierCurveTo`, `arc`, `ellipse`, `roundRect`, `fill`, `stroke`, `clip`, `fillRect`, `fillText`,
-  `drawImage("pictures/x.png", ...)`, `fillLinear` / `fillRadial` for gradients, `shadowColor`, `filter`…; and the
+  `drawImage("pictures/x.png", ...)`, `drawVideo("footage/x.mp4", at, x, y, w, h, {.fit = "cover", .loop})`
+  (footage: `at` is the file's second, worked out from t such as `t - 2.0`; renders seek every frame exactly, the
+  sound is not used), `fillLinear` / `fillRadial` for gradients, `shadowColor`, `filter`…; and the
   template's helpers `g.bg`, `g.text`, `g.rect`, `g.circle`, `g.line`, `g.puppet(id, {.use = ...})`.
 - `Def` fields go in this order (C++20 designated initializers): `label, x, y, t0, t1, text, color`. Draw with
   `p.text` and `p.color`, so the person's re-typing and recolouring show. Without t0 / t1 an element is on screen

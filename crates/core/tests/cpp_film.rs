@@ -58,6 +58,18 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     assert!(cppfilm::stale(&cfg, &f), "same time, other contents");
     assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
     assert!(std::fs::read_to_string(f.dir.join("scene.json")).unwrap().contains("Start there"));
+    // footage: the file is loaded before the first frame, and every frame names the second of it it shows
+    let with_clip = src0.replacen(
+        "g.bg(\"#121212\");",
+        "g.bg(\"#121212\"); g.el(\"clip\", {.label = \"Clip\"}, [&] { g.drawVideo(\"footage/a.mp4\", t - 1.0 / 3, 0, 0, 160, 90, {.fit = \"contain\", .loop = true}); });",
+        1,
+    );
+    std::fs::write(&cpp, with_clip.replace("\"Start here\"", "\"Start there\"")).unwrap();
+    assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+    let scene = read(&f.dir.join("scene.json"));
+    assert_eq!(scene["videos"], json!(["footage/a.mp4"]));
+    let ops = scene["blocks"].to_string();
+    assert!(ops.contains(r#"["vid","footage/a.mp4",0.666667,0,0,160,90,"contain",true]"#), "frame 30 shows second 2/3: {}", &ops[..ops.len().min(2000)]);
     // a header deep in include/ counts too
     std::fs::create_dir_all(f.dir.join("include/parts")).unwrap();
     std::fs::write(f.dir.join("include/parts/colours.hpp"), "#pragma once\n").unwrap();

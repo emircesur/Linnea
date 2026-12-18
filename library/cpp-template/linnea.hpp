@@ -1,7 +1,7 @@
 // linnea.hpp: write a Linnea film in C++.
 //
 // The film is a C++ program that draws every frame on a canvas with the same calls as an HTML canvas
-// (fillRect, arc, fillText, drawImage, gradients...). Linnea compiles it, runs it once over the whole film
+// (fillRect, arc, fillText, drawImage, gradients...), and footage with drawVideo. Linnea compiles it, runs it once over the whole film
 // and keeps what each frame drew (scene.json). The app then plays it live, the person clicks, drags,
 // re-types, recolours and retimes every element by hand, and the same frames go to the renderer. Nothing
 // here encodes video, opens windows or depends on any library: one header, the C++ standard library only.
@@ -119,6 +119,13 @@ struct Scene {
 struct Stop {
   double at;
   std::string color;
+};
+
+// How g.drawVideo() puts footage in its box: cover (fills it, cut to fit), contain (all of it, bars left
+// empty) or fill (stretched); loop: a time past the file's end starts it again.
+struct VideoFit {
+  std::string fit = "cover";
+  bool loop = false;
 };
 
 // How g.text() writes: the same options as the JavaScript template's text().
@@ -337,6 +344,7 @@ struct Bake {
   std::unordered_map<std::string, size_t> elIx;
   std::vector<Scene> scenes;
   std::set<std::string> images;
+  std::set<std::string> videos;
   std::vector<std::vector<std::string>> fonts;   // family, file, weight, style
   int frame = 0;
 
@@ -477,6 +485,15 @@ class Canvas {
   void drawImage(const std::string& src, double x, double y, double w, double h) { img(src, n(x) + "," + n(y) + "," + n(w) + "," + n(h)); }
   void drawImage(const std::string& src, double sx, double sy, double sw, double sh, double dx, double dy, double dw, double dh) {
     img(src, n(sx) + "," + n(sy) + "," + n(sw) + "," + n(sh) + "," + n(dx) + "," + n(dy) + "," + n(dw) + "," + n(dh));
+  }
+  // Footage from the film folder (footage/talk.mp4): the picture at second `at` of the file, in the box x, y,
+  // w x h. `at` is yours to work out from t, so the film stays a function of t: t - 2.0 starts the file at the
+  // film's second 2, (t - 2.0) * 0.5 + 10 plays it at half speed from its 10th second. Before 0 it shows the
+  // first picture, past the end the last one (or loops). The page seeks the file to exactly that picture in
+  // every frame of a render; its sound is not used (put the sound in the film's mix).
+  void drawVideo(const std::string& src, double at, double x, double y, double w, double h, const VideoFit& o = {}) {
+    detail::bake().videos.insert(src);
+    op("\"vid\"," + detail::str(src) + "," + n(at, 6) + "," + n(x) + "," + n(y) + "," + n(w) + "," + n(h) + "," + detail::str(o.fit) + "," + (o.loop ? "true" : "false"));
   }
 
   // ---- the template's helpers ----
@@ -683,6 +700,8 @@ class Film {
   }
   // a picture loaded before the first frame (drawImage loads the ones it draws by itself)
   void image(const std::string& src) { detail::bake().images.insert(src); }
+  // footage loaded before the first frame (drawVideo loads the files it draws by itself)
+  void video(const std::string& src) { detail::bake().videos.insert(src); }
 };
 
 namespace detail {
@@ -726,6 +745,12 @@ inline int run(int argc, char** argv, void (*setup)(Film&), void (*render)(Canva
   o += "],\"images\":[";
   bool first = true;
   for (auto& s : b.images) {
+    o += (first ? "" : ",") + str(s);
+    first = false;
+  }
+  o += "],\"videos\":[";
+  first = true;
+  for (auto& s : b.videos) {
     o += (first ? "" : ",") + str(s);
     first = false;
   }
