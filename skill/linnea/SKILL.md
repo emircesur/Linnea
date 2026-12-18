@@ -202,7 +202,8 @@ LINNEA_FILM(setup, renderOut)
   font file; an estimate: kerning, ligatures and shaping are not applied, and a character the font lacks counts as
   its average width, so leave a little room; a `"fonts/X.ttf"` named in the code that is one of Linnea's own fonts is copied in by itself). Only
   .ttf / .otf files in the film folder and `fonts/` are read; any other family (a .woff2 too) gets an estimate.
-  The person's re-typing in Linnea (and a language's texts) replaces the words drawn, not what the code drew
+  The person's re-typing in Linnea (and a language's texts) replaces the words drawn (inside a longer
+  text the code made from them too, such as `"Score: " + p.text`), not what the code drew
   around them: a box sized with `textWidth(p.text)` keeps the size of the code's own text. `globalAlpha` inside an element is kept as a share of the element's own, so the
   opacity the person gives it in Linnea still applies; `g.text` / `g.rect` / `g.circle`'s `alpha` multiplies.
 - Linnea builds the film whenever its code changes (film.cpp, any .cpp / .hpp in the folder and anywhere in

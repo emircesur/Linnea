@@ -186,7 +186,13 @@
     const old = sub.lines0, now = sub.lines;
     const s = c[1], x = c[2], y = c[3], rest = c.slice(4);
     if (old.length === 1) {
-      if (s !== sub.text0) return false;
+      // the text as the code drew it, or inside a longer one the code made from it ("Score: " + p.text)
+      if (s !== sub.text0) {
+        const at = sub.text0 === '' || typeof s !== 'string' ? -1 : s.indexOf(sub.text0);
+        if (at < 0 || now.length !== 1) return false;
+        g[op](s.slice(0, at) + now[0] + s.slice(at + sub.text0.length), x, y, ...rest);
+        return true;
+      }
       if (now.length === 1) { g[op](now[0], x, y, ...rest); return true; }
     } else {
       // the old text's lines come one after another: the first one draws the new text, the others are left
