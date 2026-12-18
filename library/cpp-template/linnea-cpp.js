@@ -11,7 +11,6 @@
 (function () {
   'use strict';
   const cv = document.getElementById('c'), g = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
   const get = (url) => {
     const x = new XMLHttpRequest();
     x.open('GET', url + '?' + Math.random(), false);
@@ -29,6 +28,9 @@
   try { const b = get('cpp-build.json'); build = b ? JSON.parse(b) : null; } catch (e) { /* no build yet */ }
   if (build && build.ok === false) console.error('film.cpp: ' + String(build.error || 'the build failed').split('\n').slice(0, 6).join('\n'));
 
+  // the canvas takes the size film.cpp was built at (the film's size can change after the page was written)
+  if (S && S.w > 0 && S.h > 0 && (cv.width !== S.w || cv.height !== S.h)) { cv.width = S.w; cv.height = S.h; }
+  const W = cv.width, H = cv.height;
   const FPS = (S && S.fps) || 30, DUR = (S && S.dur) || 10;
   const blocks = (S && S.blocks) || [], defs = (S && S.defs) || [], frames = (S && S.frames) || [], ELS = (S && S.els) || {};
   const NF = frames.length;
@@ -87,13 +89,46 @@
     for (const [k, c] of v.stops || []) { try { gr.addColorStop(Math.max(0, Math.min(1, k)), c); } catch (e) { /* a colour the canvas cannot read */ } }
     return gr;
   }
+  // the font size in px of the canvas's font now ("800 96px Inter" -> 96)
+  const fontPx = () => { const m = /(\d+(?:\.\d+)?)px/.exec(g.font); return m ? +m[1] : 16; };
+  // a text the person re-typed: where the code drew the old text (one line, or the lines of g.text), the new
+  // one, its lines centred where the old ones were
+  function retyped(op, c, sub, list, i) {
+    const old = sub.lines0, now = sub.lines;
+    const s = c[1], x = c[2], y = c[3], rest = c.slice(4);
+    if (old.length === 1) {
+      if (s !== sub.text0) return false;
+      if (now.length === 1) { g[op](now[0], x, y, ...rest); return true; }
+    } else {
+      // a line of the old text: the first one draws the new text, the others are left out
+      const k = old.indexOf(s);
+      if (k < 0) return false;
+      if (k > 0) return sub.seen;
+      sub.seen = true;
+    }
+    let lh = fontPx() * 1.15;
+    if (old.length > 1) {
+      for (let j = i + 1; j < list.length; j++) {
+        const d = list[j];
+        if (d[0] === op && d[1] === old[1]) { lh = d[3] - y; break; }
+      }
+    }
+    const mid = y + (old.length - 1) / 2 * lh;
+    now.forEach((l, j) => g[op](l, x, mid + (j - (now.length - 1) / 2) * lh, ...rest));
+    return true;
+  }
   // sub: the element's own text and colour, and what the person changed them to
   function play(bi, t, sub, depth) {
     const list = blocks[bi];
     if (!list || depth > 12) return;
-    for (const c of list) {
-      const op = c[0];
+    // globalAlpha inside an element is kept as a share of the alpha it started with ("ga"), so the opacity the
+    // person gave it (KE) multiplies it
+    const base = g.globalAlpha;
+    if (sub && sub.text !== undefined) sub.seen = false;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i], op = c[0];
       switch (op) {
+        case 'ga': g.globalAlpha = Math.max(0, Math.min(1, base * c[1])); break;
         case '=': {
           let v = c[2];
           if (sub && sub.color !== undefined && typeof v === 'string' && v === sub.color0 && (c[1] === 'fillStyle' || c[1] === 'strokeStyle')) v = sub.color;
@@ -106,12 +141,9 @@
           if (!window.LINNEA_ALPHA) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = c[1]; g.fillRect(0, 0, W, H); g.restore(); }
           break;
         case 'img': { const im = imgs[c[1]]; if (im) g.drawImage(im, ...c.slice(2)); break; }
-        case 'fillText': case 'strokeText': {
-          let s = c[1];
-          if (sub && sub.text !== undefined && s === sub.text0) s = sub.text;
-          g[op](s, ...c.slice(2));
+        case 'fillText': case 'strokeText':
+          if (!(sub && sub.text !== undefined && retyped(op, c, sub, list, i))) g[op](...c.slice(1));
           break;
-        }
         case 'setLineDash': g.setLineDash(c[1] || []); break;
         default:
           if (typeof g[op] === 'function') g[op](...c.slice(1));
@@ -122,7 +154,7 @@
   function drawEl(id, t, depth) {
     if (drawn.has(id) && depth === 1) return;
     drawn.add(id);
-    const ed = (window.KE && window.KE.getEdits && window.KE.getEdits()[id]) || {};
+    const all = (window.KE && window.KE.getEdits && window.KE.getEdits()) || {}, ed = all[id] || {};
     // the frame whose definition this element is drawn with: its own seconds, moved when the person retimed it
     let f = frameOf(t);
     const d0 = defNear(id, f), [t0, t1] = span(id, d0);
@@ -136,12 +168,24 @@
       if (hit) play(hit.block, t, null, depth);
       return;
     }
+    // the person lengthened its time (or moved it out of the seconds it was drawn in): it holds the first or
+    // last picture the code drew of it
+    const e = ELS[id];
+    const held = Object.keys(all).some((k) => (k === id || k.startsWith(id + '~')) && (all[k].t0 !== undefined || all[k].t1 !== undefined));
     window.KE.group(g, id, t, d, (p, tt) => {
-      const hit = at(id, frameOf(tt));
+      let fr = frameOf(tt);
+      if (held && e && e.first >= 0 && !at(id, fr)) {
+        if (fr > e.last) fr = e.last;
+        else if (fr < e.first) fr = e.first;
+      }
+      const hit = at(id, fr);
       if (!hit) return;
       const own = defs[hit.def] || {};
       const sub = {};
-      if (own.text !== undefined && p.text !== undefined && p.text !== d.text) { sub.text0 = own.text; sub.text = String(p.text); }
+      if (own.text !== undefined && p.text !== undefined && p.text !== d.text) {
+        sub.text0 = own.text; sub.text = String(p.text);
+        sub.lines0 = String(own.text).split('\n'); sub.lines = sub.text.split('\n');
+      }
       if (own.color !== undefined && p.color !== undefined && p.color !== d.color) { sub.color0 = own.color; sub.color = p.color; }
       play(hit.block, tt, sub.text !== undefined || sub.color !== undefined ? sub : null, depth);
     });
@@ -177,10 +221,12 @@
       g.save();
       play(frames[f], t, null, 0);
       g.restore();
-      // elements the person moved into seconds where the code does not call them: drawn on top
+      // elements the person retimed into seconds where the code does not call them: drawn on top. A copy the
+      // person pasted (id~n) is drawn with its element, which draws its copies.
       const eds = (window.KE && window.KE.getEdits && window.KE.getEdits()) || {};
-      for (const id of Object.keys(eds)) {
-        if (!ELS[id] || drawn.has(id) || eds[id].t0 === undefined) continue;
+      for (const key of Object.keys(eds)) {
+        const id = key.split('~')[0];
+        if (!ELS[id] || drawn.has(id) || (eds[key].t0 === undefined && eds[key].t1 === undefined)) continue;
         g.save(); drawEl(id, t, 1); g.restore();
       }
     }

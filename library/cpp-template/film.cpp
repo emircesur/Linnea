@@ -34,6 +34,9 @@ void setup(Film& film) {
       {"End", DUR * 0.8, DUR},
   };
   film.scenes(SCENES);
+  // the starter's letters (Linnea brings these two from its own fonts): textWidth() measures them exactly
+  film.font("Inter", "fonts/Inter-ExtraBold.ttf", "800");
+  film.font("Inter", "fonts/Inter-Medium.ttf", "500");
 }
 
 void hook(Canvas& g, double t) {

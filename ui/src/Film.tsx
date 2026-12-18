@@ -1533,6 +1533,7 @@ export function FilmReview({ id, act, say: say0, back }: { id: string; act: Acti
         <div id="note-host" style={{ width: "100%", maxWidth: 680 }} />
         {!ready && !watch && <div className="muted" style={{ fontSize: 12 }}>{pageErr ? <span className="err">{pageErr}</span> : tx("Loading the page")}</div>}
         {ready && pageErr && <div className="err" style={{ fontSize: 12 }}>{pageErr}</div>}
+        {info.code === "cpp" && <CppBar film={id} b={info.cpp_build} say={say} done={load} />}
         {still && <PageBar pages={PAGES} page={Math.min(PAGES - 1, Math.floor(t))} go={(i) => { setPlaying(false); seek(i + 0.5); }} design={id} say={say} busy={!!busy} />}
         {cpt ? <div className="ws-view">{tpNote}<span className="tl-sep" />{tpPill}</div> : <div className="transport">{!still && tpPlay}{tpNote}{tpView}</div>}
         {board && !watch && info && <div className={cpt ? "ws-board" : undefined} style={cpt ? undefined : { display: "contents" }}>{cpt && <button className="btn icon sm ghost ws-board-x" title={tx("Close the thumbnails (B)")} onClick={() => setBoard(false)}><X /></button>}<Storyboard url={info.url} rev={rev} lang={viewLang?.code || ""} W={W} H={H} dur={DUR} scenes={scenesRef.current} t={t} seek={(x) => { setPlaying(false); seek(x); }} /></div>}
@@ -1764,6 +1765,45 @@ function DiffView({ files, close }: { files: Json[]; close: () => void }) {
           </pre>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** A film written in C++: how its last build went, and what to do when it did not (fix the code, get a compiler,
+ *  or allow a film that was made on another computer, which runs its code as a program here). */
+function CppBar({ film, b, say, done }: { film: string; b: Json | null; say: (s: string) => void; done: () => void }) {
+  const [busy, setBusy] = useState("");
+  const go = async (label: string, name: string, args: Json) => {
+    setBusy(label);
+    try {
+      const r = await runJob(name, args, () => {});
+      const ok = name === "setup_tools" || r?.build?.ok;
+      say(ok ? tx("Done: {0}", label) : (r?.build?.error || "").split("\n")[0]);
+    } catch (e: any) { say(e.message); }
+    setBusy("");
+    done();
+  };
+  if (!b) return <div className="muted" style={{ fontSize: 12 }}>{tx("C++ film: building film.cpp")}</div>;
+  if (b.ok) {
+    return (
+      <div className="muted" style={{ fontSize: 12, display: "flex", gap: 10, alignItems: "center" }}>
+        <span>{tx("C++ film: built with {0} in {1} s, {2} elements", b.compiler || "C++", ((b.ms || 0) / 1000).toFixed(1), b.elements ?? 0)}</span>
+        <button className="btn sm ghost" disabled={!!busy} onClick={() => go(tx("Build film.cpp"), "hub_cpp_build", { film })}>{busy || tx("Build again")}</button>
+      </div>
+    );
+  }
+  const first = String(b.error || "").split("\n").slice(0, 8).join("\n");
+  return (
+    <div className="warn" style={{ fontSize: 12, maxWidth: 760, whiteSpace: "pre-wrap" }}>
+      <b>{b.untrusted ? tx("This C++ film was made on another computer.") : b.no_compiler ? tx("No C++ compiler on this computer.") : b.stage === "run" ? tx("film.cpp stopped while drawing:") : tx("film.cpp does not build:")}</b>
+      {b.untrusted ? <div>{tx("Building it runs its code as a program on this computer, with your rights. Build it only if you trust where it came from.")}</div>
+        : b.no_compiler ? <div>{tx("Download zig (about 100 MB; its first build takes a few minutes), or install Visual Studio's C++, MSYS2's g++ or LLVM.")}</div>
+        : <div className="num" style={{ marginTop: 4 }}>{first}</div>}
+      <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+        {b.untrusted && <button className="btn sm" disabled={!!busy} onClick={() => go(tx("Build and run it"), "hub_cpp_build", { film, allow: true })}>{busy || tx("Build and run it")}</button>}
+        {b.no_compiler && <button className="btn sm" disabled={!!busy} onClick={async () => { await go(tx("Download zig"), "setup_tools", { what: ["cpp"] }); await go(tx("Build film.cpp"), "hub_cpp_build", { film }); }}>{busy || tx("Download zig")}</button>}
+        {!b.untrusted && !b.no_compiler && <button className="btn sm ghost" disabled={!!busy} onClick={() => go(tx("Build film.cpp"), "hub_cpp_build", { film })}>{busy || tx("Build again")}</button>}
+      </div>
     </div>
   );
 }

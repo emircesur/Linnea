@@ -27,10 +27,18 @@
 // RULE 2: the picture is a pure function of t: no clocks, no state carried from frame to frame, rand(seed)
 // instead of rand(). Linnea draws frames in any order.
 //
+// Text: g.text() takes "\n" for more lines; textWidth(s, px, weight, family) and g.measureText(s) are exact for a
+// family loaded with film.font() (Linnea reads the font file's widths), an estimate for any other.
+// globalAlpha inside an element is kept as a share of the element's own alpha, so the opacity the person gives it
+// in Linnea multiplies it; the helpers' `alpha` multiplies the alpha in force. Each g.el() draws in a state of its
+// own: what it sets (alpha, font, styles) ends with it, as on the page.
+//
 // Needs C++20 (designated initializers: {.label = ..., .x = ...} in this order: label, x, y, t0, t1, text, color).
 #pragma once
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -65,15 +73,11 @@ inline double sine(double x) { x = clamp(x); return -(std::cos(PI * x) - 1) / 2;
 }  // namespace ease
 // seeded, 0..1: the same seed gives the same number in every frame
 inline double rand(double s) { s = std::sin(s * 127.1 + 311.7) * 43758.5453; return s - std::floor(s); }
-// A rough width of a line of text in px (about 0.55 em a letter in a sans serif; wider for bold). C++ cannot
-// measure the page's fonts: lay text out with textAlign center / right instead of measuring when you can.
-inline double textWidth(const std::string& s, double px, int weight = 800) {
-  size_t n = 0;
-  for (unsigned char c : s) n += (c & 0xC0) != 0x80;   // letters, not bytes
-  return n * px * (weight >= 700 ? 0.58 : 0.53);
-}
+// The family text is written in unless a style names another: Inter when the film loads it (film.font), else the
+// system's sans serif, as in a film written in JavaScript.
+inline const std::string SANS = "Inter, \"Segoe UI\", system-ui, sans-serif";
 // "800 96px Inter": a canvas font string
-inline std::string font(double px, int weight = 700, const std::string& family = "\"Segoe UI\", system-ui, sans-serif") {
+inline std::string font(double px, int weight = 700, const std::string& family = SANS) {
   char b[48];
   std::snprintf(b, sizeof b, "%d %ldpx ", weight, std::lround(px));
   return b + family;
@@ -123,7 +127,8 @@ struct TextStyle {
   std::string align = "center";
   double alpha = 1;
   double rise = 0;
-  std::string family = "\"Segoe UI\", system-ui, sans-serif";
+  std::string family = SANS;
+  double lineHeight = 1.15;   // lines of a text with \n in it, in px sizes
 };
 
 namespace detail {
@@ -162,6 +167,131 @@ inline std::string str(const std::string& s) {
   }
   return o + "\"";
 }
+// ---- text widths: Linnea reads the advance widths out of the film's font files (fonts/) for the program ----
+struct FontMetrics {
+  double upem = 1000, dflt = 500;
+  std::unordered_map<uint32_t, double> adv;
+};
+struct Declared {
+  std::string family, file;
+  int weight;
+  bool italic;
+};
+inline std::unordered_map<std::string, FontMetrics>& metrics() {
+  static std::unordered_map<std::string, FontMetrics> m;
+  return m;
+}
+inline std::vector<Declared>& declared() {
+  static std::vector<Declared> d;
+  return d;
+}
+inline std::string lower(std::string s) {
+  for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+inline std::string trim(const std::string& s) {
+  size_t a = s.find_first_not_of(" \t\"'"), b = s.find_last_not_of(" \t\"'");
+  return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+}
+// the file Linnea writes: "F <file>\t<units per em>\t<default advance>" then "A <code>:<advance> ..."
+inline void loadMetrics(const std::string& path) {
+  std::FILE* fp = std::fopen(path.c_str(), "rb");
+  if (!fp) return;
+  std::string all;
+  char buf[65536];
+  size_t n;
+  while ((n = std::fread(buf, 1, sizeof buf, fp)) > 0) all.append(buf, n);
+  std::fclose(fp);
+  FontMetrics* cur = nullptr;
+  size_t at = 0;
+  while (at < all.size()) {
+    size_t e = all.find('\n', at);
+    if (e == std::string::npos) e = all.size();
+    std::string line = all.substr(at, e - at);
+    at = e + 1;
+    if (line.size() > 2 && line[0] == 'F' && line[1] == ' ') {
+      size_t t1 = line.find('\t', 2), t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
+      if (t2 == std::string::npos) continue;
+      cur = &metrics()[line.substr(2, t1 - 2)];
+      cur->upem = std::atof(line.substr(t1 + 1, t2 - t1 - 1).c_str());
+      cur->dflt = std::atof(line.substr(t2 + 1).c_str());
+      if (!(cur->upem > 0)) cur->upem = 1000;
+    } else if (cur && line.size() > 2 && line[0] == 'A' && line[1] == ' ') {
+      const char* p = line.c_str() + 2;
+      while (*p) {
+        char* q = nullptr;
+        unsigned long cp = std::strtoul(p, &q, 10);
+        if (!q || *q != ':') break;
+        double a = std::strtod(q + 1, &q);
+        cur->adv[static_cast<uint32_t>(cp)] = a;
+        p = q;
+        while (*p == ' ') p++;
+      }
+    }
+  }
+}
+inline std::vector<uint32_t> codepoints(const std::string& s) {
+  std::vector<uint32_t> out;
+  for (size_t i = 0; i < s.size();) {
+    unsigned char c = static_cast<unsigned char>(s[i]);
+    int len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+    uint32_t cp = len == 1 ? c : len == 2 ? (c & 0x1F) : len == 3 ? (c & 0x0F) : (c & 0x07);
+    for (int k = 1; k < len && i + k < s.size(); k++) cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3F);
+    out.push_back(cp);
+    i += len;
+  }
+  return out;
+}
+// Width in px of one line of `s` in a canvas font string ("italic 800 96px Inter, sans-serif"): exact (without
+// kerning) for a family the film loads with film.font(), an estimate for any other.
+inline double measure(const std::string& s, const std::string& fontString) {
+  double px = 16;
+  int weight = 400;
+  bool italic = false;
+  std::string families;
+  size_t i = 0;
+  while (i < fontString.size()) {
+    while (i < fontString.size() && fontString[i] == ' ') i++;
+    size_t e = fontString.find(' ', i);
+    std::string tok = fontString.substr(i, e == std::string::npos ? std::string::npos : e - i);
+    if (tok.size() > 2 && tok.compare(tok.size() - 2, 2, "px") == 0 && (std::isdigit(static_cast<unsigned char>(tok[0])) || tok[0] == '.')) {
+      px = std::atof(tok.c_str());
+      families = e == std::string::npos ? "" : fontString.substr(e + 1);
+      break;
+    }
+    if (tok == "italic" || tok == "oblique") italic = true;
+    else if (tok == "bold") weight = 700;
+    else if (!tok.empty() && std::isdigit(static_cast<unsigned char>(tok[0]))) weight = std::atoi(tok.c_str());
+    if (e == std::string::npos) break;
+    i = e + 1;
+  }
+  const auto cps = codepoints(s);
+  size_t from = 0;
+  while (from <= families.size()) {
+    size_t comma = families.find(',', from);
+    std::string fam = lower(trim(families.substr(from, comma == std::string::npos ? std::string::npos : comma - from)));
+    const Declared* best = nullptr;
+    int bestScore = 1 << 30;
+    for (const auto& d : declared()) {
+      if (lower(d.family) != fam || !metrics().count(d.file)) continue;
+      int score = std::abs(d.weight - weight) + (d.italic != italic ? 1000 : 0);
+      if (score < bestScore) { bestScore = score; best = &d; }
+    }
+    if (best) {
+      const FontMetrics& m = metrics()[best->file];
+      double w = 0;
+      for (uint32_t cp : cps) {
+        auto it = m.adv.find(cp);
+        w += it == m.adv.end() ? m.dflt : it->second;
+      }
+      return w * px / m.upem;
+    }
+    if (comma == std::string::npos) break;
+    from = comma + 1;
+  }
+  return cps.size() * px * (weight >= 700 ? 0.58 : 0.53);   // a family Linnea cannot see: about 0.55 em a letter
+}
+
 inline std::string stops(const std::vector<Stop>& s) {
   std::string o = "[";
   for (size_t i = 0; i < s.size(); i++) o += (i ? ",[" : "[") + num(s[i].at) + "," + str(s[i].color) + "]";
@@ -239,12 +369,26 @@ inline Bake& bake() {
 }
 }  // namespace detail
 
+// The width in px of one line of text: exact for a family the film loads with film.font() (Linnea reads its font
+// file), about 0.55 em a letter for any other (the system's fonts).
+inline double textWidth(const std::string& s, double px, int weight = 800, const std::string& family = SANS) {
+  return detail::measure(s, font(px, weight, family));
+}
+
 // ---- the canvas: every call is kept for Linnea, which draws it on the page's real canvas ----------------
 class Canvas {
  public:
   // state
-  void save() { op("\"save\""); }
-  void restore() { op("\"restore\""); }
+  void save() {
+    op("\"save\"");
+    fonts_.push_back(fonts_.back());
+    alphas_.push_back(alphas_.back());
+  }
+  void restore() {
+    op("\"restore\"");
+    if (fonts_.size() > 1) fonts_.pop_back();
+    if (alphas_.size() > 1) alphas_.pop_back();
+  }
   // transforms (angles in radians, as on a canvas)
   void translate(double x, double y) { op("\"translate\"," + n(x) + "," + n(y)); }
   void rotate(double a) { op("\"rotate\"," + n(a, 4)); }
@@ -264,9 +408,22 @@ class Canvas {
   void lineCap(const std::string& v) { set("lineCap", detail::str(v)); }
   void lineJoin(const std::string& v) { set("lineJoin", detail::str(v)); }
   void miterLimit(double v) { set("miterLimit", n(v)); }
-  void globalAlpha(double a) { set("globalAlpha", n(clamp(a), 3)); }
+  // Kept as a share of the alpha the element started with, so the opacity the person gives an element in Linnea
+  // multiplies whatever the code sets inside it (as `globalAlpha *= ...` would).
+  void globalAlpha(double a) {
+    a = clamp(a);
+    alphas_.back() = a;
+    if (base_ > 1e-6) op("\"ga\"," + n(a / base_, 4));
+    else set("globalAlpha", n(a, 3));
+  }
+  double globalAlpha() const { return alphas_.back(); }
   void globalCompositeOperation(const std::string& v) { set("globalCompositeOperation", detail::str(v)); }
-  void font(const std::string& f) { set("font", detail::str(f)); }
+  void font(const std::string& f) {
+    set("font", detail::str(f));
+    fonts_.back() = f;
+  }
+  // The width of one line of text in the current font, like a canvas's measureText(s).width
+  double measureText(const std::string& s) const { return detail::measure(s, fonts_.back()); }
   void textAlign(const std::string& v) { set("textAlign", detail::str(v)); }
   void textBaseline(const std::string& v) { set("textBaseline", detail::str(v)); }
   void letterSpacing(const std::string& v) { set("letterSpacing", detail::str(v)); }
@@ -316,17 +473,29 @@ class Canvas {
   void bg(const std::string& color) { op("\"bg\"," + detail::str(color)); }
   void text(const std::string& s, double x, double y, const TextStyle& st = {}) {
     save();
-    globalAlpha(st.alpha);
+    globalAlpha(alphas_.back() * st.alpha);
     fillStyle(st.color);
     font(linnea::font(st.px, st.weight, st.family));
     textAlign(st.align);
     textBaseline("middle");
-    fillText(s, x, y + st.rise);
+    // a text with line breaks: its lines centred on y, lineHeight apart
+    std::vector<std::string> lines;
+    size_t from = 0;
+    for (;;) {
+      size_t nl = s.find('\n', from);
+      lines.push_back(s.substr(from, nl == std::string::npos ? std::string::npos : nl - from));
+      if (nl == std::string::npos) break;
+      from = nl + 1;
+    }
+    const double lh = st.px * st.lineHeight;
+    if (lines.size() == 1) fillText(s, x, y + st.rise);
+    else
+      for (size_t i = 0; i < lines.size(); i++) fillText(lines[i], x, y + st.rise + (i - (lines.size() - 1) / 2.0) * lh);
     restore();
   }
   void rect(double x, double y, double w, double h, double r, const std::string& color, double alpha = 1) {
     save();
-    globalAlpha(alpha);
+    globalAlpha(alphas_.back() * alpha);
     fillStyle(color);
     beginPath();
     roundRect(x, y, w, h, r);
@@ -335,7 +504,7 @@ class Canvas {
   }
   void circle(double x, double y, double r, const std::string& color, double alpha = 1) {
     save();
-    globalAlpha(alpha);
+    globalAlpha(alphas_.back() * alpha);
     fillStyle(color);
     beginPath();
     arc(x, y, r, 0, 2 * PI);
@@ -364,14 +533,28 @@ class Canvas {
     if (std::isfinite(def.t1) && t_ >= def.t1) return;
     std::vector<std::string> mine;
     auto* outer = cur_;
+    // drawn in a state of its own (Linnea draws it inside save / restore): what it sets ends with it
+    const double base0 = base_;
+    const size_t level = alphas_.size();
+    const double alpha0 = alphas_.back();
+    const std::string font0 = fonts_.back();
+    auto back = [&] {
+      cur_ = outer;
+      base_ = base0;
+      alphas_.resize(level);
+      alphas_.back() = alpha0;
+      fonts_.resize(level);
+      fonts_.back() = font0;
+    };
     cur_ = &mine;
+    base_ = alpha0;
     try {
       draw(def);
     } catch (...) {
-      cur_ = outer;
+      back();
       throw;
     }
-    cur_ = outer;
+    back();
     auto& b = detail::bake();
     int block = detail::Bake::intern(b.blocks, b.blockIx, join(mine));
     int d = detail::Bake::intern(b.defs, b.defIx, detail::def(def));
@@ -408,6 +591,9 @@ class Canvas {
     t_ = t;
     top_.clear();
     cur_ = &top_;
+    fonts_.assign(1, "10px sans-serif");
+    alphas_.assign(1, 1.0);
+    base_ = 1;
   }
   std::string end() { return join(top_); }
   double time() const { return t_; }
@@ -415,6 +601,9 @@ class Canvas {
  private:
   std::vector<std::string> top_;
   std::vector<std::string>* cur_ = &top_;
+  std::vector<std::string> fonts_{"10px sans-serif"};   // the font in force, per save() level (for measureText)
+  std::vector<double> alphas_{1.0};   // globalAlpha per save() level
+  double base_ = 1;                   // the alpha the element being recorded started with
   double t_ = 0;
 
   static std::string n(double v, int places = 2) {
@@ -461,6 +650,7 @@ class Film {
   // a font file in the film folder, loaded before the first frame: font("Inter", "fonts/Inter-ExtraBold.ttf", "800")
   void font(const std::string& family, const std::string& file, const std::string& weight = "400", const std::string& style = "normal") {
     detail::bake().fonts.push_back({family, file, weight, style});
+    detail::declared().push_back({family, file, weight == "bold" ? 700 : weight == "normal" ? 400 : std::atoi(weight.c_str()), style == "italic" || style == "oblique"});
   }
   // a picture loaded before the first frame (drawImage loads the ones it draws by itself)
   void image(const std::string& src) { detail::bake().images.insert(src); }
@@ -478,6 +668,7 @@ inline int run(int argc, char** argv, void (*setup)(Film&), void (*render)(Canva
   FPS = std::atof(arg(argc, argv, "--fps", "30").c_str());
   DUR = std::atof(arg(argc, argv, "--dur", "10").c_str());
   const std::string out = arg(argc, argv, "--out", "scene.json");
+  loadMetrics(arg(argc, argv, "--metrics", ""));
   if (!(W > 0 && H > 0 && FPS > 0 && DUR > 0)) {
     std::fprintf(stderr, "linnea: --w, --h, --fps and --dur must be positive\n");
     return 2;

@@ -76,6 +76,10 @@ fn doctor(c: &Ctx, _a: &Value) -> Result<Value> {
         "tools_folder": fwd(&data_dir().join("tools")), "models_folder": fwd(&data_dir().join("models")),
         "whisper_model": {"ok": wm.is_some(), "path": wm.as_ref().map(|p| fwd(p)), "fix": if wm.is_some() { "" } else { "put a ggml model (for example ggml-large-v3-turbo.bin from huggingface.co/ggerganov/whisper.cpp) in the models folder" }},
         "face_model": {"ok": fm.is_some(), "fix": if fm.is_some() { "" } else { "put seeta_fd_frontal_v1.0.bin (github.com/atomashpolskiy/rustface, model/) in the models folder; without it wide videos are framed on the centre" }},
+        "cpp": match crate::cppfilm::compiler(&c.cfg) {
+            Some(cc) => json!({"ok": true, "name": cc.name(), "path": fwd(&cc.prog), "fix": ""}),
+            None => json!({"ok": false, "fix": "needed only for films written in C++: Download zig here, or install Visual Studio's C++, MSYS2's g++ or LLVM"}),
+        },
         "encoder": media::h264_encoder(&c.cfg), "fonts": fonts, "fonts_folder": fwd(&fonts::fonts_dir()),
         "library": fwd(&library_dir()), "workspace": fwd(&c.cfg.workspace()),
         "transcribe_backend": c.cfg.str("transcribe.backend"), "assistant": llm::provider(&c.cfg),

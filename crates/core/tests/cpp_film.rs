@@ -44,6 +44,39 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     // nothing changed: no new build
     let again = cppfilm::ensure(&cfg, &f, false).unwrap();
     assert_eq!(again["fresh"], json!(true));
+    // the starter's fonts came from Linnea's own, and their widths went to the program
+    assert!(f.dir.join("fonts").join("Inter-ExtraBold.ttf").is_file());
+    let metrics = std::fs::read_to_string(f.dir.join(".videohub/cpp/metrics.txt")).unwrap();
+    assert!(metrics.contains("F fonts/Inter-ExtraBold.ttf\t"), "{metrics}");
+
+    // an edit that keeps the file's time is still an edit
+    let cpp = f.dir.join("film.cpp");
+    let when = std::fs::metadata(&cpp).unwrap().modified().unwrap();
+    let src0 = std::fs::read_to_string(&cpp).unwrap();
+    std::fs::write(&cpp, src0.replace("\"Start here\"", "\"Start there\"")).unwrap();
+    std::fs::File::options().write(true).open(&cpp).unwrap().set_modified(when).unwrap();
+    assert!(cppfilm::stale(&cfg, &f), "same time, other contents");
+    assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+    assert!(std::fs::read_to_string(f.dir.join("scene.json")).unwrap().contains("Start there"));
+    // a header deep in include/ counts too
+    std::fs::create_dir_all(f.dir.join("include/parts")).unwrap();
+    std::fs::write(f.dir.join("include/parts/colours.hpp"), "#pragma once\n").unwrap();
+    assert!(cppfilm::stale(&cfg, &f));
+    assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+    std::fs::write(f.dir.join("include/parts/colours.hpp"), "#pragma once\n// changed\n").unwrap();
+    assert!(cppfilm::stale(&cfg, &f));
+    assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+
+    // a new size: the program is run at it and the page's canvas follows
+    let pj = f.dir.join(".videohub").join("project.json");
+    let mut m = std::fs::read_to_string(&pj).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).unwrap_or(json!({}));
+    m["live"]["width"] = json!(480);
+    m["live"]["height"] = json!(270);
+    std::fs::write(&pj, m.to_string()).unwrap();
+    assert!(cppfilm::stale(&cfg, &f));
+    assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+    assert_eq!(read(&f.dir.join("scene.json"))["w"], json!(480));
+    assert!(std::fs::read_to_string(f.dir.join("index.html")).unwrap().contains("<canvas id=\"c\" width=\"480\" height=\"270\">"));
 
     // a compiler error: reported from the film folder, the last good scene stays
     let src = std::fs::read_to_string(f.dir.join("film.cpp")).unwrap();
@@ -66,7 +99,7 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     for name in ["film.cpp", "index.html", "linnea-cpp.js", "linnea.hpp", "tweaks.json"] {
         std::fs::copy(f.dir.join(name), copy.join(name)).unwrap();
     }
-    std::fs::write(copy.join("film.cpp"), src).unwrap();
+    std::fs::write(copy.join("film.cpp"), &src).unwrap();
     let g = film::Film { id: "copied-in".into(), dir: copy.clone() };
     assert!(cppfilm::is_cpp(&g));
     let no = cppfilm::ensure(&cfg, &g, false).unwrap();
@@ -77,6 +110,33 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     let yes = cppfilm::ensure(&cfg, &g, false).unwrap();
     assert_eq!(yes["ok"], json!(true), "{yes:#}");
     assert!(copy.join("scene.json").is_file());
+
+    // the folder taken away and another one put in its place: the approval was for the one before
+    std::fs::remove_dir_all(&copy).unwrap();
+    std::fs::create_dir_all(&copy).unwrap();
+    for name in ["film.cpp", "index.html", "linnea-cpp.js", "linnea.hpp"] {
+        std::fs::copy(f.dir.join(name), copy.join(name)).unwrap();
+    }
+    assert!(!cppfilm::trusted(&copy));
+    let again = cppfilm::ensure(&cfg, &g, false).unwrap();
+    assert_eq!(again["untrusted"], json!(true));
+
+    // a render that is stopped stops the film's program too, and leaves no result behind
+    let stuck = src.replace("g.bg(\"#121212\");", "g.bg(\"#121212\"); for (volatile long i = 0;; i = i + 1) {}");
+    std::fs::write(f.dir.join("film.cpp"), stuck).unwrap();
+    let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let rep = linnea_core::proc::Rep::new(std::sync::Arc::new(|_, _| {}), cancel.clone());
+    let stopper = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+    let t = std::time::Instant::now();
+    let r = cppfilm::ensure_for(&cfg, &f, &rep);
+    stopper.join().unwrap();
+    assert!(r.is_err(), "{r:?}");
+    assert!(t.elapsed() < std::time::Duration::from_secs(30), "stopped in {:?}", t.elapsed());
+    assert!(cppfilm::stale(&cfg, &f), "a stopped build is not kept as the film's result");
+    assert!(!f.dir.join(".videohub/cpp/build.lock").exists());
 
     let _ = std::fs::remove_dir_all(&home);
 }

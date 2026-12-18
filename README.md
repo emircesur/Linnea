@@ -175,7 +175,8 @@ LINNEA_FILM(nullptr, renderOut)
 ```
 
 - **No renderer to write.** No `main()`, frame loop, encoder or ffmpeg call: Linnea compiles the film (C++20
-  with g++, clang++, MSVC or zig, whichever is on the computer), runs it over every frame, plays it live and
+  with g++, clang++, MSVC or zig, whichever is on the computer; on Windows it also finds Visual Studio, MSYS2,
+  WinLibs and LLVM, and Settings > Tools downloads zig in one click), runs it over every frame, plays it live and
   renders it. Every save rebuilds it and the preview reloads; compiler errors come back to the agent in
   `hub_live` (`checks.cpp`) and show on top of the preview.
 - **Edited by hand like a JavaScript film.** Every `g.el()` is a layer: drag, resize, turn, fade, retime,

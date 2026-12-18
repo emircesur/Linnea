@@ -13,14 +13,14 @@
 //! says yes (`hub_cpp_build allow=true`: a system dialog, or the person's own terminal).
 use crate::config::{data_dir, find_tool, Config};
 use crate::film::{self, Film};
-use crate::proc;
+use crate::proc::{self, Rep};
 use crate::tools::{Ctx, Tool};
 use crate::util::*;
 use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::{Mutex, OnceLock};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// The C++ source files a film may have (compiled: the first three).
@@ -30,6 +30,8 @@ const UNITS: &[&str] = &["cpp", "cc", "cxx"];
 pub const KIT: &[&str] = &["linnea.hpp", "linnea-cpp.js"];
 /// The longest a film's program may run to draw every frame.
 const RUN_LIMIT: Duration = Duration::from_secs(300);
+/// The longest a compile may take (zig's very first one prepares its C++ library for minutes).
+const COMPILE_LIMIT: Duration = Duration::from_secs(900);
 
 fn ext(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
@@ -45,15 +47,39 @@ fn template() -> PathBuf {
     library_dir().join("cpp-template")
 }
 
-/// The film's C++ files: the folder itself and src/, include/ below it.
-fn sources(dir: &Path) -> Vec<PathBuf> {
-    let mut out = vec![];
-    for d in [dir.to_path_buf(), dir.join("src"), dir.join("include")] {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
-        let mut es: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file() && SOURCES.contains(&ext(p).as_str())).collect();
-        es.sort();
-        out.extend(es);
+/// The files below `d` that `keep` picks, `depth` folders down (folders that are links are not followed).
+fn walk(d: &Path, depth: usize, keep: &dyn Fn(&Path) -> bool, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(d) else { return };
+    let mut es: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+    es.sort();
+    for p in es {
+        let Ok(m) = std::fs::symlink_metadata(&p) else { continue };
+        if m.is_dir() {
+            if depth > 0 && p.file_name().is_some_and(|n| !n.to_string_lossy().starts_with('.')) {
+                walk(&p, depth - 1, keep, out);
+            }
+        } else if p.is_file() && keep(&p) {
+            out.push(p);
+        }
     }
+}
+
+/// The film's C++ files: the folder itself, and src/ and include/ with the folders inside them.
+fn sources(dir: &Path) -> Vec<PathBuf> {
+    let is_src = |p: &Path| SOURCES.contains(&ext(p).as_str());
+    let mut out = vec![];
+    walk(dir, 0, &is_src, &mut out);
+    walk(&dir.join("src"), 8, &is_src, &mut out);
+    walk(&dir.join("include"), 8, &is_src, &mut out);
+    out
+}
+
+/// The film's font files (fonts/ and the folder itself): their widths go to the program (text measuring).
+fn font_files(dir: &Path) -> Vec<PathBuf> {
+    let is_font = |p: &Path| ["ttf", "otf"].contains(&ext(p).as_str());
+    let mut out = vec![];
+    walk(dir, 0, &is_font, &mut out);
+    walk(&dir.join("fonts"), 4, &is_font, &mut out);
     out
 }
 
@@ -61,39 +87,239 @@ fn mtime(p: &Path) -> u64 {
     std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-/// The compiler: settings (cpp.compiler, a name or a full path, and cpp.flags), $CXX, then the usual ones on PATH.
-/// Returns the program, the words before the file names (zig's `c++`), and whether it speaks MSVC's language.
-pub fn compiler(cfg: &Config) -> Option<(PathBuf, Vec<String>, bool)> {
-    let mut want: Vec<String> = vec![];
-    let set = cfg.str("cpp.compiler");
-    if !set.trim().is_empty() {
-        want.push(set.trim().to_string());
+/// FNV-1a, 64 bits: the same on every computer and every Rust (a build's fingerprint is kept on disk).
+struct Fnv(u64);
+impl Fnv {
+    fn new() -> Fnv {
+        Fnv(0xcbf2_9ce4_8422_2325)
     }
-    if let Ok(cxx) = std::env::var("CXX") {
-        if !cxx.trim().is_empty() {
-            want.push(cxx.trim().to_string());
+    fn bytes(&mut self, b: &[u8]) {
+        for x in b {
+            self.0 ^= *x as u64;
+            self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
         }
+        // a separator, so ("ab", "c") and ("a", "bc") differ
+        self.0 ^= 0xff;
+        self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
     }
-    let usual: &[&str] = if cfg!(windows) { &["g++", "clang++", "cl", "zig c++"] } else { &["c++", "g++", "clang++", "zig c++"] };
-    want.extend(usual.iter().map(|s| s.to_string()));
-    for w in want {
-        // a full path (which may have spaces in it) or a name, maybe with words after it ("zig c++")
-        let (prog, rest): (String, Vec<String>) = if Path::new(&w).is_file() {
-            (w.clone(), vec![])
-        } else {
-            let mut it = w.split_whitespace().map(|s| s.to_string());
-            (it.next().unwrap_or_default(), it.collect())
-        };
-        let found = if Path::new(&prog).is_file() { Some(PathBuf::from(&prog)) } else { find_tool(cfg, &prog) };
-        if let Some(p) = found {
-            let stem = p.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
-            return Some((p, rest, stem == "cl" || stem == "clang-cl"));
+}
+
+/// What the film's program is made of: every source file's name and contents (so an edit that keeps the time,
+/// a file removed or renamed all count), and every font file's name, size and time.
+fn fingerprint(dir: &Path) -> String {
+    let mut h = Fnv::new();
+    let rel = |p: &Path| fwd(p.strip_prefix(dir).unwrap_or(p));
+    for p in sources(dir) {
+        h.bytes(rel(&p).as_bytes());
+        h.bytes(&std::fs::read(&p).unwrap_or_default());
+    }
+    for p in font_files(dir) {
+        h.bytes(rel(&p).as_bytes());
+        let len = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+        h.bytes(&len.to_le_bytes());
+        h.bytes(&mtime(&p).to_le_bytes());
+    }
+    format!("{:016x}", h.0)
+}
+
+/// A C++ compiler Linnea can build films with.
+#[derive(Clone, Debug)]
+pub struct Compiler {
+    /// the program
+    pub prog: PathBuf,
+    /// words before the file names (zig's `c++`)
+    pub pre: Vec<String>,
+    /// speaks MSVC's language (cl, clang-cl)
+    pub msvc: bool,
+    /// gcc, clang, msvc or zig
+    pub kind: &'static str,
+    /// where it was found: settings, CXX, PATH, Visual Studio, MSYS2, WinLibs, LLVM, Linnea's tools
+    pub from: &'static str,
+    /// the environment it needs (Visual Studio's, from vcvars64.bat), on top of Linnea's own
+    pub env: Vec<(String, String)>,
+}
+
+impl Compiler {
+    fn of(prog: PathBuf, pre: Vec<String>, from: &'static str) -> Compiler {
+        let stem = prog.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let msvc = stem == "cl" || stem == "clang-cl";
+        let kind = if stem == "zig" { "zig" } else if msvc && stem == "cl" { "msvc" } else if stem.contains("clang") { "clang" } else { "gcc" };
+        Compiler { prog, pre, msvc, kind, from, env: vec![] }
+    }
+    /// The name a person reads: "g++", "zig c++", "cl (Visual Studio)".
+    pub fn name(&self) -> String {
+        let base = self.prog.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let mut s = if self.pre.is_empty() { base } else { format!("{base} {}", self.pre.join(" ")) };
+        if self.from != "PATH" && self.from != "CXX" {
+            s.push_str(&format!(" ({})", self.from));
         }
+        s
     }
+    pub fn json(&self) -> Value {
+        json!({"compiler": fwd(&self.prog), "name": self.name(), "kind": self.kind, "from": self.from, "words": self.pre, "msvc": self.msvc, "standard": "C++20"})
+    }
+}
+
+/// A name or a full path, maybe with words after it ("zig c++", "C:\\LLVM\\bin\\clang++.exe").
+fn named(cfg: &Config, w: &str, from: &'static str) -> Option<Compiler> {
+    let w = w.trim();
+    if w.is_empty() {
+        return None;
+    }
+    if Path::new(w).is_file() {
+        return Some(Compiler::of(PathBuf::from(w), vec![], from));
+    }
+    let mut it = w.split_whitespace().map(|s| s.to_string());
+    let prog = it.next()?;
+    let rest: Vec<String> = it.collect();
+    let p = if Path::new(&prog).is_file() { Some(PathBuf::from(&prog)) } else { find_tool(cfg, &prog) }?;
+    Some(Compiler::of(p, rest, from))
+}
+
+/// Visual Studio's build environment (vcvars64.bat), read once: cl.exe is not on PATH outside its own prompt.
+#[cfg(windows)]
+fn visual_studio() -> Option<Compiler> {
+    static VS: OnceLock<Option<Compiler>> = OnceLock::new();
+    VS.get_or_init(|| {
+        let pf86 = std::env::var("ProgramFiles(x86)").unwrap_or_else(|_| "C:\\Program Files (x86)".into());
+        let vswhere = Path::new(&pf86).join("Microsoft Visual Studio").join("Installer").join("vswhere.exe");
+        if !vswhere.is_file() {
+            return None;
+        }
+        let o = proc::run(proc::cmd(&vswhere).args(["-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"])).ok()?;
+        let root = PathBuf::from(o.stdout.lines().next()?.trim());
+        let vcvars = root.join("VC").join("Auxiliary").join("Build").join("vcvars64.bat");
+        if !vcvars.is_file() {
+            return None;
+        }
+        // run it and read the environment it leaves behind
+        let o = proc::run(proc::cmd(Path::new("cmd")).arg("/d").arg("/s").arg("/c").arg(format!("\"\"{}\" >nul 2>&1 && set\"", vcvars.display()))).ok()?;
+        let env: Vec<(String, String)> = o.stdout.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.to_string(), v.to_string())).filter(|(k, _)| !k.is_empty()).collect();
+        let path = env.iter().find(|(k, _)| k.eq_ignore_ascii_case("PATH")).map(|(_, v)| v.clone())?;
+        let cl = std::env::split_paths(&path).map(|d| d.join("cl.exe")).find(|p| p.is_file())?;
+        let mut c = Compiler::of(cl, vec![], "Visual Studio");
+        c.env = env;
+        Some(c)
+    })
+    .clone()
+}
+#[cfg(not(windows))]
+fn visual_studio() -> Option<Compiler> {
     None
 }
 
-const NO_COMPILER: &str = "no C++ compiler was found. Install one and Linnea finds it on PATH: on Windows MSYS2's g++ (winget install MSYS2.MSYS2, then pacman -S mingw-w64-ucrt-x86_64-gcc) or LLVM's clang++ (winget install LLVM.LLVM); on macOS `xcode-select --install`; on Linux g++ or clang++ from the package manager. Or set cpp.compiler in Linnea's settings to its full path (zig works too: \"zig c++\").";
+/// Where the usual Windows installers put a compiler that is not on PATH: MSYS2, WinLibs (winget), LLVM.
+fn windows_places() -> Vec<(PathBuf, &'static str)> {
+    if !cfg!(windows) {
+        return vec![];
+    }
+    let mut v = vec![];
+    for root in ["C:\\msys64", "C:\\tools\\msys64"] {
+        for sub in ["ucrt64", "mingw64", "clang64"] {
+            let bin = Path::new(root).join(sub).join("bin");
+            for exe in ["g++.exe", "clang++.exe"] {
+                v.push((bin.join(exe), "MSYS2"));
+            }
+        }
+    }
+    if let Ok(la) = std::env::var("LOCALAPPDATA") {
+        let pk = Path::new(&la).join("Microsoft").join("WinGet").join("Packages");
+        if let Ok(rd) = std::fs::read_dir(&pk) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().starts_with("BrechtSanders.WinLibs") {
+                    v.push((e.path().join("mingw64").join("bin").join("g++.exe"), "WinLibs"));
+                }
+            }
+        }
+    }
+    let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
+    v.push((Path::new(&pf).join("LLVM").join("bin").join("clang++.exe"), "LLVM"));
+    v
+}
+
+/// The compiler: settings (cpp.compiler, a name or a full path, and cpp.flags), $CXX, the usual names on PATH,
+/// then Visual Studio, MSYS2, WinLibs and LLVM where their installers put them, then zig (on PATH or downloaded into
+/// Linnea's tools folder by `setup_tools what=["cpp"]`).
+pub fn compiler(cfg: &Config) -> Option<Compiler> {
+    if let Some(c) = named(cfg, &cfg.str("cpp.compiler"), "settings") {
+        return Some(c);
+    }
+    if let Some(c) = std::env::var("CXX").ok().and_then(|x| named(cfg, &x, "CXX")) {
+        return Some(c);
+    }
+    let usual: &[&str] = if cfg!(windows) { &["g++", "clang++", "cl"] } else { &["c++", "g++", "clang++"] };
+    for n in usual {
+        // only PATH here: Linnea's tools folder holds zig, found below
+        if let Some(p) = on_path(n) {
+            return Some(Compiler::of(p, vec![], "PATH"));
+        }
+    }
+    if let Some(c) = visual_studio() {
+        return Some(c);
+    }
+    for (p, from) in windows_places() {
+        if p.is_file() {
+            let mut c = Compiler::of(p, vec![], from);
+            // LLVM's clang++ links with Visual Studio's libraries when they are there
+            if from == "LLVM" {
+                if let Some(vs) = visual_studio() {
+                    c.env = vs.env;
+                }
+            }
+            return Some(c);
+        }
+    }
+    find_tool(cfg, "zig").map(|p| {
+        let from = if crate::config::tools_dirs().iter().any(|d| p.starts_with(d)) { "Linnea's tools" } else { "PATH" };
+        Compiler::of(p, vec!["c++".into()], from)
+    })
+}
+
+/// The compiler, looked for at most every few seconds (the app's preview asks whether a build is due every second).
+/// When the compiler was looked for, with which settings, and what was found.
+type Found = Option<(Instant, String, Option<Compiler>)>;
+
+fn compiler_soon(cfg: &Config) -> Option<Compiler> {
+    static C: OnceLock<Mutex<Found>> = OnceLock::new();
+    let asked = format!("{}|{}", cfg.str("cpp.compiler"), std::env::var("CXX").unwrap_or_default());
+    let mut g = C.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, a, c)) = g.as_ref() {
+        if *a == asked && at.elapsed() < Duration::from_secs(5) {
+            return c.clone();
+        }
+    }
+    let c = compiler(cfg);
+    *g = Some((Instant::now(), asked, c.clone()));
+    c
+}
+
+fn flags(cfg: &Config) -> Vec<String> {
+    match cfg.get("cpp.flags") {
+        Some(Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect(),
+        Some(Value::String(s)) => s.split_whitespace().map(|s| s.to_string()).collect(),
+        _ => vec![],
+    }
+}
+
+/// zig for this computer (setup_tools what=["cpp"]): the address and the archive's kind.
+pub fn zig_download() -> Option<(&'static str, &'static str)> {
+    Some(match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => ("https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip", "zip"),
+        ("windows", "aarch64") => ("https://ziglang.org/download/0.17.1/zig-aarch64-windows-0.17.1.zip", "zip"),
+        ("macos", "aarch64") => ("https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz", "tar.xz"),
+        ("macos", "x86_64") => ("https://ziglang.org/download/0.17.1/zig-x86_64-macos-0.17.1.tar.xz", "tar.xz"),
+        ("linux", "x86_64") => ("https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz", "tar.xz"),
+        ("linux", "aarch64") => ("https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz", "tar.xz"),
+        _ => return None,
+    })
+}
+
+fn on_path(name: &str) -> Option<PathBuf> {
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(&exe)).find(|p| p.is_file())
+}
+
+const NO_COMPILER: &str = "no C++ compiler was found. The quickest: Settings > Tools > C++ compiler > Download zig, or `setup_tools what=[\"cpp\"]`, which puts zig (a whole C++ compiler in one folder, about 100 MB) into Linnea's tools folder; its very first build takes a few minutes while it prepares the C++ library, later ones take seconds. Linnea also finds Visual Studio's C++ (the \"Desktop development with C++\" workload), MSYS2's g++ (winget install MSYS2.MSYS2, then pacman -S mingw-w64-ucrt-x86_64-gcc), WinLibs (winget install BrechtSanders.WinLibs.POSIX.UCRT) and LLVM (winget install LLVM.LLVM); on macOS `xcode-select --install`; on Linux g++ or clang++ from the package manager. Or set cpp.compiler in Linnea's settings to its full path.";
 
 // ---------- which C++ films may be built ----------
 
@@ -105,21 +331,38 @@ fn key(dir: &Path) -> String {
     fwd(&dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()))
 }
 
-/// The film was made on this computer (or the person allowed it): its program may be built and run.
-pub fn trusted(dir: &Path) -> bool {
-    let k = key(dir);
-    ja(&read_json_or(&trust_file(), json!({})), "films").iter().any(|x| x.as_str() == Some(k.as_str()))
+/// The film's own mark (a random word in its .videohub folder), kept with its folder in Linnea's list: a folder
+/// that later takes the same place (deleted, then another film unpacked there) does not have it.
+fn mark_file(dir: &Path) -> PathBuf {
+    dir.join(".videohub").join("cpp").join("trust-mark")
 }
 
-/// Remember that this film's program may be built and run.
+fn mark(dir: &Path) -> Option<String> {
+    let m = std::fs::read_to_string(mark_file(dir)).ok()?;
+    let m = m.trim().to_string();
+    (m.len() >= 32).then_some(m)
+}
+
+/// The film was made on this computer (or the person allowed it): its program may be built and run.
+pub fn trusted(dir: &Path) -> bool {
+    let Some(m) = mark(dir) else { return false };
+    let k = key(dir);
+    ja(&read_json_or(&trust_file(), json!({})), "films").iter().any(|x| js(x, "path") == Some(k.as_str()) && js(x, "mark") == Some(m.as_str()))
+}
+
+/// Remember that this film's program may be built and run: a new mark in the film, and the folder with it here.
 pub fn trust(dir: &Path) -> Result<()> {
+    let m: String = (0..4).map(|_| format!("{:016x}", fastrand::u64(..))).collect();
+    let mf = mark_file(dir);
+    if let Some(d) = mf.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    std::fs::write(&mf, &m)?;
     let p = trust_file();
     let mut v = read_json_or(&p, json!({}));
     let k = key(dir);
-    let mut list: Vec<Value> = ja(&v, "films").to_vec();
-    if !list.iter().any(|x| x.as_str() == Some(k.as_str())) {
-        list.push(json!(k));
-    }
+    let mut list: Vec<Value> = ja(&v, "films").iter().filter(|x| x.is_object() && js(x, "path") != Some(k.as_str())).cloned().collect();
+    list.push(json!({"path": k, "mark": m}));
     v["films"] = json!(list);
     if let Some(d) = p.parent() {
         std::fs::create_dir_all(d)?;
@@ -133,38 +376,128 @@ fn build_lock() -> &'static Mutex<()> {
 }
 
 /// Put the newest kit into the film (the header and the page's player), and the editing engine the page loads.
+/// A kit file that is a link is taken away first, so the copy never writes through it to a file elsewhere.
 pub fn refresh_kit(dir: &Path) -> Result<()> {
+    let put = |src: PathBuf, dst: PathBuf| -> Result<()> {
+        if std::fs::symlink_metadata(&dst).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
+            std::fs::remove_file(&dst)?;
+        }
+        crate::layers::copy_if_changed(&src, &dst)
+    };
     for f in KIT {
-        crate::layers::copy_if_changed(&template().join(f), &dir.join(f))?;
+        put(template().join(f), dir.join(f))?;
     }
-    crate::layers::copy_if_changed(&library_dir().join("film-hooks").join("linnea2d.js"), &dir.join("linnea2d.js"))?;
-    Ok(())
+    put(library_dir().join("film-hooks").join("linnea2d.js"), dir.join("linnea2d.js"))
 }
 
-/// What a build depends on: the newest source, the film's size, frame rate and length.
-fn wanted(cfg: &Config, f: &Film) -> (u64, Vec<String>) {
+/// The fonts the code names ("fonts/Inter-ExtraBold.ttf") that the film does not have yet, from Linnea's own.
+fn bring_fonts(dir: &Path) {
+    let lib = library_dir().join("fonts");
+    for p in sources(dir) {
+        let Ok(text) = std::fs::read_to_string(&p) else { continue };
+        for (i, _) in text.match_indices("\"fonts/") {
+            let rest = &text[i + 7..];
+            let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || "-_.".contains(*c)).collect();
+            if !rest[name.len()..].starts_with('"') || !(name.ends_with(".ttf") || name.ends_with(".otf")) || name.starts_with('.') {
+                continue;
+            }
+            let (from, to) = (lib.join(&name), dir.join("fonts").join(&name));
+            if from.is_file() && !to.exists() {
+                let _ = std::fs::create_dir_all(dir.join("fonts"));
+                let _ = std::fs::copy(&from, &to);
+            }
+        }
+    }
+}
+
+/// The widths of the film's fonts, for linnea.hpp's textWidth / measureText ("F <file>\t<units per em>\t<default>",
+/// then "A <code>:<advance> ..."): Latin, Latin Extended, Greek, Cyrillic and the usual punctuation.
+fn write_metrics(dir: &Path, to: &Path) -> bool {
+    let mut out = String::new();
+    for p in font_files(dir) {
+        let Ok(data) = std::fs::read(&p) else { continue };
+        let Ok(face) = ttf_parser::Face::parse(&data, 0) else { continue };
+        let ranges = [(0x20u32, 0x24f), (0x370, 0x3ff), (0x400, 0x4ff), (0x2000, 0x206f), (0x20a0, 0x20bf), (0x2100, 0x2122)];
+        let mut adv = vec![];
+        for (a, b) in ranges {
+            for cp in a..=b {
+                let Some(ch) = char::from_u32(cp) else { continue };
+                if let Some(w) = face.glyph_index(ch).and_then(|g| face.glyph_hor_advance(g)) {
+                    adv.push((cp, w));
+                }
+            }
+        }
+        if adv.is_empty() {
+            continue;
+        }
+        // a letter it has no width for: about a lowercase letter's
+        let lower: Vec<u16> = adv.iter().filter(|(c, _)| (0x61..=0x7a).contains(c)).map(|(_, w)| *w).collect();
+        let pick = if lower.is_empty() { adv.iter().map(|(_, w)| *w).collect() } else { lower };
+        let dflt = pick.iter().map(|w| *w as f64).sum::<f64>() / pick.len() as f64;
+        let rel = fwd(p.strip_prefix(dir).unwrap_or(&p));
+        out.push_str(&format!("F {rel}\t{}\t{:.1}\n", face.units_per_em(), dflt));
+        for chunk in adv.chunks(64) {
+            let line: Vec<String> = chunk.iter().map(|(c, w)| format!("{c}:{w}")).collect();
+            out.push_str(&format!("A {}\n", line.join(" ")));
+        }
+    }
+    !out.is_empty() && std::fs::write(to, out).is_ok()
+}
+
+/// The page's canvas at the film's size: the page was written at the size the film had then.
+fn size_page(dir: &Path, w: &str, h: &str) {
+    let p = dir.join("index.html");
+    let Ok(html) = std::fs::read_to_string(&p) else { return };
+    let Some(at) = html.find("<canvas id=\"c\"") else { return };
+    let Some(len) = html[at..].find('>') else { return };
+    let tag = &html[at..at + len];
+    let set = |tag: &str, k: &str, v: &str| -> String {
+        let Some(i) = tag.find(&format!(" {k}=\"")) else { return tag.to_string() };
+        let from = i + k.len() + 3;
+        let Some(n) = tag[from..].find('"') else { return tag.to_string() };
+        format!("{}{v}{}", &tag[..from], &tag[from + n..])
+    };
+    let new = set(&set(tag, "width", w), "height", h);
+    if new != tag {
+        let _ = std::fs::write(&p, format!("{}{new}{}", &html[..at], &html[at + len..]));
+    }
+}
+
+/// What a build depends on: the film's code and fonts, its size, frame rate and length, the compiler and its flags.
+struct Want {
+    src: String,
+    args: Vec<String>,
+    tool: String,
+}
+
+fn wanted(cfg: &Config, f: &Film) -> Want {
     let info = film::info(cfg, f);
-    let newest = sources(&f.dir).iter().map(|p| mtime(p)).max().unwrap_or(0);
     let args = vec![
         "--w".into(), format!("{}", jfd(&info, "width", 1080.0)),
         "--h".into(), format!("{}", jfd(&info, "height", 1920.0)),
         "--fps".into(), format!("{}", jfd(&info, "fps", 30.0)),
         "--dur".into(), format!("{}", jfd(&info, "dur", 10.0)),
     ];
-    (newest, args)
+    let tool = match compiler_soon(cfg) {
+        Some(c) => format!("{} {} | {}", fwd(&c.prog), c.pre.join(" "), flags(cfg).join(" ")),
+        None => "none".into(),
+    };
+    Want { src: fingerprint(&f.dir), args, tool }
 }
 
 fn stamp_path(f: &Film) -> PathBuf {
     f.dir.join(".videohub").join("cpp").join("stamp.json")
 }
 
-/// The film's scene is older than its code (or was made at another size, frame rate or length).
+/// The film's scene is older than its code (or was made at another size, frame rate or length, or with another
+/// compiler, or before one was there).
 pub fn stale(cfg: &Config, f: &Film) -> bool {
-    let (newest, args) = wanted(cfg, f);
+    let w = wanted(cfg, f);
     let st = read_json_or(&stamp_path(f), json!({}));
     (!f.dir.join("scene.json").is_file() && jb(&st, "ok") != Some(false))
-        || st["src"].as_u64() != Some(newest)
-        || st["args"] != json!(args)
+        || js(&st, "src") != Some(w.src.as_str())
+        || st["args"] != json!(w.args)
+        || js(&st, "tool") != Some(w.tool.as_str())
         || jb(&st, "trusted").unwrap_or(true) != trusted(&f.dir)
 }
 
@@ -173,38 +506,110 @@ pub fn last_build(f: &Film) -> Value {
     read_json_or(&f.dir.join("cpp-build.json"), Value::Null)
 }
 
+/// One build at a time for a film, also between Linnea's processes (the app, the terminal, an agent's server):
+/// a lock file in the film's .videohub, taken over when the process that made it is long gone.
+struct FileLock(PathBuf);
+impl FileLock {
+    fn take(dir: &Path, wait: bool, rep: &Rep) -> Result<Option<FileLock>> {
+        let p = dir.join(".videohub").join("cpp").join("build.lock");
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        let given_up = COMPILE_LIMIT + RUN_LIMIT + Duration::from_secs(60);
+        loop {
+            match std::fs::OpenOptions::new().write(true).create_new(true).open(&p) {
+                Ok(mut fh) => {
+                    use std::io::Write;
+                    let _ = write!(fh, "{} {}", std::process::id(), now_ms());
+                    return Ok(Some(FileLock(p)));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let old = std::fs::metadata(&p).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).unwrap_or_default();
+                    if old > given_up {
+                        let _ = std::fs::remove_file(&p);
+                        continue;
+                    }
+                    if !wait {
+                        return Ok(None);
+                    }
+                    rep.check()?;
+                    std::thread::sleep(Duration::from_millis(150));
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+    }
+}
+impl Drop for FileLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 /// Build the film if its code changed since the last build (or always, with `force`). Returns the build's
 /// result ({ok, error, compiler, ms, frames, elements, ...}); Err only when nothing could be tried at all.
 pub fn ensure(cfg: &Config, f: &Film, force: bool) -> Result<Value> {
+    ensure_with(cfg, f, force, &Rep::none(), true).map(|v| v.unwrap_or(Value::Null))
+}
+
+/// As ensure, cancelled through `rep` (a render that was stopped stops its build too); with `wait` false it
+/// returns None when another build of the film is running.
+fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Result<Option<Value>> {
     if !is_cpp(f) {
         bail!("{} is not a film written in C++ (no film.cpp)", f.id);
     }
-    let _g = build_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let _g = if wait {
+        build_lock().lock().unwrap_or_else(|e| e.into_inner())
+    } else {
+        match build_lock().try_lock() {
+            Ok(g) => g,
+            Err(_) => return Ok(None),
+        }
+    };
     refresh_kit(&f.dir)?;
-    if !force && !stale(cfg, f) {
+    bring_fonts(&f.dir);
+    let fresh = |f: &Film| -> Option<Value> {
+        if force || stale(cfg, f) {
+            return None;
+        }
         let mut b = last_build(f);
         if b.is_object() {
             b["fresh"] = json!(true);
         }
-        return Ok(b);
+        Some(b)
+    };
+    if let Some(b) = fresh(f) {
+        return Ok(Some(b));
     }
-    let (newest, args) = wanted(cfg, f);
+    let Some(_lock) = FileLock::take(&f.dir, wait, rep)? else { return Ok(None) };
+    // another process may have built it while this one waited
+    if let Some(b) = fresh(f) {
+        return Ok(Some(b));
+    }
+    let w = wanted(cfg, f);
+    size_page(&f.dir, &w.args[1], &w.args[3]);
     let ok_to_run = trusted(&f.dir);
     let res = if ok_to_run {
-        build(cfg, f, &args)
+        build(cfg, f, &w.args, rep)
     } else {
         Ok(json!({"ok": false, "untrusted": true, "error": format!("film.cpp was not built: this C++ film was not made on this computer, and building it runs its code as a program here. If you trust it, allow it once: `linnea hub_cpp_build film={} allow=true` in a terminal, or ask your agent to call hub_cpp_build allow=true (Linnea then asks you in a dialog).", f.id)}))
     };
-    let out = match res {
+    // stopped: no result is kept, so the next look builds again
+    rep.check()?;
+    let mut out = match res {
         Ok(v) => v,
         Err(e) => json!({"ok": false, "error": e.to_string()}),
     };
-    let mut out = out;
     out["at"] = json!(now_ms());
-    let _ = write_json(&stamp_path(f), &json!({"src": newest, "args": args, "ok": out["ok"], "trusted": ok_to_run}));
+    let _ = write_json(&stamp_path(f), &json!({"src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": ok_to_run}));
     // the page reads it: the error goes on top of the frames, and the preview reloads because it changed
     let _ = write_json(&f.dir.join("cpp-build.json"), &out);
-    Ok(out)
+    Ok(Some(out))
+}
+
+/// Build as ensure does, for a render: stopping the render stops the compiler or the film's program.
+pub fn ensure_for(cfg: &Config, f: &Film, rep: &Rep) -> Result<Value> {
+    ensure_with(cfg, f, false, rep, true).map(|v| v.unwrap_or(Value::Null))
 }
 
 /// Start a build in the background when the code changed (the app's preview asks every second); never waits.
@@ -217,56 +622,134 @@ pub fn poke(cfg: &Config, f: &Film) {
         return; // one is running; the next look starts the next
     }
     std::thread::spawn(move || {
-        let _ = ensure(&cfg, &f, false);
+        let _ = ensure_with(&cfg, &f, false, &Rep::none(), false);
     });
 }
 
-/// Compile the film and run it over every frame. Ok({ok: false, error}) for the film's own errors.
-fn build(cfg: &Config, f: &Film, args: &[String]) -> Result<Value> {
+/// What a child process did: its exit (None when it was stopped at the time limit), and what it wrote.
+struct Ran {
+    status: Option<ExitStatus>,
+    stdout: String,
+    stderr: String,
+}
+
+/// Read a child's pipe in a thread of its own; the text comes through a channel, so waiting for it is bounded.
+fn pipe<R: std::io::Read + Send + 'static>(r: Option<R>) -> mpsc::Receiver<String> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut s = String::new();
+        if let Some(r) = r {
+            use std::io::Read;
+            let _ = r.take(1024 * 1024).read_to_string(&mut s);
+        }
+        let _ = tx.send(s);
+    });
+    rx
+}
+
+/// Stop a child, and on Linux and macOS the programs it started (it leads a process group of its own).
+fn stop(child: &mut Child) {
+    #[cfg(unix)]
+    {
+        let _ = Command::new("kill").arg("-KILL").arg(format!("-{}", child.id())).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Run a child until it ends, the time limit passes (stopped: status None) or `rep` is cancelled (Err).
+fn run_child(mut c: Command, limit: Duration, rep: &Rep, what: &str) -> Result<Ran> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        c.process_group(0);
+    }
+    c.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = c.spawn().map_err(|e| anyhow!("cannot start {what}: {e}"))?;
+    let (out, err) = (pipe(child.stdout.take()), pipe(child.stderr.take()));
     let started = Instant::now();
-    let Some((cc, pre, msvc)) = compiler(cfg) else {
+    let status = loop {
+        if let Some(s) = child.try_wait()? {
+            break Some(s);
+        }
+        if rep.cancelled() {
+            stop(&mut child);
+            bail!("cancelled");
+        }
+        if started.elapsed() > limit {
+            stop(&mut child);
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    };
+    // a program it started may still hold the pipes open: what came so far is enough
+    let grace = Duration::from_secs(2);
+    Ok(Ran { status, stdout: out.recv_timeout(grace).unwrap_or_default(), stderr: err.recv_timeout(grace).unwrap_or_default() })
+}
+
+/// Compile the film and run it over every frame. Ok({ok: false, error}) for the film's own errors.
+fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
+    let started = Instant::now();
+    let Some(comp) = compiler(cfg) else {
         return Ok(json!({"ok": false, "error": NO_COMPILER, "no_compiler": true}));
     };
-    let units: Vec<PathBuf> = sources(&f.dir).into_iter().filter(|p| UNITS.contains(&ext(p).as_str())).collect();
+    // every path whole, so neither the compiler nor the program depends on the folder it starts in
+    let dir = std::path::absolute(&f.dir).unwrap_or_else(|_| f.dir.clone());
+    let (cc, pre, msvc) = (comp.prog.clone(), comp.pre.clone(), comp.msvc);
+    let units: Vec<PathBuf> = sources(&dir).into_iter().filter(|p| UNITS.contains(&ext(p).as_str())).collect();
     if units.is_empty() {
         return Ok(json!({"ok": false, "error": "no film.cpp in the film folder"}));
     }
-    let out_dir = f.dir.join(".videohub").join("cpp");
+    let out_dir = dir.join(".videohub").join("cpp");
     std::fs::create_dir_all(&out_dir)?;
+    // scenes left half-written by a build that was stopped (this one holds the film's build lock)
+    if let Ok(rd) = std::fs::read_dir(&out_dir) {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy().ends_with(".tmp.json") {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
     let exe = out_dir.join(if cfg!(windows) { "film.exe" } else { "film" });
     let _ = std::fs::remove_file(&exe);
     let mut c = proc::cmd_low(&cc);
-    c.args(&pre).current_dir(&f.dir);
-    let extra: Vec<String> = match cfg.get("cpp.flags") {
-        Some(Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect(),
-        Some(Value::String(s)) => s.split_whitespace().map(|s| s.to_string()).collect(),
-        _ => vec![],
-    };
+    c.args(&pre).current_dir(&dir);
+    for (k, v) in &comp.env {
+        c.env(k, v);
+    }
+    let extra = flags(cfg);
     if msvc {
-        c.args(["/nologo", "/std:c++20", "/O2", "/EHsc", "/utf-8", "/W1"]);
-        c.arg(format!("/I{}", f.dir.display())).arg(format!("/I{}", f.dir.join("include").display()));
+        // /MT: the program carries its own runtime, so it starts without Visual Studio's folders on PATH
+        c.args(["/nologo", "/std:c++20", "/O2", "/EHsc", "/utf-8", "/W1", "/MT"]);
+        c.arg(format!("/I{}", dir.display())).arg(format!("/I{}", dir.join("include").display()));
         c.args(&extra);
         c.args(&units);
         c.arg(format!("/Fe{}", exe.display())).arg(format!("/Fo{}\\", out_dir.display()));
     } else {
         c.args(["-std=c++20", "-O1"]);
-        c.arg("-I").arg(&f.dir).arg("-I").arg(f.dir.join("include"));
+        c.arg("-I").arg(&dir).arg("-I").arg(dir.join("include"));
         c.args(&extra);
         c.args(&units);
         c.arg("-o").arg(&exe);
     }
-    let name = cc.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    let compiled = proc::run(&mut c)?;
+    let name = comp.name();
+    let compiled = run_child(c, COMPILE_LIMIT, rep, &format!("the compiler ({name})"))?;
     let compile_ms = started.elapsed().as_millis() as u64;
-    if !compiled.ok || !exe.is_file() {
+    let Some(cstatus) = compiled.status else {
+        return Ok(json!({"ok": false, "stage": "compile", "compiler": name, "error": format!("the compiler ran longer than {} min and was stopped", COMPILE_LIMIT.as_secs() / 60), "ms": compile_ms}));
+    };
+    if !cstatus.success() || !exe.is_file() {
         let text = format!("{}\n{}", compiled.stdout, compiled.stderr);
-        return Ok(json!({"ok": false, "stage": "compile", "compiler": name, "error": errors_of(&text, &f.dir), "ms": compile_ms}));
+        return Ok(json!({"ok": false, "stage": "compile", "compiler": name, "error": errors_of(&text, &dir), "ms": compile_ms}));
     }
     // run it: every frame, into a file of its own, then in place of the old scene in one step
-    let tmp = out_dir.join("scene.tmp.json");
-    let _ = std::fs::remove_file(&tmp);
+    let tmp = out_dir.join(format!("scene.{}-{:08x}.tmp.json", std::process::id(), fastrand::u32(..)));
+    let metrics = out_dir.join("metrics.txt");
     let mut r = proc::cmd_low(&exe);
-    r.args(args).arg("--out").arg(&tmp).current_dir(&f.dir).stdout(Stdio::null()).stderr(Stdio::piped());
+    r.args(args).arg("--out").arg(&tmp).current_dir(&dir);
+    if write_metrics(&dir, &metrics) {
+        r.arg("--metrics").arg(&metrics);
+    }
     // a MinGW program finds its runtime next to the compiler
     if let Some(bin) = cc.parent() {
         let path = std::env::var_os("PATH").unwrap_or_default();
@@ -276,53 +759,49 @@ fn build(cfg: &Config, f: &Film, args: &[String]) -> Result<Value> {
             r.env("PATH", p);
         }
     }
-    let mut child = r.spawn().map_err(|e| anyhow!("cannot start the film's program: {e}"))?;
-    let mut err = child.stderr.take();
-    let reader = std::thread::spawn(move || {
-        let mut s = String::new();
-        if let Some(e) = err.as_mut() {
-            use std::io::Read;
-            let _ = e.take(256 * 1024).read_to_string(&mut s);
-        }
-        s
-    });
     let run_start = Instant::now();
-    let status = loop {
-        if let Some(s) = child.try_wait()? {
-            break Some(s);
+    let ran = match run_child(r, RUN_LIMIT, rep, "the film's program") {
+        Ok(x) => x,
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
         }
-        if run_start.elapsed() > RUN_LIMIT {
-            let _ = child.kill();
-            let _ = child.wait();
-            break None;
-        }
-        std::thread::sleep(Duration::from_millis(30));
     };
-    let stderr = reader.join().unwrap_or_default();
     let run_ms = run_start.elapsed().as_millis() as u64;
-    let Some(status) = status else {
+    let Some(status) = ran.status else {
+        let _ = std::fs::remove_file(&tmp);
         return Ok(json!({"ok": false, "stage": "run", "compiler": name, "error": format!("the film's program ran longer than {} s and was stopped: draw each frame without long loops (a frame is a pure function of t)", RUN_LIMIT.as_secs())}));
     };
     if !status.success() || !tmp.is_file() {
-        let why = if stderr.trim().is_empty() { format!("the film's program stopped ({status}) before it drew every frame") } else { proc::err_tail(&stderr, 12) };
+        let _ = std::fs::remove_file(&tmp);
+        let why = if ran.stderr.trim().is_empty() { format!("the film's program stopped ({status}) before it drew every frame") } else { proc::err_tail(&ran.stderr, 12) };
         return Ok(json!({"ok": false, "stage": "run", "compiler": name, "error": why}));
     }
-    let scene = read_json(&tmp).map_err(|e| anyhow!("the film's program wrote a scene Linnea cannot read: {e}"))?;
+    let scene = match read_json(&tmp) {
+        Ok(v) => v,
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            bail!("the film's program wrote a scene Linnea cannot read: {e}");
+        }
+    };
     if js(&scene, "linnea") != Some("cpp-scene/1") {
         let _ = std::fs::remove_file(&tmp);
         return Ok(json!({"ok": false, "stage": "run", "compiler": name, "error": "the program did not write a Linnea scene: end film.cpp with LINNEA_FILM(setup, renderOut) and include linnea.hpp"}));
     }
     let bytes = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
-    rename_retry(&tmp, f.dir.join("scene.json"))?;
+    rename_retry(&tmp, dir.join("scene.json"))?;
     let frames = ja(&scene, "frames").len();
     let elements: Vec<String> = scene["els"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-    let warnings = errors_of(&compiled.stderr, &f.dir);
+    let warnings = errors_of(&compiled.stderr, &dir);
     let mut out = json!({
         "ok": true, "compiler": name, "ms": compile_ms + run_ms, "compile_ms": compile_ms, "run_ms": run_ms,
         "frames": frames, "elements": elements.len(), "blocks": ja(&scene, "blocks").len(), "bytes": bytes,
     });
     if !warnings.trim().is_empty() {
         out["warnings"] = json!(warnings);
+    }
+    if bytes > 40_000_000 {
+        out["size_note"] = json!(format!("scene.json is {} MB: every element keeps what it drew in every frame, so hundreds of small elements that move all the time (particles, stars, rain) make it large and the preview slower to open. Draw such swarms inside one g.el() (\"particles\"), and keep separate elements for what the person would select", bytes / 1_000_000));
     }
     if elements.is_empty() {
         out["note"] = json!("nothing is drawn through g.el(): the person can select nothing in Linnea. Put every visible thing in its own g.el(id, {.label = ...}, draw)");
@@ -411,7 +890,11 @@ fn t_build(c: &Ctx, a: &Value) -> Result<Value> {
 
 fn t_compiler(c: &Ctx, _a: &Value) -> Result<Value> {
     Ok(match compiler(&c.cfg) {
-        Some((p, pre, msvc)) => json!({"found": true, "compiler": fwd(&p), "words": pre, "msvc": msvc, "standard": "C++20"}),
+        Some(cc) => {
+            let mut v = cc.json();
+            v["found"] = json!(true);
+            v
+        }
         None => json!({"found": false, "fix": NO_COMPILER}),
     })
 }
@@ -427,7 +910,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "cpp_compiler",
-        desc: "The C++ compiler Linnea builds C++ films with (settings cpp.compiler, $CXX, then g++, clang++, MSVC cl or zig c++ on PATH), or how to install one.",
+        desc: "The C++ compiler Linnea builds C++ films with (settings cpp.compiler, $CXX, g++ / clang++ / cl on PATH, Visual Studio, MSYS2, WinLibs, LLVM, then zig), or how to get one (setup_tools what=[\"cpp\"] downloads zig into Linnea's tools folder).",
         params: &[],
         long: false,
         app_only: false,

@@ -202,6 +202,7 @@ pub fn info(cfg: &Config, f: &Film) -> Value {
         "width": w, "height": h, "fps": fps, "dur": dur, "frames": (dur * fps).round(), "chunk_frames": ch, "chunks": ((dur * fps) / ch).ceil(),
         "audio": audio.map(|a| fwd(&a)), "words": words.map(|w| fwd(&w)), "status": m["status"], "scenes": read_json_or(&vh(f, "scenes.json"), json!([])),
         "kind": js(&m, "kind").unwrap_or("film"), "size": m["size"], "post": m["post"],
+        "code": if crate::cppfilm::is_cpp(f) { "cpp" } else { "js" }, "cpp_build": if crate::cppfilm::is_cpp(f) { crate::cppfilm::last_build(f) } else { Value::Null },
         "has_page": f.dir.join(&page).is_file(), "dur_known": jf(live, "dur").is_some() || m["render"]["env"]["DUR"].is_string() || m["render"]["env"]["DUR"].is_number(),
     })
 }
@@ -635,7 +636,7 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     let ff = need_tool(cfg, "ffmpeg")?;
     // a film written in C++ renders what its code draws now, never an older build
     if crate::cppfilm::is_cpp(f) {
-        let b = crate::cppfilm::ensure(cfg, f, false)?;
+        let b = crate::cppfilm::ensure_for(cfg, f, rep)?;
         if jb(&b, "ok") != Some(true) {
             bail!("film.cpp does not build, so there is nothing new to render: {}", jsd(&b, "error", "the build failed"));
         }

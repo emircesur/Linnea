@@ -541,6 +541,13 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
                 <small style={{ color: "var(--text-3)", fontSize: 12 }}>{d.face_model.ok ? tx("The 9:16 frame follows the speaker's face") : d.face_model.fix}</small>
                 <span />
               </div>
+              {d.cpp && (
+                <div className="line">
+                  <div className="rowx"><span className={`dot ${d.cpp.ok ? "ok" : "bad"}`} />{tx("C++ compiler")}</div>
+                  <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{d.cpp.ok ? `${d.cpp.name}: ${d.cpp.path}` : tx("Needed only for films written in C++. Download zig (about 100 MB; its first build takes a few minutes), or install Visual Studio's C++, MSYS2's g++ or LLVM.")}</small>
+                  {d.cpp.ok ? <span /> : <ToolsDownloadOne what={["cpp"]} label={tx("Download zig")} say={(m) => { say(m); doctor.reload(); }} />}
+                </div>
+              )}
               <div className="line">
                 <div>{tx("Folders")}</div>
                 <small style={{ color: "var(--text-3)", fontSize: 12, wordBreak: "break-all" }}>{tx("Tools:")} {d.tools_folder}<br />{tx("Models:")} {d.models_folder}<br />{tx("Fonts:")} {d.fonts_folder}</small>

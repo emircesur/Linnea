@@ -194,10 +194,18 @@ LINNEA_FILM(setup, renderOut)
   in the seconds it is drawn.
 - The same two rules: every visible thing in its own `g.el()` with an English id (raw drawing outside shows up
   under `checks.not_editable`), and the picture a pure function of `t` (no clocks, no state between frames,
-  `rand(seed)`). Text width: `textWidth()` is only an estimate; prefer `textAlign` center / right.
-- Linnea builds the film whenever film.cpp (or another .cpp / .hpp in the folder, `src/`, `include/`) changes,
-  and the preview reloads by itself; a failed build shows the last good frames with the error on top.
-  Compiler: g++, clang++, MSVC `cl` or `zig c++` on PATH (`cpp_compiler` says which one, or how to get one).
+  `rand(seed)`).
+- Text: `g.text()` takes `\n` for more lines (`lineHeight`). `textWidth(s, px, weight, family)` and
+  `g.measureText(s)` are exact for a family loaded with `film.font()` (Linnea reads the widths out of the font
+  file; a `"fonts/X.ttf"` named in the code that is one of Linnea's own fonts is copied in by itself), an
+  estimate for any other. `globalAlpha` inside an element is kept as a share of the element's own, so the
+  opacity the person gives it in Linnea still applies; `g.text` / `g.rect` / `g.circle`'s `alpha` multiplies.
+- Linnea builds the film whenever its code changes (film.cpp, any .cpp / .hpp in the folder and anywhere in
+  `src/`, `include/`, or its fonts), and when its size, frame rate, length or compiler changes; the preview reloads
+  by itself, and a failed build shows the last good frames with the error on top.
+  Compiler: g++, clang++, MSVC `cl` or `zig c++` (`cpp_compiler` says which one, or how to get one; on Windows
+  Visual Studio, MSYS2, WinLibs and LLVM are found where their installers put them, and Settings > Tools >
+  C++ compiler, or `setup_tools what=["cpp"]`, downloads zig).
 - A C++ film runs as a program, so Linnea builds only those made on this computer. A film folder that came
   from elsewhere needs `hub_cpp_build allow=true`, which asks the person in a dialog: call it only when they
   want it.
