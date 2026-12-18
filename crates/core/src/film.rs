@@ -265,6 +265,33 @@ fn snap_page() -> &'static Mutex<Option<(String, Page, usize)>> {
     P.get_or_init(|| Mutex::new(None))
 }
 
+/// When the browser kept open for frames last drew one (ms), and how long it may then sit unused before it is
+/// closed: a headless Edge or Chrome holds a few hundred MB, and nobody may ask for a frame again for hours.
+static SNAP_USED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+const SNAP_IDLE_MS: u64 = 90_000;
+
+/// Mark the frames browser used, and start (once) the watcher that closes it after SNAP_IDLE_MS without frames.
+fn snap_touch() {
+    use std::sync::atomic::Ordering;
+    SNAP_USED.store(now_ms(), Ordering::Relaxed);
+    static WATCH: std::sync::Once = std::sync::Once::new();
+    WATCH.call_once(|| {
+        let _ = std::thread::Builder::new().name("frames-idle".into()).spawn(|| loop {
+            std::thread::sleep(Duration::from_secs(15));
+            if now_ms().saturating_sub(SNAP_USED.load(Ordering::Relaxed)) < SNAP_IDLE_MS {
+                continue;
+            }
+            // a busy slot is drawing frames right now: leave it
+            let old = match snap_page().try_lock() {
+                Ok(mut s) => s.take(),
+                Err(_) => None,
+            };
+            // closing the browser takes a moment; the slot is free again meanwhile
+            drop(old);
+        });
+    });
+}
+
 /// Close the browser kept open for frames. A one-shot process (the terminal) calls this before it exits:
 /// a static is never dropped, and the browser would outlive it (holding the terminal's output open).
 pub fn close_pages() {
@@ -363,6 +390,7 @@ pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep)
             }
         };
         slot.as_mut().unwrap().2 += 1;
+        snap_touch();
         let p = dir.join(format!("t{:08.3}.jpg", t));
         std::fs::write(&p, img)?;
         out.push(p);

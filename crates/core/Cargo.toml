@@ -34,3 +34,5 @@ libc = "0.2"
 # DirectML is available only on Windows; other targets use the CPU provider.
 [target.'cfg(windows)'.dependencies]
 ort = { version = "=2.0.0-rc.10", features = ["directml"] }
+# the RAM readout: Linnea's processes and the memory each holds
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Threading"] }

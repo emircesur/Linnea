@@ -2387,4 +2387,12 @@ export const TR: Record<string, string> = {
   "Building it runs its code as a program on this computer, with your rights. Build it only if you trust where it came from.": "Derlemek, kodunu bu bilgisayarda sizin yetkilerinizle bir program olarak çalıştırır. Yalnızca nereden geldiğine güveniyorsanız derleyin.",
   "Download zig (about 100 MB; its first build takes a few minutes), or install Visual Studio's C++, MSYS2's g++ or LLVM.": "zig'i indirin (yaklaşık 100 MB; ilk derlemesi birkaç dakika sürer) ya da Visual Studio'nun C++'ını, MSYS2'nin g++'ını veya LLVM'i kurun.",
   "Build and run it": "Derle ve çalıştır",
+  "Window": "Pencere",
+  "Frame browser": "Kare tarayıcısı",
+  "Tools (ffmpeg and others)": "Araçlar (ffmpeg ve diğerleri)",
+  "{0} processes": "{0} işlem",
+  "RAM in use": "Kullanılan RAM",
+  "Memory": "Bellek",
+  "Show RAM usage above Settings": "RAM kullanımını Ayarlar'ın üstünde göster",
+  "Linnea and everything it started: this window, the browser that draws film frames (closed by itself after a minute and a half without frames), ffmpeg and the other tools.": "Linnea ve başlattığı her şey: bu pencere, film karelerini çizen tarayıcı (bir buçuk dakika kare istenmezse kendiliğinden kapanır), ffmpeg ve diğer araçlar.",
 };

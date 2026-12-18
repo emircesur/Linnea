@@ -109,6 +109,8 @@ fn main() {
         eprintln!("Linnea's window cannot show its page: {why}");
         std::process::exit(1);
     }
+    #[cfg(windows)]
+    let mut minimized = false;
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         let close = match event {
@@ -118,6 +120,20 @@ fn main() {
                 window.set_minimized(false);
                 window.set_visible(true);
                 window.set_focus();
+                false
+            }
+            // Minimized, the window's web view is asked to hold as little memory as it can (it drops caches and
+            // pages out what it can); back on screen, it returns to normal. Windows only: WebView2's own setting.
+            #[cfg(windows)]
+            Event::WindowEvent { event: WindowEvent::Resized(_), .. } => {
+                use wry::{MemoryUsageLevel, WebViewExtWindows};
+                let low = window.is_minimized();
+                if low != minimized {
+                    minimized = low;
+                    if let Some(w) = webview.as_ref() {
+                        let _ = w.set_memory_usage_level(if low { MemoryUsageLevel::Low } else { MemoryUsageLevel::Normal });
+                    }
+                }
                 false
             }
             _ => false,

@@ -16,6 +16,7 @@ import { PuppetsPage } from "./PuppetsPage";
 import { KeysEditor } from "./Ai";
 import { arrange, CardActions, deleteItem, ListTools, renameItem, useStars } from "./Manage";
 import { Pencil } from "lucide-react";
+import { RamMeter, ramLines, useRam } from "./ram";
 
 type Route = { page: "films" | "film" | "designs" | "thumbs" | "projects" | "renders" | "library" | "settings" | "editor" | "puppets"; id?: string; from?: "designs" };
 
@@ -94,6 +95,7 @@ export function App() {
           ))}
         </nav>}
         <span className="grow" />
+        <RamMeter on={!!settings.data?.ui?.ram} />
         <button className={`rail-foot ${route.page === "settings" ? "on" : ""}`} title={`${tx("Settings")} · ${health} · ${doctor.data?.version || ""}`} onClick={() => setRoute({ page: "settings" })}>
           <span className="ico"><Cog /><i className={`dot ${doctor.data ? (missing ? "bad" : "ok") : ""}`} />{upd.info?.available && <i className="count num">1</i>}</span>
           <span className="lbl">{tx("Settings")}</span>
@@ -400,6 +402,21 @@ function ToolsDownloadOne({ what, label, say }: { what: string[]; label: string;
   );
 }
 
+/** Settings → General: the RAM readout in the rail, and the reading itself while it is on. */
+function RamSettings({ on, set }: { on: boolean; set: (b: boolean) => void }) {
+  const u = useRam(on);
+  return (
+    <section>
+      <h2>{tx("Memory")}</h2>
+      <div className="card box stack" style={{ gap: 10 }}>
+        <label className="rowx" style={{ fontSize: 13 }}><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />{tx("Show RAM usage above Settings")}</label>
+        <p className="sec" style={{ margin: 0, fontSize: 12 }}>{tx("Linnea and everything it started: this window, the browser that draws film frames (closed by itself after a minute and a half without frames), ffmpeg and the other tools.")}</p>
+        {on && u && <pre className="sec num" style={{ margin: 0, fontSize: 12, whiteSpace: "pre-wrap" }}>{ramLines(u).join("\n")}</pre>}
+      </div>
+    </section>
+  );
+}
+
 const SET_TABS = ["general", "modes", "ai", "tools", "folders", "security"] as const;
 type SetTab = (typeof SET_TABS)[number];
 
@@ -455,6 +472,7 @@ function Settings({ doctor, settings, say, upd }: { doctor: ReturnType<typeof us
             </div>
             {s.ui.theme === "workshop" && <div style={{ marginTop: 14 }}><LookFields /></div>}
           </section>
+          <RamSettings on={!!s.ui?.ram} set={(b) => set({ ui: { ram: b } })} />
           <UpdateSettings u={upd} auto={s.update?.check !== false} setAuto={(b) => set({ update: { check: b } })} say={say} />
           </>
         )}

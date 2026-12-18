@@ -2383,4 +2383,12 @@ export const PT: Record<string, string> = {
   "Building it runs its code as a program on this computer, with your rights. Build it only if you trust where it came from.": "Compilá-lo executa o código dele como um programa neste computador, com as suas permissões. Compile só se confiar na origem.",
   "Download zig (about 100 MB; its first build takes a few minutes), or install Visual Studio's C++, MSYS2's g++ or LLVM.": "Baixe o zig (cerca de 100 MB; a primeira compilação leva alguns minutos) ou instale o C++ do Visual Studio, o g++ do MSYS2 ou o LLVM.",
   "Build and run it": "Compilar e executar",
+  "Window": "Janela",
+  "Frame browser": "Navegador de quadros",
+  "Tools (ffmpeg and others)": "Ferramentas (ffmpeg e outras)",
+  "{0} processes": "{0} processos",
+  "RAM in use": "RAM em uso",
+  "Memory": "Memória",
+  "Show RAM usage above Settings": "Mostrar o uso de RAM acima de Configurações",
+  "Linnea and everything it started: this window, the browser that draws film frames (closed by itself after a minute and a half without frames), ffmpeg and the other tools.": "O Linnea e tudo o que ele iniciou: esta janela, o navegador que desenha os quadros dos filmes (fecha sozinho após um minuto e meio sem quadros), o ffmpeg e as outras ferramentas.",
 };
