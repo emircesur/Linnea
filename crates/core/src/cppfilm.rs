@@ -412,7 +412,21 @@ pub fn trusted(dir: &Path) -> bool {
 
 /// Remember that this film's program may be built and run: a new mark in the film, and the folder with it here.
 pub fn trust(dir: &Path) -> Result<()> {
+    trust_as(dir, None)
+}
+
+/// Which folder an approval would be for, taken before asking the person (see trust_as).
+pub fn folder_now(dir: &Path) -> Option<String> {
+    ident(dir)
+}
+
+/// trust, for the folder the person was asked about: when `asked` (folder_now before the question) is no longer
+/// the folder at that path, nothing is allowed.
+pub fn trust_as(dir: &Path, asked: Option<&str>) -> Result<()> {
     let id = ident(dir).ok_or_else(|| anyhow!("{}: this system does not say which folder this is, so its approval could not be kept to it", fwd(dir)))?;
+    if asked.is_some_and(|a| a != id) {
+        bail!("{}: the folder was replaced while you were asked, so the approval was not kept; ask again", fwd(dir));
+    }
     let p = trust_file();
     if let Some(d) = p.parent() {
         std::fs::create_dir_all(d)?;
@@ -462,7 +476,12 @@ fn put(film: &Path, dst: &Path, bytes: &[u8]) -> Result<()> {
     {
         use std::io::Write;
         let mut fh = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
-        fh.write_all(bytes)?;
+        // a write that fails (a full disk) leaves no half file behind; the file is ours, made just above
+        if let Err(e) = fh.write_all(bytes) {
+            drop(fh);
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.into());
+        }
     }
     replace(&tmp, dst)
 }
@@ -749,6 +768,11 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
     if let Some(b) = fresh(f) {
         return Ok(Some(b));
     }
+    // and the folder may have been replaced while this one waited: the approval is checked again right before
+    // its code is built
+    if !trusted(&f.dir) {
+        bail!("{}: the film's folder changed while its build waited, and the folder now there was not allowed to build", f.id);
+    }
     rep.check()?;
     let w = wanted(cfg, f);
     size_page(&f.dir, &w.args[1], &w.args[3]);
@@ -917,16 +941,31 @@ fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
     }
     let out_dir = dir.join(".videohub").join("cpp");
     std::fs::create_dir_all(&out_dir)?;
-    // scenes left half-written by a build that was stopped (this one holds the film's build lock)
+    // what builds before this one left (this one holds the film's build lock): half-written scenes, and programs
+    // and object files of their own. A compiler that outlived its Linnea writes only to its own names, never to
+    // this build's.
     if let Ok(rd) = std::fs::read_dir(&out_dir) {
         for e in rd.flatten() {
-            if e.file_name().to_string_lossy().ends_with(".tmp.json") {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.ends_with(".tmp.json") || n == "film" || n == "film.exe" || n.starts_with("film-") {
                 let _ = std::fs::remove_file(e.path());
+            } else if n.starts_with("obj-") {
+                let _ = std::fs::remove_dir_all(e.path());
             }
         }
     }
-    let exe = out_dir.join(if cfg!(windows) { "film.exe" } else { "film" });
-    let _ = std::fs::remove_file(&exe);
+    let attempt = format!("{:016x}", fastrand::u64(..));
+    let exe = out_dir.join(format!("film-{attempt}{}", if cfg!(windows) { ".exe" } else { "" }));
+    let obj_dir = out_dir.join(format!("obj-{attempt}"));
+    // this build's program and object files go when it ends, whichever way
+    struct Gone(PathBuf, PathBuf);
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+            let _ = std::fs::remove_dir_all(&self.1);
+        }
+    }
+    let _gone = Gone(exe.clone(), obj_dir.clone());
     let mut c = proc::cmd_low(&cc);
     c.args(&pre).current_dir(&dir);
     for (k, v) in &comp.env {
@@ -939,7 +978,8 @@ fn build(cfg: &Config, f: &Film, args: &[String], rep: &Rep) -> Result<Value> {
         c.arg(format!("/I{}", dir.display())).arg(format!("/I{}", dir.join("include").display()));
         c.args(&extra);
         c.args(&units);
-        c.arg(format!("/Fe{}", exe.display())).arg(format!("/Fo{}\\", out_dir.display()));
+        std::fs::create_dir_all(&obj_dir)?;
+        c.arg(format!("/Fe{}", exe.display())).arg(format!("/Fo{}\\", obj_dir.display()));
     } else {
         c.args(["-std=c++20", "-O1"]);
         c.arg("-I").arg(&dir).arg("-I").arg(dir.join("include"));
@@ -1087,7 +1127,9 @@ fn t_build(c: &Ctx, a: &Value) -> Result<Value> {
         bail!("{} is written in JavaScript (film.js); hub_cpp_build is for films made with hub_new_film code=cpp", f.id);
     }
     if jb(a, "allow") == Some(true) && !trusted(&f.dir) {
-        // the person at this computer decides: their own terminal or the app's settings, else a system dialog
+        // the person at this computer decides: their own terminal or the app's settings, else a system dialog.
+        // The approval is for the folder they were asked about, not one put in its place meanwhile.
+        let asked = folder_now(&f.dir);
         let yes = c.trusted
             || crate::security::confirm(&format!(
                 "The film \"{}\" is written in C++ and was not made on this computer.\n\nBuilding it runs its code as a program here, with your rights ({}).\n\nBuild and run it?",
@@ -1098,7 +1140,7 @@ fn t_build(c: &Ctx, a: &Value) -> Result<Value> {
         if !yes {
             bail!("not allowed: the person said no (or could not be asked), so film.cpp is not built");
         }
-        trust(&f.dir)?;
+        trust_as(&f.dir, asked.as_deref())?;
     }
     let force = jb(a, "force").unwrap_or(true);
     let b = ensure(&c.cfg, &f, force)?;
@@ -1159,15 +1201,18 @@ mod tests {
         let rep = Rep::new(std::sync::Arc::new(|_, _| {}), cancel.clone());
         // another build holds the lock
         let held = build_lock().lock().unwrap_or_else(|e| e.into_inner());
-        let waiter = std::thread::spawn(move || ensure_with(&Config(json!({})), &f, true, &rep, true).map(|_| ()));
-        std::thread::sleep(Duration::from_millis(300));
-        assert!(!waiter.is_finished(), "it waits for the build before it");
-        let t = Instant::now();
+        let (tx, rx) = mpsc::channel();
+        let waiter = std::thread::spawn(move || {
+            let _ = tx.send(ensure_with(&Config(json!({})), &f, true, &rep, true).map(|_| ()));
+        });
+        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err(), "it waits for the build before it");
         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-        let r = waiter.join().unwrap();
-        assert!(r.is_err(), "a cancelled wait is an error, not a build");
-        assert!(t.elapsed() < Duration::from_secs(2), "stopped in {:?}", t.elapsed());
+        // the deadline holds even when the wait ignores the cancel: the lock is let go before the thread is joined
+        let r = rx.recv_timeout(Duration::from_secs(2));
         drop(held);
+        waiter.join().unwrap();
+        let r = r.expect("the cancelled wait did not stop within 2 s");
+        assert!(r.is_err(), "a cancelled wait is an error, not a build");
         // nothing was written: it never got past the wait
         assert_eq!(std::fs::read_to_string(dir.join("linnea-cpp.js")).unwrap(), "old");
         let _ = std::fs::remove_dir_all(&dir);

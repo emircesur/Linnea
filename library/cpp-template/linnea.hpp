@@ -27,8 +27,10 @@
 // RULE 2: the picture is a pure function of t: no clocks, no state carried from frame to frame, rand(seed)
 // instead of rand(). Linnea draws frames in any order.
 //
-// Text: g.text() takes "\n" for more lines; textWidth(s, px, weight, family) and g.measureText(s) are exact for a
-// family loaded with film.font() (Linnea reads the font file's widths; kerning is not counted), an estimate for any other.
+// Text: g.text() takes "\n" for more lines; textWidth(s, px, weight, family) and g.measureText(s) add up the glyph
+// advances of a family loaded with film.font() (read from its font file): close, but an estimate, as kerning,
+// ligatures and shaping are not applied, and a character the font lacks counts as its average width (the page may
+// draw it with another font). For any other family, a rougher estimate. Leave a little room.
 // globalAlpha inside an element is kept as a share of the element's own alpha, so the opacity the person gives it
 // in Linnea multiplies it; the helpers' `alpha` multiplies the alpha in force. Each g.el() draws in a state of its
 // own: what it sets (alpha, font, styles) ends with it, as on the page.
@@ -250,8 +252,9 @@ inline std::vector<uint32_t> codepoints(const std::string& s) {
   }
   return out;
 }
-// Width in px of one line of `s` in a canvas font string ("italic 800 96px Inter, sans-serif"): exact (without
-// kerning) for a family the film loads with film.font(), an estimate for any other.
+// Width in px of one line of `s` in a canvas font string ("italic 800 96px Inter, sans-serif"): the sum of the glyph
+// advances for a family the film loads with film.font() (no kerning or shaping; a missing character counts as the
+// average width), a rougher estimate for any other.
 inline double measure(const std::string& s, const std::string& fontString) {
   double px = 16;
   int weight = 400;
@@ -377,8 +380,8 @@ inline Bake& bake() {
 }
 }  // namespace detail
 
-// The width in px of one line of text: exact for a family the film loads with film.font() (Linnea reads its font
-// file), about 0.55 em a letter for any other (the system's fonts).
+// The width in px of one line of text: the sum of the glyph advances for a family the film loads with film.font()
+// (Linnea reads its font file; no kerning or shaping, so an estimate), about 0.55 em a letter for any other.
 inline double textWidth(const std::string& s, double px, int weight = 800, const std::string& family = SANS) {
   return detail::measure(s, font(px, weight, family));
 }

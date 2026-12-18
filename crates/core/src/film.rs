@@ -318,7 +318,9 @@ pub fn frames_with(cfg: &Config, f: &Film, times: &[f64], scale: f64, rep: &Rep)
     }
     let info = info(cfg, f);
     let (w, h) = (jfd(&info, "width", 1920.0) as u32, jfd(&info, "height", 1080.0) as u32);
-    let key = format!("{}@{}x{}#{}", f.id, w, h, rev(f));
+    // a C++ film's open page is kept only for the build it loaded (its id), whatever the files' times say
+    let build_id = built.as_ref().and_then(|b| js(b, "id")).unwrap_or("").to_string();
+    let key = format!("{}@{}x{}#{}#{build_id}", f.id, w, h, rev(f));
     let open = || -> Result<Page> {
         let mut p = Page::open(cfg, &page_url_as_is(cfg, f, &info), w, h, false)?;
         p.wait_ready(Duration::from_secs(45))?;
@@ -1553,6 +1555,20 @@ fn film_path(f: &Film, rel: &str, write: bool) -> Result<PathBuf> {
         bail!("`path` stays inside the film folder: {rel} does not");
     }
     let p = f.dir.join(rel);
+    // and stays there on disk too: no folder or file on the way is a link out of the film (into another film's
+    // code, say)
+    if let Ok(root) = f.dir.canonicalize() {
+        let mut have = p.as_path();
+        while std::fs::symlink_metadata(have).is_err() {
+            match have.parent() {
+                Some(up) => have = up,
+                None => break,
+            }
+        }
+        if !have.canonicalize().is_ok_and(|c| c.starts_with(&root)) {
+            bail!("`path` stays inside the film folder: {rel} leads out of it through a link");
+        }
+    }
     let e = ext(&p);
     if !(CODE.contains(&e.as_str()) || e == "md" || crate::cppfilm::SOURCES.contains(&e.as_str())) {
         bail!("only text files can be read or written here ({}); {rel} is not one", CODE.join(", "));
@@ -1834,3 +1850,27 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "hub_lipsync", desc: "Make audio/mouth.json from the film's voice (its voice stem, else audio/mix.wav): every puppet with a `mouth` param then opens its mouth with the sound, and KE.mouth(t) gives the same 0..1 in code. Run again after the sound changes.", params: &[F], long: false, app_only: false, run: t_lipsync },
     Tool { name: "hub_cleanup", desc: "List the files of this film that can safely go (old chunks, previews, captured frames). A list only: the user decides.", params: &[F], long: false, app_only: false, run: t_cleanup },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_film_file_path_does_not_lead_out_through_a_link() {
+        let base = std::env::temp_dir().join(format!("linnea-film-path-{}", fastrand::u64(..)));
+        let (dir, other) = (base.join("mine"), base.join("other"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(other.join("src")).unwrap();
+        std::fs::write(other.join("src/a.cpp"), "// theirs\n").unwrap();
+        std::os::unix::fs::symlink(other.join("src"), dir.join("src")).unwrap();
+        std::os::unix::fs::symlink(other.join("src/a.cpp"), dir.join("b.cpp")).unwrap();
+        let f = Film { id: "mine".into(), dir: dir.clone() };
+        assert!(film_path(&f, "src/a.cpp", true).is_err(), "a folder link out of the film");
+        assert!(film_path(&f, "src/new.cpp", true).is_err(), "a new file through a folder link");
+        assert!(film_path(&f, "b.cpp", false).is_err(), "a file link out of the film");
+        assert!(film_path(&f, "film.cpp", true).is_ok());
+        assert!(film_path(&f, "include/new.hpp", true).is_ok(), "a folder not made yet");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

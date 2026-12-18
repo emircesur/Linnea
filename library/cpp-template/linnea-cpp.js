@@ -18,16 +18,20 @@
     return x.status === 200 || (x.status === 0 && x.responseText) ? x.responseText : null;
   };
   let S = null, problem = null;
+  // a render reads the scene it started with (a copy Linnea made), so a build during it changes no frame
+  const pinned = new URLSearchParams(location.search).get('scene');
+  const pinnedOk = !!pinned && /^\.videohub\/cpp\/render-[0-9a-f]+\.json$/.test(pinned);
   try {
-    // a render reads the scene it started with (a copy Linnea made), so a build during it changes no frame
-    const pinned = new URLSearchParams(location.search).get('scene');
-    const s = get(pinned && /^\.videohub\/cpp\/render-[0-9a-f]+\.json$/.test(pinned) ? pinned : 'scene.json');
+    const s = get(pinnedOk ? pinned : 'scene.json');
     S = s ? JSON.parse(s) : null;
     if (!S) problem = 'scene.json is missing: Linnea builds it from film.cpp (hub_live, or cpp_build)';
   } catch (e) { problem = 'scene.json cannot be read: ' + e.message; }
   // the last build, when it failed: the old frames stay, with the compiler's words on top
+  // (not in a render: it draws the scene it was given, which built fine, whatever a later build says)
   let build = null;
-  try { const b = get('cpp-build.json'); build = b ? JSON.parse(b) : null; } catch (e) { /* no build yet */ }
+  if (!pinnedOk) {
+    try { const b = get('cpp-build.json'); build = b ? JSON.parse(b) : null; } catch (e) { /* no build yet */ }
+  }
   if (build && build.ok === false) console.error('film.cpp: ' + String(build.error || 'the build failed').split('\n').slice(0, 6).join('\n'));
 
   // the canvas takes the size film.cpp was built at (the film's size can change after the page was written)
