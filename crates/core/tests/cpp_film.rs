@@ -86,7 +86,9 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     let bad = cppfilm::ensure(&cfg, &f, false).unwrap();
     assert_eq!(bad["ok"], json!(false));
     assert_eq!(bad["stage"], json!("compile"));
-    assert!(bad["error"].as_str().unwrap().contains("film.cpp:"), "{bad:#}");
+    // g++ / clang / zig say film.cpp:12:5, MSVC film.cpp(12)
+    let said = bad["error"].as_str().unwrap();
+    assert!(said.contains("film.cpp:") || said.contains("film.cpp("), "{bad:#}");
     assert!(!bad["error"].as_str().unwrap().contains(&f.dir.display().to_string()));
     assert!(f.dir.join("scene.json").is_file());
     assert_eq!(read(&f.dir.join("cpp-build.json"))["ok"], json!(false));

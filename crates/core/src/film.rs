@@ -294,6 +294,14 @@ pub fn page_url(cfg: &Config, f: &Film, info: &Value) -> String {
 const SNAP_RECYCLE: usize = 240;
 
 pub fn frames(cfg: &Config, f: &Film, times: &[f64], scale: f64) -> Result<Vec<PathBuf>> {
+    // a film written in C++: built first, so a page kept open from before the change is not used again (the new
+    // scene moves rev); with no scene at all there is nothing to take a frame of
+    if crate::cppfilm::is_cpp(f) {
+        let b = crate::cppfilm::ensure(cfg, f, false)?;
+        if jb(&b, "ok") != Some(true) && !f.dir.join("scene.json").is_file() {
+            bail!("film.cpp has not built yet, so there is no frame to show: {}", jsd(&b, "error", "the build failed"));
+        }
+    }
     let info = info(cfg, f);
     let (w, h) = (jfd(&info, "width", 1920.0) as u32, jfd(&info, "height", 1080.0) as u32);
     let key = format!("{}@{}x{}#{}", f.id, w, h, rev(f));
@@ -1168,7 +1176,7 @@ fn t_live(c: &Ctx, a: &Value) -> Result<Value> {
         if !ok {
             write_json(&c.cfg.state().join("focus.json"), &json!({"kind": "film", "project": f.id, "t": a["t"], "ts": now_ms(), "by": c.origin}))?;
             let next = if jb(&checks["cpp"], "untrusted") == Some(true) {
-                "this C++ film was not made on this computer, so it is not built: only if the person wants it, call hub_cpp_build allow=true (Linnea asks them in a dialog), then hub_live again"
+                "this C++ film was not made on this computer, so it is not built. Only if the person wants it: they press \"Build and run it\" on the film's page in Linnea, or run `linnea hub_cpp_build film=<id> allow=true` in a terminal; an agent connected over MCP may call hub_cpp_build allow=true (Linnea asks them in a dialog). Then hub_live again"
             } else if jb(&checks["cpp"], "no_compiler") == Some(true) { "install a C++ compiler (checks.cpp.error says how), then call hub_live again" } else { "film.cpp did not build or stopped while drawing: fix it where checks.cpp.error points, then call hub_live again (the preview shows the last good frames with the error on top)" };
             return Ok(json!({"film": f.id, "info": i, "checks": checks, "next": [next]}));
         }
@@ -1526,8 +1534,8 @@ fn film_path(f: &Film, rel: &str, write: bool) -> Result<PathBuf> {
         }
         match name {
             "linnea2d.js" | "kesit2d.js" => bail!("linnea2d.js is Linnea's engine and is replaced on every update; put the change in film.js"),
-            "linnea.hpp" | "linnea-cpp.js" if parts.len() == 1 => bail!("{name} is Linnea's C++ kit and is replaced on every build; put the change in film.cpp"),
-            "scene.json" | "cpp-build.json" if parts.len() == 1 && f.dir.join("film.cpp").is_file() => bail!("{name} is what Linnea made from film.cpp; change film.cpp and it is made again"),
+            "linnea.hpp" | "linnea-cpp.js" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{name} is Linnea's C++ kit and is replaced on every build; put the change in film.cpp"),
+            "scene.json" | "cpp-build.json" if parts.len() == 1 && crate::cppfilm::is_cpp(f) => bail!("{name} is what Linnea made from film.cpp; change film.cpp and it is made again"),
             "tweaks.json" => bail!("tweaks.json holds the user's own edits and layers; change them with hub_2d"),
             "links.json" if parts.len() > 1 => bail!("puppets/links.json is kept by puppet_link and puppet_sync"),
             _ => {}

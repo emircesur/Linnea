@@ -223,6 +223,9 @@ fn patch_loader(dir: &Path) -> Vec<String> {
 pub fn apply(cfg: &Config, film_key: &str, id: &str) -> Result<Value> {
     let look = load(id).ok_or_else(|| anyhow!("no look '{id}'. `looks` lists them."))?;
     let f = crate::film::open(cfg, film_key)?;
+    if crate::cppfilm::is_cpp(&f) {
+        bail!("{} is written in C++: a look's drawing kit (window.LK) is JavaScript. Read `look name={id}` and follow its palette, type and motion in film.cpp by hand", f.id);
+    }
     let info = crate::film::info(cfg, &f);
     let page = f.dir.join(jsd(&info, "page", "index.html"));
     if !page.is_file() {

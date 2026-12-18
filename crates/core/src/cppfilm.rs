@@ -573,9 +573,15 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
             return None;
         }
         let mut b = last_build(f);
-        if b.is_object() {
-            b["fresh"] = json!(true);
+        if !b.is_object() {
+            // its result could not be kept (cpp-build.json): built again, at most every half minute
+            let age = std::fs::metadata(stamp_path(f)).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).unwrap_or_default();
+            if age > Duration::from_secs(30) {
+                return None;
+            }
+            return Some(json!({"ok": false, "error": "the last build's result could not be written to cpp-build.json in the film folder (is it read-only, or a folder?): fix that, then hub_cpp_build"}));
         }
+        b["fresh"] = json!(true);
         Some(b)
     };
     if let Some(b) = fresh(f) {
@@ -592,7 +598,7 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
     let res = if ok_to_run {
         build(cfg, f, &w.args, rep)
     } else {
-        Ok(json!({"ok": false, "untrusted": true, "error": format!("film.cpp was not built: this C++ film was not made on this computer, and building it runs its code as a program here. If you trust it, allow it once: `linnea hub_cpp_build film={} allow=true` in a terminal, or ask your agent to call hub_cpp_build allow=true (Linnea then asks you in a dialog).", f.id)}))
+        Ok(json!({"ok": false, "untrusted": true, "error": format!("film.cpp was not built: this C++ film was not made on this computer, and building it runs its code as a program here. If you trust it, allow it once: \"Build and run it\" on the film's page in Linnea, `linnea hub_cpp_build film={} allow=true` in a terminal, or an agent's hub_cpp_build allow=true (Linnea then asks you in a dialog).", f.id)}))
     };
     // stopped: no result is kept, so the next look builds again
     rep.check()?;
@@ -601,9 +607,11 @@ fn ensure_with(cfg: &Config, f: &Film, force: bool, rep: &Rep, wait: bool) -> Re
         Err(e) => json!({"ok": false, "error": e.to_string()}),
     };
     out["at"] = json!(now_ms());
-    let _ = write_json(&stamp_path(f), &json!({"src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": ok_to_run}));
     // the page reads it: the error goes on top of the frames, and the preview reloads because it changed
-    let _ = write_json(&f.dir.join("cpp-build.json"), &out);
+    let published = write_json(&f.dir.join("cpp-build.json"), &out);
+    // kept as done even when that failed, so the same code is not built again every second; fresh() looks again
+    let _ = write_json(&stamp_path(f), &json!({"src": w.src, "args": w.args, "tool": w.tool, "ok": out["ok"], "trusted": ok_to_run}));
+    published.map_err(|e| anyhow!("the build's result could not be written to cpp-build.json: {e}"))?;
     Ok(Some(out))
 }
 
@@ -902,7 +910,7 @@ fn t_compiler(c: &Ctx, _a: &Value) -> Result<Value> {
 pub const TOOLS: &[Tool] = &[
     Tool {
         name: "hub_cpp_build",
-        desc: "Build a film written in C++ now (hub_new_film code=cpp): compiles film.cpp with linnea.hpp and runs it over every frame, so the preview, hub_frame and renders show the new code. hub_live and hub_frame build by themselves when film.cpp changed; call this to see the compiler's errors on their own. A C++ film is a program: only films made on this computer are built; one that came from elsewhere needs allow=true and the person's yes. Returns {ok, error (the compiler's words, from the film folder), frames, elements, ms}.",
+        desc: "Build a film written in C++ now (hub_new_film code=cpp): compiles film.cpp with linnea.hpp and runs it over every frame, so the preview, hub_frame and renders show the new code. hub_live and hub_frame build by themselves when film.cpp changed; call this to see the compiler's errors on their own. A C++ film is a program: only films made on this computer are built; one that came from elsewhere needs allow=true and the person's yes. Returns {film, build: {ok, error (the compiler's words, from the film folder), stage (compile | run), untrusted, no_compiler, frames, elements, ms}, next}.",
         params: &[("film!", "string", "Film id, title or folder (see hub_films)"), ("force", "boolean", "Build even when nothing changed (default true)"), ("allow", "boolean", "A C++ film that was not made on this computer: ask the person to allow building and running it")],
         long: false,
         app_only: false,

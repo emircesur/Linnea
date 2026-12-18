@@ -132,6 +132,14 @@ struct TextStyle {
 };
 
 namespace detail {
+// Seconds and rates as they are (num rounds to 0.01, for coordinates): a bound of 0.066 s or 23.976 fps must
+// select the same frames in the page as in the program.
+inline std::string exact(double v) {
+  if (!std::isfinite(v)) return "0";
+  char b[40];
+  std::snprintf(b, sizeof b, "%.10g", v);
+  return b;
+}
 inline std::string num(double v) {
   if (!std::isfinite(v)) return "0";
   double r = std::round(v * 100) / 100;
@@ -303,8 +311,8 @@ inline std::string def(const Def& d) {
   if (!d.label.empty()) add("label", str(d.label));
   if (std::isfinite(d.x)) add("x", num(d.x));
   if (std::isfinite(d.y)) add("y", num(d.y));
-  if (std::isfinite(d.t0)) add("t0", num(d.t0));
-  if (std::isfinite(d.t1)) add("t1", num(d.t1));
+  if (std::isfinite(d.t0)) add("t0", exact(d.t0));
+  if (std::isfinite(d.t1)) add("t1", exact(d.t1));
   if (!d.text.empty()) add("text", str(d.text));
   if (!d.color.empty()) add("color", str(d.color));
   return o + "}";
@@ -566,8 +574,8 @@ class Canvas {
   // A library puppet, editable like any element plus its params and states (puppet_link copies it in first).
   void puppet(const std::string& id, const Puppet& p) {
     std::string o = "{\"use\":" + detail::str(p.use) + ",\"x\":" + n(p.x) + ",\"y\":" + n(p.y) + ",\"scale\":" + n(p.scale, 4);
-    if (std::isfinite(p.t0)) o += ",\"t0\":" + n(p.t0);
-    if (std::isfinite(p.t1)) o += ",\"t1\":" + n(p.t1);
+    if (std::isfinite(p.t0)) o += ",\"t0\":" + detail::exact(p.t0);
+    if (std::isfinite(p.t1)) o += ",\"t1\":" + detail::exact(p.t1);
     if (!p.label.empty()) o += ",\"label\":" + detail::str(p.label);
     if (!p.params.empty()) {
       o += ",\"params\":{";
@@ -623,10 +631,28 @@ class Canvas {
     for (size_t i = 0; i < v.size(); i++) o += (i ? ",[" : "[") + v[i] + "]";
     return o + "]";
   }
+  // a puppet's param: a JSON number as written ("3", "-0.5", "1e3"), true / false, anything else a text
   static std::string param(const std::string& v) {
-    char* end = nullptr;
-    std::strtod(v.c_str(), &end);
-    return (!v.empty() && end && *end == 0) ? v : detail::str(v);
+    if (v == "true" || v == "false") return v;
+    size_t i = 0;
+    auto digits = [&] {
+      size_t a = i;
+      while (i < v.size() && std::isdigit(static_cast<unsigned char>(v[i]))) i++;
+      return i - a;
+    };
+    if (i < v.size() && v[i] == '-') i++;
+    size_t lead = i, k = digits();
+    bool ok = k > 0 && !(k > 1 && v[lead] == '0');
+    if (ok && i < v.size() && v[i] == '.') {
+      i++;
+      ok = digits() > 0;
+    }
+    if (ok && i < v.size() && (v[i] == 'e' || v[i] == 'E')) {
+      i++;
+      if (i < v.size() && (v[i] == '+' || v[i] == '-')) i++;
+      ok = digits() > 0;
+    }
+    return ok && i == v.size() ? v : detail::str(v);
   }
   void op(const std::string& s) { cur_->push_back(s); }
   void set(const char* k, const std::string& v) { op("\"=\",\"" + std::string(k) + "\"," + v); }
@@ -691,9 +717,9 @@ inline int run(int argc, char** argv, void (*setup)(Film&), void (*render)(Canva
   }
   std::string o;
   o.reserve(1 << 20);
-  o += "{\"linnea\":\"cpp-scene/1\",\"w\":" + num(W) + ",\"h\":" + num(H) + ",\"fps\":" + num(FPS) + ",\"dur\":" + num(DUR);
+  o += "{\"linnea\":\"cpp-scene/1\",\"w\":" + num(W) + ",\"h\":" + num(H) + ",\"fps\":" + exact(FPS) + ",\"dur\":" + exact(DUR);
   o += ",\"scenes\":[";
-  for (size_t i = 0; i < b.scenes.size(); i++) o += (i ? "," : "") + std::string("{\"name\":") + str(b.scenes[i].name) + ",\"t0\":" + num(b.scenes[i].t0) + ",\"t1\":" + num(b.scenes[i].t1) + "}";
+  for (size_t i = 0; i < b.scenes.size(); i++) o += (i ? "," : "") + std::string("{\"name\":") + str(b.scenes[i].name) + ",\"t0\":" + exact(b.scenes[i].t0) + ",\"t1\":" + exact(b.scenes[i].t1) + "}";
   o += "],\"images\":[";
   bool first = true;
   for (auto& s : b.images) {
@@ -724,8 +750,11 @@ inline int run(int argc, char** argv, void (*setup)(Film&), void (*render)(Canva
     std::fprintf(stderr, "linnea: cannot write %s\n", out.c_str());
     return 4;
   }
-  std::fwrite(o.data(), 1, o.size(), fp);
-  std::fclose(fp);
+  const size_t wrote = std::fwrite(o.data(), 1, o.size(), fp);
+  if (std::fclose(fp) != 0 || wrote != o.size()) {
+    std::fprintf(stderr, "linnea: cannot write %s (disk full?)\n", out.c_str());
+    return 4;
+  }
   std::fprintf(stderr, "linnea: %zu frames, %zu elements, %zu blocks -> %s\n", b.frames.size(), b.els.size(), b.blocks.size(), out.c_str());
   return 0;
 }
