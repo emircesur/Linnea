@@ -662,11 +662,12 @@ pub fn render(cfg: &Config, f: &Film, a: &Value, rep: &Rep) -> Result<Value> {
     // one build (its scene kept apart until the render ends)
     let mut pinned = None;
     if crate::cppfilm::is_cpp(f) {
-        let b = crate::cppfilm::ensure_for(cfg, f, rep)?;
+        // the scene of the very build checked here, taken under the film's build lock
+        let (b, pin) = crate::cppfilm::ensure_pinned(cfg, f, rep)?;
         if jb(&b, "ok") != Some(true) {
             bail!("film.cpp does not build, so there is nothing new to render: {}", jsd(&b, "error", "the build failed"));
         }
-        pinned = Some(crate::cppfilm::pin_scene(f)?);
+        pinned = pin;
     }
     let info = info(cfg, f);
     if !jb(&info, "has_page").unwrap_or(false) {

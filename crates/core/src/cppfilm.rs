@@ -804,6 +804,10 @@ pub struct Pinned {
     rel: String,
 }
 impl Pinned {
+    /// The kept scene.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
     /// The page's address with this scene (linnea-cpp.js reads `scene=`).
     pub fn url(&self, url: &str) -> String {
         format!("{url}{}scene={}", if url.contains('?') { '&' } else { '?' }, self.rel)
@@ -815,7 +819,7 @@ impl Drop for Pinned {
     }
 }
 
-pub fn pin_scene(f: &Film) -> Result<Pinned> {
+fn pin_scene(f: &Film) -> Result<Pinned> {
     let d = f.dir.join(".videohub").join("cpp");
     film_dir(&f.dir, &d)?;
     // ones left by a render that did not end (the process was closed): gone after a day
@@ -836,6 +840,24 @@ pub fn pin_scene(f: &Film) -> Result<Pinned> {
         std::fs::copy(&scene, &path).map_err(|e| anyhow!("cannot keep the scene for the render: {e}"))?;
     }
     Ok(Pinned { path, rel: format!(".videohub/cpp/{name}") })
+}
+
+/// ensure_for, and the scene of exactly that build kept apart for a render: pinned while the film's build lock is
+/// held and the build it checked is still the current one, so no build in between (the preview, another process)
+/// can put another scene there. A build that came in between is checked in its turn.
+pub fn ensure_pinned(cfg: &Config, f: &Film, rep: &Rep) -> Result<(Value, Option<Pinned>)> {
+    for _ in 0..5 {
+        let b = ensure_for(cfg, f, rep)?;
+        if jb(&b, "ok") != Some(true) {
+            return Ok((b, None));
+        }
+        let Some(_lock) = FileLock::take(&f.dir, true, rep)? else { continue };
+        let current = !stale(cfg, f) && published(f).ok().is_some_and(|p| p["id"] == b["id"]);
+        if current {
+            return Ok((b, Some(pin_scene(f)?)));
+        }
+    }
+    bail!("{}: film.cpp kept changing while the render started; render again when it is saved", f.id)
 }
 
 /// Build as ensure does, for a render: stopping the render stops the compiler or the film's program.

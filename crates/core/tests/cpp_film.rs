@@ -66,6 +66,23 @@ fn a_cpp_film_builds_reports_errors_and_waits_for_trust() {
     std::fs::write(f.dir.join("include/parts/colours.hpp"), "#pragma once\n// changed\n").unwrap();
     assert!(cppfilm::stale(&cfg, &f));
     assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+    // a render's scene: the one of the build it checked, kept apart until the render ends
+    {
+        let (b, pin) = cppfilm::ensure_pinned(&cfg, &f, &linnea_core::proc::Rep::none()).unwrap();
+        assert_eq!(b["ok"], json!(true));
+        let pin = pin.expect("an ok build pins its scene");
+        let kept = pin.path().to_path_buf();
+        assert_eq!(std::fs::read(&kept).unwrap(), std::fs::read(f.dir.join("scene.json")).unwrap());
+        assert!(pin.url("http://x/f/index.html").ends_with(&format!("?scene=.videohub/cpp/{}", kept.file_name().unwrap().to_string_lossy())));
+        // a new build replaces scene.json, not the kept one
+        let before = std::fs::read(&kept).unwrap();
+        std::fs::write(&cpp, std::fs::read_to_string(&cpp).unwrap().replace("\"Start there\"", "\"Start again\"")).unwrap();
+        assert_eq!(cppfilm::ensure(&cfg, &f, false).unwrap()["ok"], json!(true));
+        assert_eq!(std::fs::read(&kept).unwrap(), before);
+        assert!(std::fs::read_to_string(f.dir.join("scene.json")).unwrap().contains("Start again"));
+        drop(pin);
+        assert!(!kept.exists(), "the kept scene goes with the render");
+    }
     // a hidden folder in include/ is not watched, and the build says so
     std::fs::create_dir_all(f.dir.join("include/.gen")).unwrap();
     std::fs::write(f.dir.join("include/.gen/table.hpp"), "#pragma once\n").unwrap();
