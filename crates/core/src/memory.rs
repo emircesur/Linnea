@@ -126,7 +126,7 @@ fn list() -> Vec<Proc> {
 fn list() -> Vec<Proc> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
-    use windows_sys::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX, PROCESS_MEMORY_COUNTERS_EX2};
+    use windows_sys::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX2};
     use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ};
     let mut out = vec![];
     unsafe {
@@ -144,18 +144,21 @@ fn list() -> Vec<Proc> {
         }
         CloseHandle(snap);
     }
-    // memory only for Linnea's own processes
+    // memory only for Linnea's own processes. Windows keeps a parent's id in a process after the parent ends, and
+    // the id can come back as Linnea's: a child counts only when it started after its parent did.
     let me = std::process::id();
+    let mut born: HashMap<u32, Option<u64>> = HashMap::new();
+    let mut started = |pid: u32| -> Option<u64> { *born.entry(pid).or_insert_with(|| unsafe { start_time(pid) }) };
     let mut mine = std::collections::HashSet::from([me]);
-    loop {
-        let before = mine.len();
-        for p in &out {
-            if mine.contains(&p.parent) && p.pid != p.parent && p.pid != 0 {
-                mine.insert(p.pid);
+    let mut todo = vec![me];
+    while let Some(q) = todo.pop() {
+        let Some(tq) = started(q) else { continue };
+        let kids: Vec<u32> = out.iter().filter(|p| p.parent == q && p.pid != q && p.pid != 0 && !mine.contains(&p.pid)).map(|p| p.pid).collect();
+        for k in kids {
+            if started(k).map(|tk| tk >= tq).unwrap_or(false) {
+                mine.insert(k);
+                todo.push(k);
             }
-        }
-        if mine.len() == before {
-            break;
         }
     }
     for p in out.iter_mut().filter(|p| mine.contains(&p.pid)) {
@@ -164,22 +167,39 @@ fn list() -> Vec<Proc> {
             if h.is_null() {
                 continue;
             }
-            // the private working set (what Task Manager shows) where Windows gives it, else the private bytes
+            // the private working set (what Task Manager shows) where Windows gives it (Windows 10/11 22H2 and
+            // later), else the working set: memory in RAM either way, never the commit charge
             let mut c2: PROCESS_MEMORY_COUNTERS_EX2 = std::mem::zeroed();
             c2.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
-            if GetProcessMemoryInfo(h, &mut c2 as *mut _ as *mut PROCESS_MEMORY_COUNTERS, c2.cb) != 0 && c2.PrivateWorkingSetSize > 0 {
+            if GetProcessMemoryInfo(h, &mut c2 as *mut _ as *mut PROCESS_MEMORY_COUNTERS, c2.cb) != 0 {
                 p.bytes = c2.PrivateWorkingSetSize as u64;
             } else {
-                let mut c: PROCESS_MEMORY_COUNTERS_EX = std::mem::zeroed();
-                c.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
-                if GetProcessMemoryInfo(h, &mut c as *mut _ as *mut PROCESS_MEMORY_COUNTERS, c.cb) != 0 {
-                    p.bytes = c.PrivateUsage as u64;
+                let mut c: PROCESS_MEMORY_COUNTERS = std::mem::zeroed();
+                c.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+                if GetProcessMemoryInfo(h, &mut c, c.cb) != 0 {
+                    p.bytes = c.WorkingSetSize as u64;
                 }
             }
             CloseHandle(h);
         }
     }
     out
+}
+
+/// When a process started (100 ns since 1601), or None when it cannot be asked.
+#[cfg(windows)]
+unsafe fn start_time(pid: u32) -> Option<u64> {
+    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows_sys::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+    if h.is_null() {
+        return None;
+    }
+    let z = || FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+    let (mut c, mut e, mut k, mut u) = (z(), z(), z(), z());
+    let ok = GetProcessTimes(h, &mut c, &mut e, &mut k, &mut u) != 0;
+    CloseHandle(h);
+    ok.then(|| ((c.dwHighDateTime as u64) << 32) | c.dwLowDateTime as u64)
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]

@@ -281,13 +281,13 @@ fn snap_touch() {
             if now_ms().saturating_sub(SNAP_USED.load(Ordering::Relaxed)) < SNAP_IDLE_MS {
                 continue;
             }
-            // a busy slot is drawing frames right now: leave it
-            let old = match snap_page().try_lock() {
-                Ok(mut s) => s.take(),
-                Err(_) => None,
-            };
-            // closing the browser takes a moment; the slot is free again meanwhile
-            drop(old);
+            // a busy slot is drawing frames right now: leave it. Checked again under the lock (a frame may have
+            // been drawn meanwhile), and closed under it too, so close_pages() still waits for a browser being closed.
+            if let Ok(mut s) = snap_page().try_lock() {
+                if now_ms().saturating_sub(SNAP_USED.load(Ordering::Relaxed)) >= SNAP_IDLE_MS {
+                    *s = None;
+                }
+            }
         });
     });
 }

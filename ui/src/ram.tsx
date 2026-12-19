@@ -23,7 +23,8 @@ export function useRam(on: boolean): Usage | null {
     let alive = true;
     const read = () => {
       if (document.hidden) return;
-      fetch("/api/memory").then((r) => r.json()).then((j) => alive && setU(j)).catch(() => {});
+      // a failed reading is not shown as the current one: the readout hides until the next one comes back
+      fetch("/api/memory").then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((j) => alive && setU(j)).catch(() => alive && setU(null));
     };
     read();
     const k = setInterval(read, 3000);
