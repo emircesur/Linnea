@@ -2,7 +2,30 @@
 //! Template fonts live in library/fonts; when one is missing a Windows system face stands in.
 use crate::util::*;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// A font file's bytes, read again only when a face in it is first measured: the scan reads every file once for
+/// its names and lets go of it, so the few dozen fonts found (often 20-30 MB) do not stay in memory unused. Only a
+/// read that worked is kept: a file away for a moment is read again on the next measure.
+struct FontFile {
+    path: PathBuf,
+    bytes: OnceLock<Vec<u8>>,
+    reading: Mutex<()>,
+}
+
+impl FontFile {
+    fn data(&self) -> Option<&[u8]> {
+        if let Some(b) = self.bytes.get() {
+            return Some(b);
+        }
+        let _one = self.reading.lock().unwrap_or_else(|e| e.into_inner());
+        if self.bytes.get().is_none() {
+            let b = std::fs::read(&self.path).ok()?;
+            let _ = self.bytes.set(b);
+        }
+        self.bytes.get().map(|b| b.as_slice())
+    }
+}
 
 pub struct FaceInfo {
     /// Name ID 1: the family name GDI and libass select by.
@@ -14,17 +37,17 @@ pub struct FaceInfo {
     pub bold_bit: bool,
     upm: f64,
     line: f64,
-    data: Arc<Vec<u8>>,
+    data: Arc<FontFile>,
     index: u32,
     pub path: PathBuf,
 }
 
 fn load_file(path: &Path, out: &mut Vec<FaceInfo>) {
     let Ok(bytes) = std::fs::read(path) else { return };
-    let data = Arc::new(bytes);
-    let n = ttf_parser::fonts_in_collection(&data).unwrap_or(1);
+    let data = Arc::new(FontFile { path: path.to_path_buf(), bytes: OnceLock::new(), reading: Mutex::new(()) });
+    let n = ttf_parser::fonts_in_collection(&bytes).unwrap_or(1);
     for index in 0..n {
-        let Ok(face) = ttf_parser::Face::parse(&data, index) else { continue };
+        let Ok(face) = ttf_parser::Face::parse(&bytes, index) else { continue };
         let name = |id: u16| face.names().into_iter().filter(|n| n.name_id == id && n.is_unicode()).find_map(|n| n.to_string());
         let Some(family) = name(1) else { continue };
         let typo = name(16).unwrap_or_else(|| family.clone());
@@ -86,7 +109,7 @@ fn registry() -> &'static Vec<FaceInfo> {
 }
 
 /// Read the font folders again on the next lookup (a font was added). The old list stays alive: lookups made
-/// before may still point into it, and it is small.
+/// before may still point into it, and it is small (names only; a file's bytes are read when it is measured).
 pub fn forget() {
     *REG.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
@@ -146,7 +169,7 @@ impl Font {
     pub fn width(&self, text: &str, px: f64, tracking_em: f64) -> f64 {
         let n = text.chars().count() as f64;
         let Some(f) = self.face else { return n * px * 0.56 + n * tracking_em * px };
-        let Ok(face) = ttf_parser::Face::parse(&f.data, f.index) else { return n * px * 0.56 };
+        let Some(Ok(face)) = f.data.data().map(|d| ttf_parser::Face::parse(d, f.index)) else { return n * px * 0.56 + n * tracking_em * px };
         let mut units = 0.0;
         for c in text.chars() {
             units += face.glyph_index(c).and_then(|g| face.glyph_hor_advance(g)).map(|a| a as f64).unwrap_or(f.upm * 0.55);
@@ -155,7 +178,7 @@ impl Font {
     }
     pub fn has_glyphs(&self, text: &str) -> bool {
         let Some(f) = self.face else { return true };
-        let Ok(face) = ttf_parser::Face::parse(&f.data, f.index) else { return true };
+        let Some(Ok(face)) = f.data.data().map(|d| ttf_parser::Face::parse(d, f.index)) else { return true };
         text.chars().all(|c| c.is_whitespace() || face.glyph_index(c).is_some())
     }
 }

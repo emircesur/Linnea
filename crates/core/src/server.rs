@@ -381,6 +381,10 @@ fn handle(mut req: Request, port: u16) {
         );
         return;
     }
+    if path == "/api/memory" {
+        // the RAM readout in the app's corner, when the person turned it on in Settings
+        return json_resp(req, 200, &crate::memory::usage());
+    }
     if path == "/api/film-rev" {
         let id = query(&url, "id").unwrap_or_default();
         let rev = crate::film::open(&cfg, &id)

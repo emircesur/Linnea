@@ -109,6 +109,8 @@ h2 { font-size: 13px; line-height: 20px; font-weight: 500; }
 .rail-nav button.on .ico svg { color: var(--accent); }
 .rail .lbl { font-size: 11px; line-height: 14px; max-width: 58px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail .count { position: absolute; top: -6px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text-2); font: 500 10px/16px var(--mono); font-style: normal; text-align: center; }
+.rail-ram { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 60px; padding: 4px 0; color: var(--text-3); font-size: 10px; line-height: 12px; cursor: default; }
+.rail-ram b { color: var(--text-2); font-weight: 500; font-size: 11px; }
 .rail .ico .dot { position: absolute; right: -3px; top: -2px; width: 7px; height: 7px; box-shadow: 0 0 0 2px var(--bg); }
 .row-btn { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; background: none; border-radius: var(--r-ctl); color: var(--text-2); cursor: pointer; text-align: left; width: 100%; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .row-btn:hover { background: var(--hover); color: var(--text); }

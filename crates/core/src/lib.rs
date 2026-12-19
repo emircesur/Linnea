@@ -24,6 +24,7 @@ pub mod matte;
 pub mod mcp;
 pub mod modes;
 pub mod media;
+pub mod memory;
 pub mod net;
 pub mod nle;
 pub mod proc;
