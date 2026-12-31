@@ -253,7 +253,9 @@ from the code, with no render in between, and reloads the preview the moment Cla
   keys a layer onto it.
 - **Your own fonts**: drop a font file on the frame or on a text layer; it joins your font library and every render.
 - **Voice-over from a script**: each paragraph spoken by ElevenLabs, OpenAI or Piper and placed on the
-  timeline, after the one before, at a time, at a marker or on the beat.
+  timeline, after the one before, at a time, at a marker or on the beat. For ElevenLabs, enter a voice ID
+  in the Voice-over panel or save one in **Settings > AI and agents > Keys and services**. The saved ID
+  also works for sentence-by-sentence dubbing.
 - **Captions from the voice**: the film's voice is transcribed on your computer and becomes a `Captions` group,
   one text layer per phrase, popping in word by word (or in a box, or plain). Restyle the group to change them all.
 - **Markers**: `M` drops a marker at the playhead, `Shift+M` jumps to the next. Name them, colour them, drag

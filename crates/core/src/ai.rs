@@ -98,13 +98,27 @@ fn cut_voice(c: &Ctx, p: &Project, reel: &Value, out: &Path) -> Result<f64> {
 
 // ---------- voices (TTS) ----------
 
+/// Resolve before translation or looking up a cached clip. The cache key must use the voice we send.
+pub(crate) fn effective_voice<'a>(cfg: &'a Config, provider: &str, voice: &'a str) -> Result<&'a str> {
+    let voice = voice.trim();
+    if !voice.is_empty() {
+        return Ok(voice);
+    }
+    match provider {
+        "elevenlabs" => cfg.get("voices.elevenlabs").and_then(Value::as_str).map(str::trim)
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| anyhow!("Set the ElevenLabs voice ID in Settings > AI and agents > Keys and services (voices.elevenlabs) or pass `voice`.")),
+        "openai" => Ok("alloy"),
+        _ => Ok(""), // Piper chooses a model by language.
+    }
+}
+
 pub fn tts(c: &Ctx, provider: &str, voice: &str, lang: &str, text: &str, out: &Path) -> Result<()> {
+    let voice = effective_voice(&c.cfg, provider, voice)?;
     match provider {
         "elevenlabs" => {
-            let v = if voice.is_empty() { c.cfg.str("voices.elevenlabs") } else { voice.into() };
-            let v = if v.is_empty() { "JBFqnCBsd6RMkjVDRZzb".to_string() } else { v };
             let (st, bytes) = net::post_json_bytes(
-                &format!("https://api.elevenlabs.io/v1/text-to-speech/{v}?output_format=mp3_44100_128"),
+                &format!("https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128"),
                 &[("xi-api-key", key(c, "elevenlabs")?)],
                 &json!({"text": text, "model_id": "eleven_multilingual_v2", "language_code": lang}),
                 300,
@@ -118,7 +132,7 @@ pub fn tts(c: &Ctx, provider: &str, voice: &str, lang: &str, text: &str, out: &P
             let (st, bytes) = net::post_json_bytes(
                 "https://api.openai.com/v1/audio/speech",
                 &[("Authorization", format!("Bearer {}", key(c, "openai")?))],
-                &json!({"model": "gpt-4o-mini-tts", "voice": if voice.is_empty() { "alloy" } else { voice }, "input": text, "response_format": "mp3"}),
+                &json!({"model": "gpt-4o-mini-tts", "voice": voice, "input": text, "response_format": "mp3"}),
                 300,
             )?;
             if st != 200 {
@@ -215,6 +229,7 @@ fn t_dub(c: &Ctx, a: &Value) -> Result<Value> {
         std::fs::write(&out, bytes)?;
     } else {
         // Translate the sentences, voice each one, fit it to the sentence's time.
+        let voice = effective_voice(&c.cfg, &provider, jsd(a, "voice", ""))?;
         let tl = Timeline::from_reel(&reel, p.media().duration);
         let sents = reel_sentences(&p, &reel)?;
         let trf = p.p(&format!("build/{rid}.tr.{lang}.json"));
@@ -241,7 +256,7 @@ fn t_dub(c: &Ctx, a: &Value) -> Result<Value> {
                 continue;
             }
             let f = tmp.join(format!("{rid}-{lang}-{i:03}.{}", if provider == "piper" { "wav" } else { "mp3" }));
-            tts(c, &provider, jsd(a, "voice", ""), &lang, line, &f)?;
+            tts(c, &provider, voice, &lang, line, &f)?;
             let es = tl.to_edit_snap(*s0);
             let slot = sents.get(i + 1).map(|x| tl.to_edit_snap(x.0)).unwrap_or(tl.total).max(tl.to_edit_snap(*e0)) - es;
             let len = proc::probe(&fp, &f).map(|m| m.duration).unwrap_or(slot);
@@ -624,7 +639,7 @@ const R: (&str, &str, &str) = ("reel", "string", "Reel id");
 
 pub const TOOLS: &[Tool] = &[
     Tool { name: "translate", desc: "Translate the reel's spoken sentences (any language) with the configured model (Claude, OpenAI, or a local Ollama / LM Studio server) and show them as captions (captions.lang). The translation is a file you can edit.", params: &[P, R, ("lang!", "string", "Target language code"), ("apply", "boolean", "Switch the captions to it (default true)")], long: true, app_only: false, run: t_translate },
-    Tool { name: "dub", desc: "Dub the reel into another language. provider: elevenlabs-dubbing (ElevenLabs keeps the speaker's voice; API), elevenlabs or openai (translate, then a voice per sentence; API), piper (translate, then a local offline voice). The dub replaces the voice in renders (audio.dub).", params: &[P, R, ("lang!", "string", "Target language code"), ("provider", "string", "elevenlabs-dubbing | elevenlabs | openai | piper"), ("voice", "string", "Voice id / name"), ("apply", "boolean", "Use it in the reel (default true)")], long: true, app_only: false, run: t_dub },
+    Tool { name: "dub", desc: "Dub the reel into another language. provider: elevenlabs-dubbing (ElevenLabs keeps the speaker's voice; API), elevenlabs or openai (translate, then a voice per sentence; API), piper (translate, then a local offline voice). The dub replaces the voice in renders (audio.dub).", params: &[P, R, ("lang!", "string", "Target language code"), ("provider", "string", "elevenlabs-dubbing | elevenlabs | openai | piper"), ("voice", "string", "Voice ID or name. The elevenlabs provider requires a voice ID here or in voices.elevenlabs."), ("apply", "boolean", "Use it in the reel (default true)")], long: true, app_only: false, run: t_dub },
     Tool { name: "heygen_translate", desc: "HeyGen video translation with lip sync (API): the reel's clean cut is uploaded, translated, and comes back as a new project.", params: &[P, R, ("language!", "string", "HeyGen language name, e.g. \"Spanish (Spain)\""), ("mode", "string", "speed | precision"), ("audio_only", "boolean", "Translate the audio only")], long: true, app_only: false, run: t_heygen },
     Tool { name: "broll_search", desc: "Find stock B-roll (Pexels or Pixabay, free keys) and download the best matches into the project's broll/ folder with their credits.", params: &[P, ("query!", "string", "What to show, in English"), ("source", "string", "pexels | pixabay"), ("kind", "string", "video | photo"), ("portrait", "boolean", "Vertical (default true)"), ("count", "number", "How many, default 3")], long: true, app_only: false, run: t_broll_search },
     Tool { name: "broll_gen", desc: "Generate a picture for B-roll: openai (gpt-image-1), gemini, or local (an Automatic1111 / Forge server, images.local_url).", params: &[P, ("prompt!", "string", "The picture"), ("provider", "string", "openai | gemini | local"), ("portrait", "boolean", "Vertical (default true)")], long: true, app_only: false, run: t_broll_gen },
@@ -632,3 +647,28 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "eye_contact", desc: "Correct the speaker's gaze toward the camera. provider command: a local tool from settings (eye_contact.command with {in} {out}); sieve: Sieve's API (needs a public video_url). The project then uses the corrected video.", params: &[P, ("provider", "string", "command | sieve"), ("video_url", "string", "Public URL of the source (sieve)")], long: true, app_only: false, run: t_eye },
     Tool { name: "speed", desc: "Change the speed of a take, or ramp it: speed (and end_speed for a ramp) over from..to (original seconds) inside take `take`. The voice speeds up with the picture.", params: &[P, R, ("take!", "number", "Take index"), ("speed!", "number", "0.25..4"), ("end_speed", "number", "Ramp to this speed"), ("from", "number", "Ramp start s"), ("to", "number", "Ramp end s"), ("steps", "number", "Ramp steps, default 6")], long: false, app_only: false, run: t_speed },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn elevenlabs_uses_the_requested_voice_then_settings() {
+        let cfg = Config(json!({"voices": {"elevenlabs": " saved-id "}}));
+        assert_eq!(effective_voice(&cfg, "elevenlabs", " chosen-id ").unwrap(), "chosen-id");
+        assert_eq!(effective_voice(&cfg, "elevenlabs", "  ").unwrap(), "saved-id");
+        assert_eq!(effective_voice(&cfg, "elevenlabs", "").unwrap(), "saved-id");
+    }
+
+    #[test]
+    fn only_elevenlabs_speech_needs_a_voice_id() {
+        let cfg = Config(json!({}));
+        assert_eq!(effective_voice(&cfg, "elevenlabs", "chosen-id").unwrap(), "chosen-id");
+        assert_eq!(effective_voice(&cfg, "openai", "").unwrap(), "alloy");
+        assert_eq!(effective_voice(&cfg, "piper", "").unwrap(), "");
+        for cfg in [cfg, Config(json!({"voices": {"elevenlabs": "  "}}))] {
+            let err = effective_voice(&cfg, "elevenlabs", "").unwrap_err().to_string();
+            assert!(err.contains("Settings") && err.contains("voices.elevenlabs"));
+        }
+    }
+}
