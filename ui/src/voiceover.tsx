@@ -48,7 +48,11 @@ export function VoiceOver({ film, t, clips, run, say, close }: {
           </select></div>
         <div className="field"><label>{tx("Language")}</label><input className="input" value={lang} placeholder="en, tr, de…" onChange={(e) => setLang(e.target.value)} /></div>
       </div>
-      <div className="field"><label>{tx("Voice id or name (optional)")}</label><input className="input" value={voice} placeholder={provider === "openai" ? "alloy, nova, verse…" : provider === "piper" ? "en_US-lessac-medium" : ""} onChange={(e) => setVoice(e.target.value)} /></div>
+      <div className="field">
+        <label>{provider === "elevenlabs" ? tx("ElevenLabs voice ID") : tx("Voice ID or name")}</label>
+        <input className="input" value={voice} onChange={(e) => setVoice(e.target.value)}
+          placeholder={provider === "openai" ? "alloy, nova, verse…" : provider === "piper" ? "en_US-lessac-medium" : tx("For ElevenLabs, enter an ID here or in Settings")} />
+      </div>
       <label className="ws-narrate-op"><input type="checkbox" checked={fromHere} onChange={(e) => setFromHere(e.target.checked)} /> {tx("Start at the playhead ({0} s)", t.toFixed(1))}</label>
       <label className="ws-narrate-op"><input type="checkbox" checked={onBeats} onChange={(e) => setOnBeats(e.target.checked)} /> {tx("Start each line on the next beat")}</label>
       <div className="ws-narrate-l"><span className="muted">{tx("{0} lines; the earlier voice-over is replaced", lines)}</span><span className="grow" />
